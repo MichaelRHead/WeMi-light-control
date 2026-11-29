@@ -14,7 +14,7 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 RELEASE_VERSION: v40.0
 VERSION_CODE: 41
 ROUND_NUMBER: 1
-RELEASE_STATUS: APPROVED_FOR_PLAY_STORE
+RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
 CURRENT_TURN: NONE
 CANDIDATE_BASE_SHA: 1d425c6
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (1d425c6 @ 2026-11-29 12:45 PST)
@@ -23,12 +23,12 @@ SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (adfaf3b @ 2026-11-29 13:20 PST)
 SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (c2c951a @ 2026-11-29 13:28 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (1c34b99 @ 2026-11-29 13:36 PST)
 SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (a2edaa9 @ 2026-11-29 13:43 PST)
-SIGN_OFF_APP_PROMOTER: PENDING
+SIGN_OFF_APP_PROMOTER: PROMOTED (vc=41 internal -> alpha @ 2026-11-29 13:58 PST)
 FINAL_RELEASE_SHA: 38f19aa
 CONCLUDED_AT: 2026-11-29 13:48 PST
-PROMOTED_VERSION_CODE: NONE
-PROMOTED_TRACK: NONE
-PROMOTED_AT: NONE
+PROMOTED_VERSION_CODE: 41
+PROMOTED_TRACK: alpha
+PROMOTED_AT: 2026-11-29 13:58 PST
 <!-- RELEASE_STATE_END -->
 
 ---
@@ -45,7 +45,7 @@ PROMOTED_AT: NONE
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `1c34b99` | `2026-11-29 13:36 PST` | Audited v40.0 build 41 modularity (141 Kotlin files under 500 lines), concurrency, lifecycle cleanup, pure-Kotlin APK packaging, and script modes with zero production warnings or lint errors, and synced quality and E2E skills. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `a2edaa9` | `2026-11-29 13:43 PST` | Audited v40.0 build 41 MIT license parity, Wave 2 and Wave 3 permissive dependency allowlist, pure-Kotlin packaging, 141-file package hygiene, 4-permission manifest, backup exclusions, Play assets, and trademark boundaries with zero findings, and synced governance docs and skill. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `38f19aa` | `2026-11-29 13:48 PST` | All six Round 1 domain reviews signed off cleanly for v40.0 build 41 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Ready for GitHub Actions internal upload and Closed testing promotion. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `2265bf4` | `2026-11-29 13:58 PST` | Promoted Play build 41 release 40.0 from internal to alpha via GitHub Actions run 46315072497. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -174,4 +174,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 13:36 PST | `1` | `code_quality_and_testing` | `SIGNED_OFF` | `license_governance` | `1c34b99` | Audited v40.0 build 41 modularity (141 Kotlin files under 500 lines), concurrency, lifecycle cleanup, pure-Kotlin APK packaging, and script modes with zero production warnings or lint errors, and synced quality and E2E skills. |
 | 2026-11-29 13:43 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `a2edaa9` | Audited v40.0 build 41 MIT license parity, Wave 2 and Wave 3 permissive dependency allowlist, pure-Kotlin packaging, 141-file package hygiene, 4-permission manifest, backup exclusions, Play assets, and trademark boundaries with zero findings, and synced governance docs and skill. |
 | 2026-11-29 13:48 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `38f19aa` | All six Round 1 domain reviews signed off cleanly for v40.0 build 41 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
+| 2026-11-29 13:58 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `2265bf4` | Promoted Play build 41 release 40.0 from internal to alpha via GitHub Actions run 46315072497. |
 <!-- AUDIT_LOG_END -->
