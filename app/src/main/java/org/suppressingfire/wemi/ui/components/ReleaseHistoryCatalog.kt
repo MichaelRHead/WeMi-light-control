@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v39.0",
+        releaseDate = "Nov 29, 2026",
+        headline = "Full Verified Release on Automated Pure-Kotlin Pipeline",
+        summary = "First full-cycle Play Store release built, signed, and verified end to end through our automated pure-Kotlin/DEX release pipeline with embedded crash-mapping symbols and full multi-domain sign-off across Android phones, tablets, Chromebooks, Home Screen widgets, and Android TV—including the hardened context-aware TV remote action bar, zero-cloud Household Config Sync, live On-Device Switch Rules, and privacy-first diagnostics."
+    ),
+    ReleaseHistoryEntry(
         version = "v38.1",
         releaseDate = "Nov 29, 2026",
         headline = "Automated Release Build & Signing Verification",

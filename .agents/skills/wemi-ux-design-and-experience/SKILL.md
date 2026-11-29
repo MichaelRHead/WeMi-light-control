@@ -12,7 +12,7 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 ---
 
-## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`)
+## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v39.0`)
 
 1. **Three-State Hardware Truth (`ON` vs. `OFF Accessible Standby` vs. `Disconnected`)**:
    - **Accessible & ON (`isReachable && isOn`)**: Illuminated appliance illustration + glowing emerald corner badge + green `ON` (`ON • XX%`) status pill + glowing cyan-teal (`#00838F`) `PowerRingButton` with white IEC 60417-5009 `"I/O"` power glyph (`drawIecPowerSymbol`).
@@ -33,7 +33,7 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
    - On startup/SSDP scan in Real LAN Mode (`resolveDeviceRoomAssignment`), switches previously stuck in `"Living Room"` are automatically migrated to their inferred rooms while preserving custom user room assignments.
 
 4. **Native Hardware Form-Factor Routing (Phone/Tablet vs. Android TV)**:
-   - Phone/tablet (`Scaffold` with compact single-row `TopHeader` in `HeaderAndNav.kt` and `BottomNavigationBar` in `BottomNavBar.kt`) and Android TV (`TvDashboardScreen` under `Configuration.UI_MODE_TYPE_TELEVISION`) are strictly native to their hardware form factor and interaction model. Do not add manual Phone/TV mode switch buttons to either layout.
+   - Phone/tablet (`Scaffold` with compact single-row `TopHeader` in `HeaderAndNav.kt`—including the low-contrast `app_version_button` opening `ReleaseHistoryDialog` synced to `BuildConfig.VERSION_NAME`—and `BottomNavigationBar` in `BottomNavBar.kt`) and Android TV (`TvDashboardScreen` under `Configuration.UI_MODE_TYPE_TELEVISION`) are strictly native to their hardware form factor and interaction model. Do not add manual Phone/TV mode switch buttons to either layout.
    - On Android TV (`wemi TV`), use a single compact top header row paired with a full-height **3-Column Room-Grouped Switch Grid (`GridCells.Fixed(3)`)** with full-span `TvRoomSectionHeader` headers (`tv_room_header_<Room>` in `TvRoomSectionHeader.kt`) that are deterministically selected when moving Up or Down from any column (including Column 1), preserve canonical room focus across refreshes / recover deterministically if a room vanishes, synchronize hardware `requestFocus()` on pointer clicks, and support `Left / Right` (`-10%` / `+10%`) room dimmer stepping, unmistakable 10-foot cursor focus (`3.5.dp` `#22D3EE` border, `#133B66` surface, `FOCUSED • OK` badge, with empty-home initial focus on `tv_scan_button`), a **context-aware top-bar OK action pill (`tv_remote_dpad_ok` via `TvFocusModel.kt`)** that updates immediately as D-Pad focus moves across switches (`• OK Toggle` / `• OK Reconnect` / `• OK Refresh`), Room Master bars (`<Room> • OK Toggle Room` / `• ◄/► Dim`), and top-bar actions (`Movie 20%`, conditional `Holiday ON` with stale-frame guard, `All OFF`, `Rescan`, `Sync`) while hiding `tv_dimmer_mode_toggle` whenever focus leaves a reachable dimmer, and a focusable **Dimmer Slider (`tv_card_dim_mode_<id>` in `TvDimmerControls.kt`)** below the dimmer's On/Off Toggle (with synchronous offline slider demotion back to `DeviceToggle`) so Google TV remotes without a Play/Menu button can navigate `Down` from the toggle into the slider, press `Left / Right` (`-10%` / `+10%`) to adjust brightness, press `Up` or system `Back` (`BackHandler`) to return to the toggle, and press `Down` to move to the widget below.
 
 5. **Zero-Launch Home Screen Light & Room Toggle Widgets (`widget/` — CUJ 8)**:
@@ -92,7 +92,5 @@ Before initiating any release review (`Stage 1: ux_and_cuj` in [`RELEASE_PROCESS
 Whenever UI components, widgets, ViewModel flows, or repository methods are touched, verify all 10 Critical User Journeys documented in [`UX_DESIGN.md`](../../../UX_DESIGN.md) and [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md) by running:
 
 ```bash
-sh gradlew testDebugUnitTest --rerun-tasks
+sh gradlew testDebugUnitTest --rerun-tasks --max-workers=2
 ```
-
-

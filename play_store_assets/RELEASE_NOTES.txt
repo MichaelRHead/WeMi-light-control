@@ -1,4 +1,4 @@
-WeMi Switch Control v38.0:
-• Context-Aware Android TV Action Bar: Moving TV remote focus across room cards, scenes, offline switches, sensors, or Sync now updates the top-bar OK hint live and hides stale dimmer chips.
-• Zero-Cloud Household Sync: Share Wi-Fi Homes, names, rooms & order across phones, tablets, Chromebooks & TV via JSON or 6-digit PIN local Wi-Fi pairing.
-• Security & Privacy: Redacted-by-default diagnostics & RFC 1918 LAN checks.
+WeMi Switch Control v39.0:
+• Verified Pure-Kotlin Release: Streamlined, crash-symbol-verified delivery across phones, tablets, Chromebooks, widgets & Android TV.
+• Context-Aware Android TV Remote Bar: Moving TV remote focus across room bars, scenes, offline switches, sensors, or Sync updates top-bar hints live and hides stale dimmer chips.
+• Zero-Cloud Household Sync & Local Rules: Share homes via JSON or 6-digit PIN Wi-Fi pairing, manage On-Switch rules & enjoy redacted diagnostics.
