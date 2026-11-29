@@ -22,7 +22,7 @@ For detailed UPnP/SSDP/SOAP/GENA/`rules1`/`timesync1` wire formats, device model
   ```bash
   sh gradlew assembleDebug
   ```
-- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, `versionName = "38.1"`, `versionCode = 39`).
+- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, `versionName = "39.0"`, `versionCode = 40`).
 
 ---
 
@@ -39,7 +39,7 @@ The user's real hardware fleet (`192.168.86.0/24`, 17–18 switches across 9 roo
 
 ---
 
-## 3. Codebase Map (`v38.0` — `org.suppressingfire.wemi`, `100%` of `140` `.kt` Files `< 500` Lines)
+## 3. Codebase Map (`v39.0` — `org.suppressingfire.wemi`, `100%` of `140` `.kt` Files `< 500` Lines)
 
 ### Data Layer (`app/src/main/java/org/suppressingfire/wemi/data/`)
 - **`DeviceEntities.kt` & `RoomAndCategoryRules.kt`**:
@@ -79,5 +79,5 @@ The user's real hardware fleet (`192.168.86.0/24`, 17–18 switches across 9 roo
   - All UI, ViewModel, and controller files sit strictly under `500` lines (`SwitchViewModel.kt` with IO-offloaded device-only widget refresh & `15s` ARCVM / `30s` Phone-TV foreground polling, dedicated **On-Device Switch Rules (`On-Switch`)** `RulesScreen.kt`, `ExpandedDrawerHardwareRulesSection`, zero-cloud **Household Config Sync** `HouseholdSyncCard.kt` / `HouseholdSyncDialogs.kt` / `HouseholdSyncReceiveDialogs.kt` / `TvHouseholdSyncDialog.kt`, `ArcVmManualSubnetFallbackCard`, CGNAT-safe `WifiHomeBar.kt`, compact `48.dp` single-row `TopHeader` with static `wemi` wordmark & subtle `app_version_button` opening `ReleaseHistoryDialog` / `ReleaseHistoryCatalog`, 3-column room-grouped `wemi TV` with context-aware top-bar OK action pill & canonical room focus recovery in `TvFocusModel.kt`, dynamic `Holiday ON` focus recovery, and `Sync` pairing button, 3-state hardware icons, collapsible `ProvisionDebugPanel` with opt-in `Full IDs in Export`, and `open_source_licenses_card` + `Full Diagnostics in Exported Logs` toggle in `MoreScreen`).
 - **`widget/` (`WeMiSwitchWidgetProvider.kt`, `WeMiWidgetActionReceiver.kt`, `WidgetActionExecutor.kt`, `WidgetConfigStore.kt`, `WidgetRemoteViewsBuilder.kt`, `SwitchWidgetConfigureActivity.kt`, `WidgetPickerCards.kt`)**:
   - Zero-dependency Android Home Screen Light & Room Toggle Widgets with non-exported `WeMiWidgetActionReceiver`, single-use `requestPinAppWidget` nonces, launcher configuration picker, Tier-1 serial / Tier-2 canonical UDN anti-hijack target resolution, multi-home Room isolation, per-widget `Mutex` double-tap serialization + delete/restore eviction, `SharedSoapLogStore` telemetry bridging, and non-positive ID guards.
-- **Test Suites (`31` suites, `159` Kotlin tests + `28/28` Python script tests — see [`ARCHITECTURE.md`](../../../ARCHITECTURE.md) & [`android-e2e-testing`](../android-e2e-testing/SKILL.md))**:
+- **Test Suites (`31` suites, `161` Kotlin tests + `41/41` Python script tests — see [`ARCHITECTURE.md`](../../../ARCHITECTURE.md) & [`android-e2e-testing`](../android-e2e-testing/SKILL.md))**:
   - `FakeUpnpServer.kt`, `FakeHardwareRulesServer.kt`, `FakeChromeOsPatchpanelBridge.kt`, `ComposeLoopbackTestUtils.kt`, `ExampleUnitTest.kt`, `SkuAndCryptoTest.kt`, `RuleAndTransportTest.kt`, `SoapAndSelfHealingTest.kt`, `RepositorySelfHealingTest.kt`, `BatchAndCrudIntegrationTest.kt`, `DiscoveryAndGroupingIntegrationTest.kt`, `LifecycleAndConcurrencyTest.kt`, `GenaProvisioningAndRulesTest.kt`, `HardwareRulesTest.kt`, `HardwareRulesMutationTest.kt`, `HouseholdSyncTest.kt`, `HouseholdSyncSecurityTest.kt`, `TelemetryDiagnosticsTest.kt`, `SecurityAndPrivacyHardeningTest.kt`, `ChromeOsArcVmDiscoveryTest.kt`, `LicenseAndBrandGovernanceTest.kt`, `TvFocusModelTest.kt`, `ExampleRobolectricTest.kt`, `EndToEndUiTest.kt`, `HardwareCujEndToEndTest.kt`, `HardwareRulesE2ETest.kt`, `HouseholdSyncE2ETest.kt`, `ProvisioningAndGenaCujE2ETest.kt`, `HeaderAndReleaseHistoryE2ETest.kt`, `TvAndHeaderLayoutE2ETest.kt`, `TvNavigationAndScenesE2ETest.kt`, `HomeScreenWidgetTest.kt`, `HomeScreenWidgetUiE2ETest.kt`, `AppFlowsAndManagementE2ETest.kt`, and `ChromeOsArcVmE2ETest.kt` (`100%` `< 500` lines).
