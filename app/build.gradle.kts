@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.wemiswitch.kxpqzr"
     minSdk = 24
     targetSdk = 36
-    versionCode = 38
-    versionName = "38.0"
+    versionCode = 39
+    versionName = "38.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

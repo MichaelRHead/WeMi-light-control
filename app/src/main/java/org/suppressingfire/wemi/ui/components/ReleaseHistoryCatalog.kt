@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v38.1",
+        releaseDate = "Nov 29, 2026",
+        headline = "Automated Release Build & Signing Verification",
+        summary = "First release built, signed, and uploaded to Google Play directly from GitHub Actions with automated pure-Kotlin/DEX verification, embedded R8 crash-mapping symbols, and full local-LAN switch, dimmer, widget, rules, household sync, and Android TV test coverage."
+    ),
+    ReleaseHistoryEntry(
         version = "v38.0",
         releaseDate = "Nov 26, 2026",
         headline = "Context-Aware Android TV Remote Action Bar",
