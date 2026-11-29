@@ -463,11 +463,23 @@ class SecurityAndPrivacyHardeningTest {
             repo.close()
         }
 
-        // 6. CI/CD & build supply-chain invariants (CI-01 & CI-02)
-        val workflow = File(repoRoot(), ".github/workflows/play-store-promote.yml").readText()
-        assertTrue(Regex("actions/checkout@[0-9a-f]{40}").containsMatchIn(workflow))
-        assertTrue(Regex("actions/setup-python@[0-9a-f]{40}").containsMatchIn(workflow))
-        assertTrue(workflow.contains("--require-hashes -r scripts/requirements-play.txt"))
+        // 6. CI/CD & build supply-chain invariants (CI-01, CI-02 & v39.0 release workflow)
+        val shaPinnedUse = Regex("""^\s*uses:\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}\b""")
+        val anyUse = Regex("""^\s*uses:\s+""")
+        val readPerms = Regex("""permissions:\s*\r?\n\s+contents:\s*read""")
+        for (wfPath in listOf(".github/workflows/play-store-promote.yml", ".github/workflows/android-build-and-release.yml")) {
+            val wf = File(repoRoot(), wfPath).readText()
+            val usesLines = wf.lines().filter { anyUse.containsMatchIn(it) }
+            assertTrue("$wfPath must pin actions", usesLines.isNotEmpty())
+            assertTrue("$wfPath has unpinned uses:", usesLines.all { shaPinnedUse.containsMatchIn(it) })
+            assertTrue("$wfPath must declare contents: read", readPerms.containsMatchIn(wf))
+            assertTrue("$wfPath must enforce --require-hashes", wf.contains("--require-hashes -r scripts/requirements-play.txt"))
+            assertTrue("$wfPath must clean temp secrets in always()", wf.contains("chmod 600") && wf.contains("if: always()"))
+        }
+        val buildWf = File(repoRoot(), ".github/workflows/android-build-and-release.yml").readText()
+        assertFalse("Build workflow must not grant contents: write", buildWf.contains("contents: write"))
+        val gitignore = File(repoRoot(), ".gitignore").readText()
+        assertTrue(".gitignore must exclude keystores", gitignore.contains("*.jks") && gitignore.contains("*.keystore"))
         assertTrue(File(repoRoot(), "scripts/requirements-play.txt").isFile)
         val wrapper = File(repoRoot(), "gradle/wrapper/gradle-wrapper.properties").readText()
         assertTrue(wrapper.contains("distributionSha256Sum=") && wrapper.contains("validateDistributionUrl=true"))
