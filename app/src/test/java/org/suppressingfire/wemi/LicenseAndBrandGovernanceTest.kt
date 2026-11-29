@@ -230,7 +230,6 @@ class LicenseAndBrandGovernanceTest {
             "app/src/main/res/xml/backup_rules.xml",
             "app/src/main/res/xml/data_extraction_rules.xml",
             "app/src/main/res/xml/wemi_switch_widget_info.xml",
-            "metadata.json",
             "play_store_assets/STORE_LISTING.md",
             "play_store_assets/RELEASE_NOTES.txt",
             "play_store_assets/PRIVACY_POLICY.md",
@@ -245,6 +244,10 @@ class LicenseAndBrandGovernanceTest {
                 trademarkRegex.containsMatchIn(file.readText())
             )
         }
+        assertFalse(
+            "Retired AI Studio metadata.json stub must remain absent from repository root",
+            File(repoRoot, "metadata.json").exists()
+        )
         val resXmlHits = File(repoRoot, "app/src/main/res")
             .walkTopDown()
             .filter { it.isFile && it.extension.equals("xml", ignoreCase = true) }
