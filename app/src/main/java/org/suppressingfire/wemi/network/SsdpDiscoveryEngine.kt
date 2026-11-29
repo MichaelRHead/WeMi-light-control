@@ -101,7 +101,7 @@ internal class SsdpDiscoveryEngine(
                             }
                             if (desc != null) {
                                 if (hasEarlyStop) {
-                                    remainingTargets.removeAll { known ->
+                                    remainingTargets.removeIf { known ->
                                         known.matchesDiscovered(desc, requireSamePortWhenBlankSerial = false)
                                     }
                                 }

@@ -366,4 +366,93 @@ class StartupReconnectResilienceTest {
                 }
             }
         }
+
+    @Test
+    fun `stage C early-stop sweep handles concurrent multi-switch discoveries without dropping switches`() =
+        runBlocking {
+            FakeChromeOsPatchpanelBridge(
+                guestInterfaceName = "wlan0",
+                guestIpv4 = "192.168.86.204",
+                dnsServersIpv4 = listOf("192.168.86.1")
+            ).use { bridge ->
+                bridge.install()
+                FakeUpnpServer(
+                    initialFriendlyName = "Porch Light", modelName = "LightSwitch",
+                    serialNumber = "SNCONC01", udn = "uuid:Lightswitch-1_0-SNCONC01",
+                    firmwareVersion = "WeMo_WW_2.00.11851.PVT-OWRT-LS", initialRelayOn = true
+                ).use { sw1 ->
+                    FakeUpnpServer(
+                        initialFriendlyName = "Garage Light", modelName = "LightSwitch",
+                        serialNumber = "SNCONC02", udn = "uuid:Lightswitch-1_0-SNCONC02",
+                        firmwareVersion = "WeMo_WW_2.00.11851.PVT-OWRT-LS", initialRelayOn = false
+                    ).use { sw2 ->
+                        FakeUpnpServer(
+                            initialFriendlyName = "Patio Light", modelName = "LightSwitch",
+                            serialNumber = "SNCONC03", udn = "uuid:Lightswitch-1_0-SNCONC03",
+                            firmwareVersion = "WeMo_WW_2.00.11851.PVT-OWRT-LS", initialRelayOn = true
+                        ).use { sw3 ->
+                            bridge.mapVirtualEndpoint("192.168.86.12", 49153, sw1.port)
+                            bridge.mapVirtualEndpoint("192.168.86.13", 49153, sw2.port)
+                            bridge.mapVirtualEndpoint("192.168.86.14", 49153, sw3.port)
+                            val client = NetworkClient()
+                            val engine = SsdpDiscoveryEngine(
+                                appContext = null,
+                                wifiSocketFactory = org.suppressingfire.wemi.network.NetworkMonitor.createWifiBoundSocketFactory(null),
+                                resolveLocalIpv4Address = { "192.168.86.204" },
+                                probeWemoPort = { ip, port, id -> client.probeWemoPort(ip, port, id) },
+                                fetchLiveDeviceDescriptor = { loc, usn, st, rtt, udp ->
+                                    client.fetchLiveDeviceDescriptor(loc, usn, st, rtt, udp, includeExtraTelemetry = false)
+                                },
+                                nowTime = { "12:00:00 PM" }
+                            )
+                            val missingTargets = listOf(
+                                DeviceEntity(name = "Porch Light", ipAddress = "192.168.86.91", serialNumber = "SNCONC01", udn = "uuid:Lightswitch-1_0-SNCONC01"),
+                                DeviceEntity(name = "Garage Light", ipAddress = "192.168.86.92", serialNumber = "SNCONC02", udn = "uuid:Lightswitch-1_0-SNCONC02"),
+                                DeviceEntity(name = "Patio Light", ipAddress = "192.168.86.93", serialNumber = "SNCONC03", udn = "uuid:Lightswitch-1_0-SNCONC03")
+                            )
+                            val found = engine.scanSubnetUnicast(
+                                subnetPrefix = "192.168.86",
+                                skipIps = setOf("192.168.86.204"),
+                                stopWhenAllFound = missingTargets
+                            )
+                            assertEquals(setOf("SNCONC01", "SNCONC02", "SNCONC03"), found.map { it.serialNumber }.toSet())
+                        }
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `warm resume reconnects after 15s on home LAN but skips short pauses and Setup AP provisioning`() {
+        assertTrue(
+            org.suppressingfire.wemi.ui.SwitchViewModel.shouldReconnectOnResume(
+                awayAtMs = 10_000L, nowMs = 25_000L, isDemoMode = false, isRobolectric = false,
+                isAlreadyReconnecting = false, isProvisioningDialogOpen = false, isSetupApSubnet = false
+            )
+        )
+        assertFalse(
+            org.suppressingfire.wemi.ui.SwitchViewModel.shouldReconnectOnResume(
+                awayAtMs = 10_000L, nowMs = 24_999L, isDemoMode = false, isRobolectric = false,
+                isAlreadyReconnecting = false, isProvisioningDialogOpen = false, isSetupApSubnet = false
+            )
+        )
+        assertFalse(
+            org.suppressingfire.wemi.ui.SwitchViewModel.shouldReconnectOnResume(
+                awayAtMs = 10_000L, nowMs = 40_000L, isDemoMode = false, isRobolectric = false,
+                isAlreadyReconnecting = false, isProvisioningDialogOpen = true, isSetupApSubnet = false
+            )
+        )
+        assertFalse(
+            org.suppressingfire.wemi.ui.SwitchViewModel.shouldReconnectOnResume(
+                awayAtMs = 10_000L, nowMs = 40_000L, isDemoMode = false, isRobolectric = false,
+                isAlreadyReconnecting = false, isProvisioningDialogOpen = false, isSetupApSubnet = true
+            )
+        )
+        assertFalse(
+            org.suppressingfire.wemi.ui.SwitchViewModel.shouldReconnectOnResume(
+                awayAtMs = 10_000L, nowMs = 40_000L, isDemoMode = true, isRobolectric = false,
+                isAlreadyReconnecting = false, isProvisioningDialogOpen = false, isSetupApSubnet = false
+            )
+        )
+    }
 }

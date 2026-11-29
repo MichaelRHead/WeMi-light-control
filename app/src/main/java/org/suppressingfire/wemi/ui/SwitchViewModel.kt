@@ -257,18 +257,17 @@ class SwitchViewModel internal constructor(
     @Volatile
     private var lastBackgroundedAtMs: Long = 0L
 
-    fun onAppBackgrounded() {
-        lastBackgroundedAtMs = System.currentTimeMillis()
-    }
+    fun onAppBackgrounded() { lastBackgroundedAtMs = System.currentTimeMillis() }
 
     fun onAppResumed() {
         val awayAt = lastBackgroundedAtMs
         if (awayAt == 0L) return
         lastBackgroundedAtMs = 0L
-        if (!isDemoShowroomMode.value &&
-            !SwitchRepository.isRunningInRobolectric() &&
-            !isReconnectingHome.value &&
-            (System.currentTimeMillis() - awayAt) >= 15_000L
+        if (shouldReconnectOnResume(
+                awayAt, System.currentTimeMillis(), isDemoShowroomMode.value,
+                SwitchRepository.isRunningInRobolectric(), isReconnectingHome.value,
+                showProvisionApDialog.value, lanNetworkState.value.isWemoSetupApSubnet
+            )
         ) {
             reconnectCurrentHomeNetwork()
         }
@@ -472,6 +471,12 @@ class SwitchViewModel internal constructor(
             val text = message?.trim().orEmpty()
             return text.isNotEmpty() && ERROR_STATUS_KEYWORDS.any { text.contains(it, ignoreCase = true) }
         }
+
+        internal fun shouldReconnectOnResume(
+            awayAtMs: Long, nowMs: Long, isDemoMode: Boolean, isRobolectric: Boolean,
+            isAlreadyReconnecting: Boolean, isProvisioningDialogOpen: Boolean, isSetupApSubnet: Boolean
+        ): Boolean = awayAtMs > 0L && !isDemoMode && !isRobolectric && !isAlreadyReconnecting &&
+            !isProvisioningDialogOpen && !isSetupApSubnet && (nowMs - awayAtMs) >= 15_000L
 
         val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
