@@ -15,10 +15,10 @@ RELEASE_VERSION: v40.0
 VERSION_CODE: 41
 ROUND_NUMBER: 1
 RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: discovery_and_grouping
+CURRENT_TURN: telemetry_and_debugging
 CANDIDATE_BASE_SHA: 1d425c6
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (1d425c6 @ 2026-11-29 12:45 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (57d9e5f @ 2026-11-29 13:01 PST)
 SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
 SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
 SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
@@ -39,7 +39,7 @@ PROMOTED_AT: NONE
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `1d425c6` | `2026-11-29 12:45 PST` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v40.0 build 41, regenerated Play screenshots, and synced release notes and UX docs. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `57d9e5f` | `2026-11-29 13:01 PST` | Audited v40.0 mesh startup reconnect, 3-tier identity, room inference, Household Sync, and on-device rules safety; fixed concurrent subnet sweep early-stop and Setup AP resume guard, added 2 regression tests, and synced discovery specs to v40.0. |
 | **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
 | **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
@@ -168,4 +168,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 10:23 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `9beb4c2` | All six Round 1 domain reviews signed off cleanly for v39.0 build 40 with release notes, Play Store assets, pure-Kotlin build checks, and all automated tests verified for Play Store upload. |
 | 2026-11-29 10:35 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `d5cbad2` | Promoted Play build 40 release 39.0 from internal to alpha via GitHub Actions run 46296105500. |
 | 2026-11-29 12:45 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `1d425c6` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v40.0 build 41, regenerated Play screenshots, and synced release notes and UX docs. |
+| 2026-11-29 13:01 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `57d9e5f` | Audited v40.0 mesh startup reconnect, 3-tier identity, room inference, Household Sync, and on-device rules safety; fixed concurrent subnet sweep early-stop and Setup AP resume guard, added 2 regression tests, and synced discovery specs to v40.0. |
 <!-- AUDIT_LOG_END -->
