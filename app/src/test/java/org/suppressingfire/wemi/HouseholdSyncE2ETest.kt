@@ -121,7 +121,10 @@ class HouseholdSyncE2ETest {
         composeTestRule.onNodeWithTag("household_import_merge_button").performClick()
 
         awaitLoopbackIo {
-            vm.devices.value.any { it.serialNumber == "221840KSYNC01" && it.roomName == "Sunroom Loft" }
+            !vm.householdSyncState.value.hasAnyDialogOpen &&
+                !vm.householdSyncState.value.isImporting &&
+                vm.activeNetworkKey.value == "wifi_cabin_sync" &&
+                vm.devices.value.any { it.serialNumber == "221840KSYNC01" && it.roomName == "Sunroom Loft" }
         }
         assertEquals("wifi_cabin_sync", vm.activeNetworkKey.value)
 
@@ -157,7 +160,9 @@ class HouseholdSyncE2ETest {
             composeTestRule.onNodeWithTag("household_sync_send_confirm_button").performClick()
 
             awaitLoopbackIo(timeoutMs = 8_000L) {
-                receivedRef.get() != null && !vm.householdSyncState.value.showSendDialog
+                receivedRef.get() != null &&
+                    !vm.householdSyncState.value.showSendDialog &&
+                    !vm.householdSyncState.value.isPushingToPeer
             }
             val received = receivedRef.get()
             assertNotNull("TV server must receive encrypted household push", received)
@@ -197,7 +202,10 @@ class HouseholdSyncE2ETest {
         composeTestRule.runOnUiThread {
             vm.householdSync.openReceiveDialog(isTv = false, preferredListenPort = 0, discoveryUdpPort = 0)
         }
-        awaitLoopbackIo { vm.householdSyncState.value.activeReceiveSession != null }
+        awaitLoopbackIo {
+            !vm.householdSyncState.value.isStartingReceiveSession &&
+                vm.householdSyncState.value.activeReceiveSession != null
+        }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("household_sync_receive_dialog").assertIsDisplayed()
         composeTestRule.onNodeWithTag("household_sync_receive_pin").assertIsDisplayed()
@@ -213,7 +221,10 @@ class HouseholdSyncE2ETest {
             )
         }
         assertTrue("Expected mobile SPAKE2 receive push to succeed: $firstPush", firstPush.success)
-        awaitLoopbackIo { vm.householdSyncState.value.pendingImport != null }
+        awaitLoopbackIo {
+            vm.householdSyncState.value.pendingImport != null &&
+                vm.householdSyncState.value.activeReceiveSession == null
+        }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("household_import_confirm_dialog").assertIsDisplayed()
@@ -225,7 +236,10 @@ class HouseholdSyncE2ETest {
         composeTestRule.runOnUiThread {
             vm.householdSync.openReceiveDialog(isTv = false, preferredListenPort = 0, discoveryUdpPort = 0)
         }
-        awaitLoopbackIo { vm.householdSyncState.value.activeReceiveSession != null }
+        awaitLoopbackIo {
+            !vm.householdSyncState.value.isStartingReceiveSession &&
+                vm.householdSyncState.value.activeReceiveSession != null
+        }
         val secondSession = vm.householdSyncState.value.activeReceiveSession!!
         val secondPush = runBlocking {
             senderClient.pushHouseholdBundle(
@@ -236,13 +250,17 @@ class HouseholdSyncE2ETest {
             )
         }
         assertTrue("Expected second mobile SPAKE2 receive push to succeed: $secondPush", secondPush.success)
-        awaitLoopbackIo { vm.householdSyncState.value.pendingImport != null }
+        awaitLoopbackIo {
+            vm.householdSyncState.value.pendingImport != null &&
+                vm.householdSyncState.value.activeReceiveSession == null
+        }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("household_import_replace_button").performClick()
         awaitLoopbackIo {
             !vm.householdSyncState.value.hasAnyDialogOpen &&
                 !vm.householdSyncState.value.isImporting &&
+                vm.activeNetworkKey.value == "wifi_replace_home" &&
                 vm.devices.value.size == 1 &&
                 vm.devices.value.single().serialNumber == "WLS040DOCK01"
         }
@@ -299,7 +317,10 @@ class HouseholdSyncE2ETest {
             vm.resetLanHomesSwitchesAndRooms(rediscoverAfterReset = false)
         }
         awaitLoopbackIo {
-            !vm.isDemoShowroomMode.value && vm.devices.value.isEmpty() && !vm.isRefreshing.value
+            !vm.isDemoShowroomMode.value &&
+                vm.devices.value.isEmpty() &&
+                !vm.isRefreshing.value &&
+                !vm.isReconnectingHome.value
         }
         composeTestRule.waitForIdle()
 
@@ -315,7 +336,10 @@ class HouseholdSyncE2ETest {
         composeTestRule.runOnUiThread {
             vm.householdSync.openReceiveDialog(isTv = true, preferredListenPort = 0, discoveryUdpPort = 0)
         }
-        awaitLoopbackIo { vm.householdSyncState.value.activeReceiveSession != null }
+        awaitLoopbackIo {
+            !vm.householdSyncState.value.isStartingReceiveSession &&
+                vm.householdSyncState.value.activeReceiveSession != null
+        }
         composeTestRule.waitForIdle()
 
         val activeSession = vm.householdSyncState.value.activeReceiveSession!!
@@ -363,7 +387,10 @@ class HouseholdSyncE2ETest {
         }
         assertTrue("Expected encrypted push to TV to succeed: $pushResult", pushResult.success)
 
-        awaitLoopbackIo { vm.householdSyncState.value.pendingImport != null }
+        awaitLoopbackIo {
+            vm.householdSyncState.value.pendingImport != null &&
+                vm.householdSyncState.value.activeReceiveSession == null
+        }
         composeTestRule.waitForIdle()
 
         // Up/Down D-Pad presses inside the TV modal must stay contained on the focused action button
@@ -381,6 +408,8 @@ class HouseholdSyncE2ETest {
 
         awaitLoopbackIo {
             !vm.householdSyncState.value.hasAnyDialogOpen &&
+                !vm.householdSyncState.value.isImporting &&
+                vm.activeNetworkKey.value == "wifi_synced_tv" &&
                 vm.devices.value.size == 2 &&
                 vm.devices.value.any { it.name == "Theater Sconces" && it.roomName == "Media Room" }
         }
