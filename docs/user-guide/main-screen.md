@@ -12,7 +12,7 @@ At the top of the screen, the compact single-row **Ocean Teal & Deep Sapphire** 
 
 | Control | Location | What It Does |
 | :--- | :--- | :--- |
-| **`wemi` Wordmark & Version Pill (`v39.0`)** | Top-left | Displays the **`wemi`** logo alongside a subtle version badge (such as **`v39.0`**). Tap the version badge anytime to open the scrollable **Release History** dialog (with an **`Installed`** tag on your current version) to see what's new across releases. |
+| **`wemi` Wordmark & Version Pill (`v40.0`)** | Top-left | Displays the **`wemi`** logo alongside a subtle version badge (such as **`v40.0`**). Tap the version badge anytime to open the scrollable **Release History** dialog (with an **`Installed`** tag on your current version) to see what's new across releases. |
 | **`All Off` Button** | Right cluster | Turns **OFF** every reachable switch and dimmer on your active Wi-Fi Home in a single tap. |
 | **Refresh Icon** | Right cluster | Opens the live **SSDP Network Discovery Scan** sheet and scans your local Wi-Fi for switches (see [Switch Discovery & Network Scanning](switch-discovery.md)). |
 | **`Edit` / `Done` Button** | Right cluster | Switches to **Edit Mode** (switching to the **Devices** tab first if needed) so you can reorder, rename, edit, or delete switches (see [Editing, Renaming, Reordering & Adding Switches](editing-and-managing-devices.md)). |
@@ -27,7 +27,7 @@ Along the bottom of the screen, the three navigation tabs switch between **Devic
 
 ## 2. Three Unmistakable Hardware States (`ON`, `OFF`, `Offline`)
 
-Whenever you open the app, pull down to refresh, or switch Wi-Fi Homes, WeMi immediately checks each remembered switch on your local network so you can tell the difference between a switch that is simply turned **OFF** versus a switch that has lost Wi-Fi or power:
+Whenever you open the app, return to it after stepping away, pull down to refresh, or switch Wi-Fi Homes, WeMi automatically checks each remembered switch on your local network (skipping home reconnection while you are setting up a switch on `10.22.22.1`) so you can tell the difference between a switch that is simply turned **OFF** versus a switch that has lost Wi-Fi or power:
 
 ```mermaid
 flowchart LR

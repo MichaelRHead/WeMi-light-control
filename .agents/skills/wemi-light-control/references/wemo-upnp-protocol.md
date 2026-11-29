@@ -28,12 +28,12 @@ This document details the local LAN wire protocol used by Belkin's discontinued 
 ## 2. SSDP Multicast Discovery (`SsdpDiscoveryEngine.kt`)
 
 ### Android & Socket Requirements
-- Acquire `WifiManager.MulticastLock` (`wifiManager.createMulticastLock("wemi_ssdp").apply { setReferenceCounted(false); acquire() }`) before scanning and release it in `finally` (with a `100 ms` post-lock settle pause on ChromeOS ARCVM).
-- Open `MulticastSocket(null)` on an ephemeral port (`0`), set `timeToLive = 4`, bind to the active physical Wi-Fi/Ethernet handle via `activeNetwork.bindSocket(socket)` and `networkInterface` so multicast packets route across both direct LANs and ChromeOS `patchpanel` rather than cellular/VPN/`arc0`.
+- Acquire `WifiManager.MulticastLock` (`wifiManager.createMulticastLock("wemi_ssdp_multicast_lock").apply { setReferenceCounted(false); acquire() }`) before scanning and release it in `finally` (with a `100 ms` post-lock settle pause on ChromeOS ARCVM).
+- Open `MulticastSocket(null)` on an ephemeral port (`0`), set `receiveBufferSize = 256 * 1024` (`256 KiB`) and `timeToLive = 4`, and bind to the active physical Wi-Fi/Ethernet handle via `activeNetwork.bindSocket(socket)` and `networkInterface` so multicast packets route across both direct LANs and ChromeOS `patchpanel` rather than cellular/VPN/`arc0`.
 - **Periodic Retransmission During Scan Window**:
-  - UDP multicast packets are unacknowledged and frequently dropped on Wi-Fi.
-  - Measure retransmit intervals from post-burst `burstStartMs`: re-send the `M-SEARCH` burst at `550 ms` inside a `1250 ms` total window on Phones/Tablets/TVs (`700 ms` inside a `2000 ms` window on ChromeOS ARCVM).
-- **Deduplication Key**: Deduplicate SSDP responses by `(udn, location)` where `udn = usn.substringBefore("::")`.
+  - UDP multicast packets are unacknowledged and frequently dropped on busy 2.4 GHz mesh Wi-Fi.
+  - Measure retransmit intervals from post-burst `burstStartMs`: send **3 staggered `M-SEARCH` bursts** (at `0 ms`, `650 ms`, and `1350 ms` inside a `2400 ms` window on Phones/Tablets/TVs; `0 ms`, `700 ms`, and `1500 ms` inside a `2800 ms` window on ChromeOS ARCVM), spacing distinct search targets by `35 ms` inside each burst and filtering non-Belkin UPnP peers (`LanSubnetHintResolver.isLikelyBelkinSsdpCandidate`) before spending HTTP descriptor sockets.
+- **Deduplication Key**: Deduplicate SSDP responses by `LOCATION` (up to `64` candidates) and cross-stage `(ipAddress, port)` / `<serialNumber>` / canonical `<UDN>`.
 - **Follow `LOCATION` Path Literally**: Always fetch the exact URL in the `LOCATION:` header (some `F7C030` firmwares return `http://<ip>:<port>/Lightsetup.xml` rather than `/setup.xml`).
 
 ### `M-SEARCH` Request Packet
