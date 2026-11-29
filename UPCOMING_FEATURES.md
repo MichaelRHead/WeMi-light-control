@@ -12,7 +12,7 @@ Related documents in this repository:
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening Backlog *(Owned Exclusively by the Antigravity Security & Privacy Agent)*
 - [`LICENSE_GOVERNANCE.md`](LICENSE_GOVERNANCE.md) — Open-Source MIT License Parity, Minimal Permissive Dependency Policy (`Apache-2.0` AndroidX/Kotlin Only; Zero External HTTP/Font Bloat) & Brand/Trademark Governance *(Owned Exclusively by the Antigravity License & Brand Governance Agent)*
 - [`CHROMEOS_ARCVM_DISCOVERY_DESIGN.md`](CHROMEOS_ARCVM_DISCOVERY_DESIGN.md) — ChromeOS VM (ARCVM) Local-LAN SSDP Discovery, Physical-Subnet Stage C Fallback, Home Profile Hygiene & GENA Safety Architecture *(Implemented)*
-- [`DEPENDENCY_UPGRADE_PLAN.md`](DEPENDENCY_UPGRADE_PLAN.md) — Phased Gradle, AGP, Kotlin, KSP, Compose BOM, Room, Coroutines & Robolectric Upgrade Plan *(Waves 1 & 2 Complete; Wave 3 Next)*
+- [`DEPENDENCY_UPGRADE_PLAN.md`](DEPENDENCY_UPGRADE_PLAN.md) — Phased Gradle, AGP, Kotlin, KSP, Compose BOM, Room, Coroutines & Robolectric Upgrade Plan *(Waves 1–3 Complete under `compileSdk = 36.1`)*
 - [`docs/user-guide/release-notes.md`](docs/user-guide/release-notes.md) — User-Facing Google Play Store Release Notes (`v1.0` → `v39.0`)
 - [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Feature Change Log (`v1.0` → `v39.0`)
 - [`USER_GUIDE.md`](USER_GUIDE.md) — User Guide Index & Detailed Feature Guides ([`docs/user-guide/`](docs/user-guide/))
@@ -44,7 +44,6 @@ With the core local UPnP/SSDP/SOAP/GENA engine (`LanHttpClient.kt`, `LanEndpoint
 | **Track 3** | **One-Tap OS Wi-Fi Handoff (`WifiNetworkSpecifier`) & Hardware `ReSetup`** | Android 10+ `WifiNetworkSpecifier` in-app connection to `WeMo.Light.*` / `WeMo.Mini.*` APs without leaving the app to open Android Settings, plus a confirmation-protected `basicevent1#ReSetup` factory reset action. |
 | **Track 4** | **On-Device Motion/Sensor & Away-Mode Rule Builders + Periodic Clock Maintenance** | Native `rules.db` editors for `Motion Controlled` (`DEVICECOMBINATION`) and `Away Mode` rules (building on the shipped Step 2 mutator), plus optional background `WorkManager` clock-drift checks for switches after household power outages. |
 | **Track 5** | **Optional Local REST / Webhook Bridge (Android TV / Wall Tablet)** | *(Zero-Cloud Household JSON Export/Import & PIN-Encrypted Phone-to-TV Local LAN Pairing Sync shipped in `v37.0`)* Remaining: optional opt-in token-authenticated local REST/Webhook endpoint on Android TV when Hub Mode is active. |
-| **Track 6** | **Phased Dependency & Toolchain Modernization ([`DEPENDENCY_UPGRADE_PLAN.md`](DEPENDENCY_UPGRADE_PLAN.md))** | *(Waves 1 & 2 Complete: `composeBom 2026.06.01`, `activityCompose 1.13.0`, `lifecycle 2.10.0`, `room 2.8.5`, `coroutines 1.11.0`, `androidx.test 1.7.0`, `robolectric 4.18.1`)* Next: Wave 3 upgrades Gradle Wrapper (`9.3.1` → `9.9.3`), AGP (`9.1.1` → `9.5.3`), and KSP (`2.3.5` → `2.3.14`) in an isolated commit. |
 
 ---
 
