@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v39.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v40.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `39.0` (`versionCode = 40`)
+- **Version:** `40.0` (`versionCode = 41`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,11 +17,11 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 39.0
-- **Hardened Android TV (`wemi TV`) Context-Aware Action Bar & Focus Stability:** Moving the TV D-Pad selector across Room Master headers, top-bar scenes (`Movie 20%`, `Holiday ON`, `All OFF`, `Rescan`, `Sync`), offline switches, or motion sensors updates the top-bar OK hint live (including room dimming hints), hides stale dimmer chips, recovers room focus across refreshes, and cleanly demotes offline dimmer sliders.
-- **Zero-Cloud Household Configuration Sync:** Share your remembered Wi-Fi Homes, custom switch names, rooms, and ordering across Android phones, tablets, Chromebooks, and Android TV via portable JSON (zero storage permissions) or 6-digit PIN-encrypted local Wi-Fi pairing (no cloud account or Wi-Fi passwords).
-- **Security, Privacy & Drawer Polish:** Diagnostics redact SSIDs, MACs, serials, UDNs, and DNS IPs by default (with an opt-in Full Diagnostics toggle), `10.22.22.1` setup Wi-Fi passwords stay ephemeral in memory, LAN endpoints validate private IPv4 ranges, widget actions use non-exported receivers, saved device lists stay excluded from cloud Auto-Backup, and expanded switch drawers use a clean full-width layout.
-- **Verified Pure-Kotlin Delivery, On-Device Rules, Chromebook LAN & Widgets:** Streamlined, crash-symbol-verified pure Kotlin/DEX packaging (`minSdk 24+`) alongside native On-Switch Rules (Schedules, Sunrise/Sunset, Auto-Off, Long Press), ChromeOS LAN discovery, and Home Screen Light & Room Widgets.
+### What's New in Version 40.0
+- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects every switch consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, automatic SOAP retries on verified ports, 3-burst SSDP discovery with non-Belkin filtering, targeted `/24` subnet sweeps whenever remembered switches miss multicast, lightweight startup fetches, instant wall-switch push re-subscription on recovery, and automatic reconnect when returning from background.
+- **Modernized Jetpack Compose UI & Pure-Kotlin Stack:** Upgraded to Jetpack Compose BOM `2026.06.01` (Compose UI `1.11.4` & Material 3 `1.4.0`), Activity Compose `1.13.0`, Lifecycle `2.10.0`, and Gradle `9.9.3` / AGP `9.5.3` while preserving a streamlined pure-Kotlin/DEX footprint (`minSdk 24+`).
+- **Context-Aware Android TV (`wemi TV`) Action Bar & Zero-Cloud Household Sync:** Live TV remote OK hints across rooms, scenes, offline switches, sensors, and `Sync`, plus zero-cloud JSON export/import and 6-digit PIN-encrypted local Wi-Fi pairing across phones, tablets, Chromebooks, and Android TV.
+- **Live On-Device Rules, Home Screen Widgets, Chromebook LAN & Privacy-First Diagnostics:** Create, edit, and back up native On-Switch schedules, Sunrise/Sunset timers, Auto-Off delays, and Long Press targets, toggle lights from Home Screen widgets, discover switches on ChromeOS, and export redacted-by-default diagnostics.
 
 ### Key Features
 - **Zero-Cloud Household Sync:** Export/import portable JSON or pair phone-to-TV and phone-to-phone setups over local Wi-Fi with a 6-digit encrypted PIN and identity-safe Merge or Replace.

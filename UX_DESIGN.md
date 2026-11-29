@@ -20,7 +20,7 @@ Related documentation:
 
 ## 1. Executive Summary & UX Philosophy
 
-**WeMi Light Control** (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v39.0`) reimagines the tactile, unmistakable physical affordances of a dedicated smart-home switch interface (Ocean Teal `#0891B2`, Electric Cyan `#06B6D4`, and Deep Sapphire `#0F4C81` header gradient, crisp white device rows, glowing cyan power rings, and skeuomorphic appliance illustrations) for Belkin's discontinued smart switch platform while pairing them with modern Android 15/16 & ChromeOS (ARCVM) responsiveness, Home Screen Light & Room Toggle Widgets, zero-cloud local LAN privacy, and WCAG-grade accessibility.
+**WeMi Light Control** (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v40.0`) reimagines the tactile, unmistakable physical affordances of a dedicated smart-home switch interface (Ocean Teal `#0891B2`, Electric Cyan `#06B6D4`, and Deep Sapphire `#0F4C81` header gradient, crisp white device rows, glowing cyan power rings, and skeuomorphic appliance illustrations) for Belkin's discontinued smart switch platform while pairing them with modern Android 15/16 (Jetpack Compose BOM `2026.06.01`, Material 3 `1.4.0`) & ChromeOS (ARCVM) responsiveness, Home Screen Light & Room Toggle Widgets, zero-cloud local LAN privacy, and WCAG-grade accessibility.
 
 Smart-home control apps fail when they treat physical wall switches like generic cloud database rows. Our UX design is anchored on four core principles:
 1. **Sub-Frame Tactile Responsiveness (`<16ms`)**: Tapping a light switch in the app must feel as instantaneous as flipping a physical paddle on the wall, backed by optimistic state projection and `1200ms` UPnP GENA echo suppression.
@@ -37,7 +37,7 @@ Smart-home control apps fail when they treat physical wall switches like generic
 WeMi Light Control uses a flat, predictable 3-tab bottom `NavigationBar` (`BottomNavigationBar` in `BottomNavBar.kt`) paired with a compact single-row top header (`TopHeader` in `HeaderAndNav.kt`):
 
 1. **Compact Single-Row Top Header (`TopHeader`)**:
-   - **Brand Wordmark & Low-Contrast Version Pill**: Displays the static `wemi` wordmark (`brand_wordmark_text`) on the left alongside a small, low-contrast app version button (`app_version_button`, e.g. `v39.0`) confined strictly to the unused leftover space (`BoxWithConstraints(Modifier.weight(1f))`)—sitting beside `wemi`'s baseline on standard phones/tablets/Chromebooks (`maxWidth >= 116.dp`) or tucked beneath `wemi`'s descenderless baseline on compact narrow screens—without ever altering header height or shifting any right-hand action button. Tapping `app_version_button` opens `ReleaseHistoryDialog` (`release_history_dialog`, preserved across rotation via `rememberSaveable`) displaying user-friendly release summaries with version numbers and release dates (`v39.0` → `v1.0`).
+   - **Brand Wordmark & Low-Contrast Version Pill**: Displays the static `wemi` wordmark (`brand_wordmark_text`) on the left alongside a small, low-contrast app version button (`app_version_button`, e.g. `v40.0`) confined strictly to the unused leftover space (`BoxWithConstraints(Modifier.weight(1f))`)—sitting beside `wemi`'s baseline on standard phones/tablets/Chromebooks (`maxWidth >= 116.dp`) or tucked beneath `wemi`'s descenderless baseline on compact narrow screens—without ever altering header height or shifting any right-hand action button. Tapping `app_version_button` opens `ReleaseHistoryDialog` (`release_history_dialog`, preserved across rotation via `rememberSaveable`) displaying user-friendly release summaries with version numbers and release dates (`v40.0` → `v1.0`).
    - **Inline Action Cluster (Right, `>= 48.dp × 48.dp` Accessible Touch Targets)**:
      - **All Off Button (`all_off_devices_button` / `header_all_off_button`)**: Positioned immediately next to the Refresh button (`[All Off] [Refresh] [Edit] [+]`), providing one-tap concurrent (`Semaphore(3)`) master power-off for all reachable controllable switches on the active Wi-Fi Home.
      - **Refresh / SSDP Scan Button (`refresh_devices_button` / `refresh_button`)**: Launches the live `SsdpScannerModal` and triggers background `GetBinaryState` verification across all saved switches.
@@ -162,10 +162,10 @@ Every custom `Canvas` or composite control exposes explicit `androidx.compose.ui
 
 ## 4. User Interaction Flows & Critical User Journeys (CUJs)
 
-### Flow 1: App Launch & Real-Time Hardware State Synchronization
+### Flow 1: App Launch, Warm Resume & Real-Time Hardware State Synchronization
 
 ```
-[App Launch / Resume]
+[App Launch / Warm Resume (ON_RESUME after >= 15s backgrounded)]
        │
        ├──► 1. Room DB Snapshot Emitted Immediately (<16ms cached UI render)
        │
@@ -173,12 +173,14 @@ Every custom `Canvas` or composite control exposes explicit `androidx.compose.ui
        │       ├── Scrubs any persisted Belkin soft-AP SSID (`WeMo.*` / `Wemo.LS3W.*`)
        │       └── Re-infers rooms for legacy `"Living Room"` defaults (`inferRoomFromName`)
        │
-       ├──► 3. Parallel Startup Probe (`DiscoveryCoordinator.detectStartupDeviceStates`)
-       │       └── Bounded by `Semaphore(3)` RTOS protection -> SOAP `GetBinaryState`
+       ├──► 3. Parallel Startup & Mesh-Safe Reconnect (`DiscoveryCoordinator.reconnectAndRediscoverHome`)
+       │       └── Bounded by `Semaphore(3)` RTOS protection -> ARP/SYN-safe SOAP `GetBinaryState`,
+       │           3-burst SSDP with non-Belkin filtering, lightweight `/setup.xml` fetches, and
+       │           early-stopping `/24` subnet sweep if any remembered switch misses multicast
        │           Updates `isOn`, `brightness`, `isReachable`, and `latencyMs`
        │
        └──► 4. UPnP GENA Push Subscription (`GenaSubscriptionManager`)
-               └── `SUBSCRIBE /upnp/event/basicevent1` (`TIMEOUT: Second-300`)
+               └── `SUBSCRIBE /upnp/event/basicevent1` (`TIMEOUT: Second-300`, refreshed immediately on poll recovery)
                    Physical wall paddle press -> `<100ms` HTTP `NOTIFY` -> Live UI update
 ```
 
@@ -193,8 +195,8 @@ When the user taps a switch's power ring or adjusts a dimmer slider/preset (`Swi
    - Sends `SetBinaryState` to the device's saved `ipAddress:port` (guarded by per-device `Mutex` and global `Semaphore(3)`).
    - Automatically handles the Belkin firmware quirk where `<BinaryState>Error</BinaryState>` is returned even though the physical relay clicked by immediately verifying state via `GetBinaryState`.
 3. **2-Stage Self-Healing Reconnect (On Port Shift or DHCP Reassignment)**:
-   - **Stage 1 (9-Port Sweep)**: If the saved port fails, probes all 9 UPnP ports (`49153, 49152, 49154, 49151, 49155..49159`) on the same IP, verifies `<serialNumber>` / `<UDN>`, updates Room, and retries the command.
-   - **Stage 2 (SSDP + `/24` Subnet Sweep)**: If the IP changed via DHCP, triggers an SSDP `M-SEARCH` and `/24` unicast sweep to relocate the hardware by `<serialNumber>` / `<UDN>`, heals the stored `ipAddress:port`, and completes the command.
+   - **Stage 1 (9-Port Sweep)**: If the saved port fails, probes all 9 UPnP ports (`49153, 49152, 49154, 49151, 49155..49159`) on the same IP, verifies `<serialNumber>` / `<UDN>`, updates Room, and retries the command (including retrying on `discoveredPort == device.port` when a transient first-attempt timeout recovers).
+   - **Stage 2 (SSDP + `/24` Subnet Sweep)**: If the IP changed via DHCP, triggers a 3-burst SSDP `M-SEARCH` and `/24` unicast sweep to relocate the hardware by `<serialNumber>` / `<UDN>`, heals the stored `ipAddress:port`, and completes the command.
 4. **Honest Offline Rollback**:
    - Only if both stages fail does the repository revert the optimistic `isOn` state and mark `isReachable = false`, transitioning the row to the dashed red `Disconnected` ring (`Not Detected • Tap to Retry`) and surfacing a clear snackbar diagnostic.
 
@@ -204,7 +206,7 @@ When the user taps a switch's power ring or adjusts a dimmer slider/preset (`Swi
    - Users can switch from `Showcase Demo Showroom` to `Real Home LAN (UPnP)` via the top banner or `More` tab, or tap **`Reset Homes, Discovered Switches & Rooms`** (`more_reset_lan_homes_switches_button`) on the `More` tab -> **`Reset & Rescan LAN`** / **`Reset Empty`**.
    - `resetLanHomesSwitchesAndRooms()` purges all non-demo switches, rules, and stale home profiles in a single Room transaction, collapses the Wi-Fi Home Bar, and lands on the clean `EmptyDevicesState`.
 2. **Live SSDP Discovery & Auto-Adoption (`SsdpScannerModal`)**:
-   - Tapping **`Scan Local Network (SSDP)`** opens the live discovery modal, transmitting UDP `M-SEARCH` packets (`239.255.255.250:1900`) alongside a bounded `Semaphore(24)` `/24` unicast sweep.
+   - Tapping **`Scan Local Network (SSDP)`** opens the live discovery modal, transmitting UDP `M-SEARCH` packets (`239.255.255.250:1900`) alongside a bounded `/24` unicast sweep.
    - Newly discovered switches and dimmers on the active LAN are **automatically adopted** into Room with inferred room assignments (`inferRoomFromName`) and semantic appliance categories (`classifyDeviceCategory`), while also displaying individual `Adopt` / `Synced` badges in the modal.
 
 ### Flow 4: Zero-Cloud `10.22.22.1` Factory-Reset Switch Provisioning
@@ -231,4 +233,4 @@ Before committing any UI, ViewModel, or Repository change, verify that:
 - [ ] **On-Device Rules Clarity & Safety**: The Rules tab is dedicated exclusively to `On-Switch` rules (zero legacy `App-Run` or `Read-Only` badges), filters rule creation to reachable compatible switches, validates identical schedule times, supports negative coordinates in `HardwareLocationDialog`, confirms rule deletion (`DeleteHardwareRuleConfirmDialog`), and bridges `ExpandedDrawer` to the Rules tab (`Manage Rules`).
 - [ ] **Household Config Sync & Security UX Hygiene**: `HouseholdSyncCard`, `HouseholdSyncSendDialog`, `HouseholdSyncReceiveDialog`, `HouseholdImportConfirmDialog`, and `TvHouseholdSyncOverlay` enforce `>= 48.dp` touch/D-Pad targets, TV Up/Down D-Pad focus containment, compact-width wrapping/ellipsis, polite live-region announcements, volatile `remember`-only PINs/passwords, `FLAG_SECURE` while setup passwords or pairing PINs are revealed, `ON_PAUSE` password re-masking, `ON_STOP` receiver pause, inline RFC 1918 endpoint/port validation, and redacted-by-default diagnostics toggles.
 - [ ] **48dp+ Touch Targets & Semantics**: All interactive controls meet `>= 48.dp` touch target minimums, include `Role` / `contentDescription` semantics, and carry deterministic `Modifier.testTag(...)` identifiers.
-- [ ] **End-to-End Tests Pass**: `sh gradlew testDebugUnitTest --rerun-tasks` passes all 161 unit, protocol, hardware-rules, household-sync, security, widget, telemetry, governance, ChromeOS ARCVM, and Compose E2E UI tests across 31 suites (`ExampleUnitTest`, `ExampleRobolectricTest`, `EndToEndUiTest`, `HardwareCujEndToEndTest`, `ProvisioningAndGenaCujE2ETest`, `HeaderAndReleaseHistoryE2ETest`, `TvFocusModelTest`, `TvAndHeaderLayoutE2ETest`, `TvNavigationAndScenesE2ETest`, `HomeScreenWidgetTest`, `HomeScreenWidgetUiE2ETest`, `AppFlowsAndManagementE2ETest`, `TelemetryDiagnosticsTest`, `LicenseAndBrandGovernanceTest`, `SkuAndCryptoTest`, `RuleAndTransportTest`, `SoapAndSelfHealingTest`, `RepositorySelfHealingTest`, `BatchAndCrudIntegrationTest`, `DiscoveryAndGroupingIntegrationTest`, `LifecycleAndConcurrencyTest`, `GenaProvisioningAndRulesTest`, `ChromeOsArcVmDiscoveryTest`, `ChromeOsArcVmE2ETest`, `HardwareRulesTest`, `HardwareRulesMutationTest`, `HardwareRulesE2ETest`, `SecurityAndPrivacyHardeningTest`, `HouseholdSyncTest`, `HouseholdSyncSecurityTest`, and `HouseholdSyncE2ETest`).
+- [ ] **End-to-End Tests Pass**: `sh gradlew testDebugUnitTest --rerun-tasks` passes all 164 unit, protocol, hardware-rules, household-sync, security, startup-reconnect, widget, telemetry, governance, ChromeOS ARCVM, and Compose E2E UI tests across 32 suites (`ExampleUnitTest`, `ExampleRobolectricTest`, `EndToEndUiTest`, `HardwareCujEndToEndTest`, `ProvisioningAndGenaCujE2ETest`, `HeaderAndReleaseHistoryE2ETest`, `TvFocusModelTest`, `TvAndHeaderLayoutE2ETest`, `TvNavigationAndScenesE2ETest`, `HomeScreenWidgetTest`, `HomeScreenWidgetUiE2ETest`, `AppFlowsAndManagementE2ETest`, `TelemetryDiagnosticsTest`, `LicenseAndBrandGovernanceTest`, `SkuAndCryptoTest`, `RuleAndTransportTest`, `SoapAndSelfHealingTest`, `RepositorySelfHealingTest`, `BatchAndCrudIntegrationTest`, `DiscoveryAndGroupingIntegrationTest`, `LifecycleAndConcurrencyTest`, `GenaProvisioningAndRulesTest`, `ChromeOsArcVmDiscoveryTest`, `ChromeOsArcVmE2ETest`, `HardwareRulesTest`, `HardwareRulesMutationTest`, `HardwareRulesE2ETest`, `SecurityAndPrivacyHardeningTest`, `HouseholdSyncTest`, `HouseholdSyncSecurityTest`, `HouseholdSyncE2ETest`, and `StartupReconnectResilienceTest`).

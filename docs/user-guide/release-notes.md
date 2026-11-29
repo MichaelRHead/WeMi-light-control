@@ -4,16 +4,17 @@
 
 Welcome to the official user-facing **Release Notes** for **WeMi Light Control** (`com.aistudio.wemiswitch.kxpqzr`) on Google Play for Android Phones, Tablets, Chromebooks (ChromeOS), and Android TV.
 
-Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v39.0`**) all the way back to **`v1.0`**.
+Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v40.0`**) all the way back to **`v1.0`**.
 
 For step-by-step instructions on using any feature mentioned below, visit the **[WeMi Light Control User Guide (`USER_GUIDE.md`)](../../USER_GUIDE.md)**.
 
 ---
 
-## Quick Release Summary (`v1.0` → `v39.0`)
+## Quick Release Summary (`v1.0` → `v40.0`)
 
 | Version | Play Store `versionCode` | Release Date | Headline User-Facing Additions |
 | :--- | :---: | :--- | :--- |
+| **[`v40.0`](#version-400-versioncode--41--november-29-2026)** | `41` | Nov 29, 2026 | **Mesh Wi-Fi Startup & Resume Reconnect Resilience + Modernized Compose & Build Stack**: Reconnects switches reliably at startup and after returning from background on busy 2.4 GHz mesh networks (ARP/SYN-safe timeouts, 3-burst SSDP with non-Belkin filtering, targeted `/24` subnet sweeps for missing switches, lightweight startup fetches, instant GENA recovery) alongside Jetpack Compose BOM `2026.06.01`, Material 3 `1.4.0`, Activity Compose `1.13.0`, Lifecycle `2.10.0`, and Gradle `9.9.3` / AGP `9.5.3` / KSP `2.3.14` |
 | **[`v39.0`](#version-390-versioncode--40--november-29-2026)** | `40` | Nov 29, 2026 | **First Full-Cycle Release on Automated Pure-Kotlin Pipeline**: Built, signed, and delivered end to end via our resilient GitHub Actions Play pipeline with pure-Kotlin/DEX verification, embedded R8 crash-mapping symbols, and full multi-domain verification across Android phones, tablets, Chromebooks, Home Screen widgets, and Android TV |
 | **[`v38.1`](#version-381-versioncode--39--november-29-2026)** | `39` | Nov 29, 2026 | **Automated Release Build & Signing Verification**: Initial build verifying end-to-end signed `.aab` upload and Closed testing promotion directly from GitHub Actions with our newly activated Google Play upload key |
 | **[`v38.0`](#version-380-versioncode--38--november-26-2026)** | `38` | Nov 26, 2026 | **Context-Aware Android TV (`wemi TV`) Remote Action Bar**: Moving the TV D-Pad selector across Room Master cards, top-bar scenes (`Movie 20%`, `Holiday ON`, `All OFF`, `Rescan`, `Sync`), offline switches, or motion sensors immediately updates the top-bar OK hint (including room dimming hints when a room has reachable dimmers), hides the dimmer-mode chip whenever focus leaves a dimmer, and invokes the focused room or action directly |
@@ -55,6 +56,13 @@ For step-by-step instructions on using any feature mentioned below, visit the **
 ---
 
 ## Release-by-Release Highlights (Newest to Oldest)
+
+### Version 40.0 (`versionCode = 41`) — November 29, 2026
+- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi**: Fixed intermittent cold-start and mesh-network reconnect drops on large homes (20+ switches). Connect, read, and initial port-probe timeouts now sit cleanly past Android's 1-second ARP and TCP SYN retransmit window, SOAP commands retry automatically whenever a probe confirms the switch is alive on its saved port, and home reconnects run a fast early-stopping `/24` subnet sweep whenever remembered switches remain missing even if peer switches answered multicast.
+- **Hardened SSDP, Lightweight Startup & Automatic Warm-Resume Sync**: SSDP discovery now uses a larger UDP buffer, three staggered search bursts, non-Belkin UPnP filtering, and a transient descriptor retry. Known homes skip redundant metadata fetches at startup, switches that recover during background health polling immediately re-subscribe to `<100ms` physical wall-switch push events, and returning to the app after `15+` seconds in the background automatically reconnects switches cleanly.
+- **Modernized Jetpack Compose UI & Android Build Stack**: Upgraded to Jetpack Compose BOM `2026.06.01` (Compose UI `1.11.4` and Material 3 `1.4.0`), Activity Compose `1.13.0`, Lifecycle `2.10.0`, Gradle `9.9.3`, Android Gradle Plugin `9.5.3`, and KSP `2.3.14`—completing all three dependency modernization waves under Android SDK `36.1` while keeping every phone, tablet, Chromebook, widget, and Android TV layout invariant and pure-Kotlin/DEX packaging intact.
+
+---
 
 ### Version 39.0 (`versionCode = 40`) — November 29, 2026
 - **First Full-Cycle Release on Automated Pure-Kotlin Pipeline**: Every release bundle is now built, signed, verified for a pure-Kotlin/DEX footprint with embedded R8 crash-mapping symbols, uploaded to Google Play, and promoted to Closed testing end to end with automated transient-error retries and full 7-agent UX, discovery, telemetry, security, quality, and license sign-off.

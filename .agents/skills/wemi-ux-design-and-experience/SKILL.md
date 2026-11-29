@@ -12,7 +12,7 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 ---
 
-## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v39.0`)
+## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v40.0`)
 
 1. **Three-State Hardware Truth (`ON` vs. `OFF Accessible Standby` vs. `Disconnected`)**:
    - **Accessible & ON (`isReachable && isOn`)**: Illuminated appliance illustration + glowing emerald corner badge + green `ON` (`ON • XX%`) status pill + glowing cyan-teal (`#00838F`) `PowerRingButton` with white IEC 60417-5009 `"I/O"` power glyph (`drawIecPowerSymbol`).
@@ -87,7 +87,7 @@ Before initiating any release review (`Stage 1: ux_and_cuj` in [`RELEASE_PROCESS
 
 ---
 
-## 4. Automated E2E CUJ Verification (`ExampleRobolectricTest.kt`, `EndToEndUiTest.kt`, `HardwareCujEndToEndTest.kt`, `ProvisioningAndGenaCujE2ETest.kt`, `HeaderAndReleaseHistoryE2ETest.kt`, `TvFocusModelTest.kt`, `TvAndHeaderLayoutE2ETest.kt`, `TvNavigationAndScenesE2ETest.kt`, `HomeScreenWidgetTest.kt`, `HomeScreenWidgetUiE2ETest.kt`, `AppFlowsAndManagementE2ETest.kt`, `TelemetryDiagnosticsTest.kt`, `ChromeOsArcVmE2ETest.kt`, `HardwareRulesMutationTest.kt`, `HardwareRulesE2ETest.kt`, `SecurityAndPrivacyHardeningTest.kt`, `HouseholdSyncTest.kt`, `HouseholdSyncSecurityTest.kt` & `HouseholdSyncE2ETest.kt` — `161/161` Tests Across `31` Suites)
+## 4. Automated E2E CUJ Verification (`ExampleRobolectricTest.kt`, `EndToEndUiTest.kt`, `HardwareCujEndToEndTest.kt`, `ProvisioningAndGenaCujE2ETest.kt`, `HeaderAndReleaseHistoryE2ETest.kt`, `TvFocusModelTest.kt`, `TvAndHeaderLayoutE2ETest.kt`, `TvNavigationAndScenesE2ETest.kt`, `HomeScreenWidgetTest.kt`, `HomeScreenWidgetUiE2ETest.kt`, `AppFlowsAndManagementE2ETest.kt`, `TelemetryDiagnosticsTest.kt`, `ChromeOsArcVmE2ETest.kt`, `HardwareRulesMutationTest.kt`, `HardwareRulesE2ETest.kt`, `SecurityAndPrivacyHardeningTest.kt`, `HouseholdSyncTest.kt`, `HouseholdSyncSecurityTest.kt`, `HouseholdSyncE2ETest.kt` & `StartupReconnectResilienceTest.kt` — `164/164` Tests Across `32` Suites)
 
 Whenever UI components, widgets, ViewModel flows, or repository methods are touched, verify all 10 Critical User Journeys documented in [`UX_DESIGN.md`](../../../UX_DESIGN.md) and [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md) by running:
 

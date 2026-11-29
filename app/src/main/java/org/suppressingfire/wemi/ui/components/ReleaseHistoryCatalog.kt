@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v40.0",
+        releaseDate = "Nov 29, 2026",
+        headline = "Mesh Wi-Fi Startup Reconnect Resilience & Compose Upgrade",
+        summary = "Significantly improved startup and wake-from-background reliability on busy 2.4 GHz mesh Wi-Fi networks: longer ARP/SYN-safe timeouts, automatic subnet sweeps when individual switches miss multicast, 3-burst SSDP discovery with non-Belkin filtering, instant wall-switch push re-subscription on recovery, and automatic reconnect after returning from background, paired with modernized Jetpack Compose 2026.06.01, Activity, Lifecycle, and Gradle 9.9.3 / AGP 9.5.3 tooling."
+    ),
+    ReleaseHistoryEntry(
         version = "v39.0",
         releaseDate = "Nov 29, 2026",
         headline = "Full Verified Release on Automated Pure-Kotlin Pipeline",

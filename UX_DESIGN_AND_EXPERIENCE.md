@@ -1,6 +1,6 @@
 # WeMi Light Control — Android & Android TV UX Design, Behavioral Model & Critical User Journeys (`UX_DESIGN_AND_EXPERIENCE.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v39.0`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v40.0`)  
 **Document & Skill Owner**: **Antigravity UX & CUJ Agent (`ux_and_cuj`) — EXCLUSIVE OWNER**  
 **Companion Agent Skill**: [`.agents/skills/wemi-ux-design-and-experience/SKILL.md`](.agents/skills/wemi-ux-design-and-experience/SKILL.md)
 
@@ -17,7 +17,7 @@ Related documentation:
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening Backlog *(Owned Exclusively by the Antigravity Security & Privacy Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`LICENSE_GOVERNANCE.md`](LICENSE_GOVERNANCE.md) — Open-Source MIT License Parity, Permissive Dependency Policy & Brand/Trademark Governance *(Owned Exclusively by the Antigravity License & Brand Governance Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`AGENTS.md`](AGENTS.md) — Architecture & Agent Guide
-- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v39.0`)
+- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v40.0`)
 - [`UPCOMING_FEATURES.md`](UPCOMING_FEATURES.md) — Upcoming Features & Next-Iteration Roadmap
 - [`USER_GUIDE.md`](USER_GUIDE.md) — Modular User Guide Index & Feature Guides ([`docs/user-guide/`](docs/user-guide/))
 
@@ -161,12 +161,13 @@ Every screen and component in **WeMi Light Control** must obey these five layout
    - **Guided Wizard (`ProvisionApDialog`)**: Probes `10.22.22.1` across ports `49151–49159` via `LanHttpClient` (with inline RFC 1918 Setup AP IP validation), displays the detected hardware SKU/MAC/Serial and recommended AES-128-CBC method, scans nearby 2.4 GHz networks (`Scan APs` with an `8.5s` site-survey timeout), keeps the home Wi-Fi password strictly ephemeral in `remember` memory (masked by default behind a `48.dp` show/hide toggle `toggle_provision_password_visibility`, auto-remasking on `ON_PAUSE` and applying reveal-scoped `FLAG_SECURE` only while plaintext is revealed), and previews the auto-classified icon and inferred room (falling back honestly to `"Unassigned"`) as the user types a switch name.
    - **Non-Destructive Failure Handling & Privacy-First Setup Diagnostics**: If the switch reports `NetworkStatus = 0` or `2` (e.g., password typo, 5 GHz-only SSID, or firmware requiring a different OpenWrt/RTOS AES method / `xxyy` length suffix), the app **never** calls `CloseSetup`—keeping the `10.22.22.1` AP open for immediate retry—and keeps the dialog open while auto-expanding the collapsible **`SETUP DIAGNOSTICS`** terminal panel (`provision_debug_panel`, collapsed by default while idle with a `Details`/`Hide` toggle) with redacted-by-default one-tap **`Copy`** (flagged `EXTRA_IS_SENSITIVE`), **`Save/Share`** (`wemi-telemetry-latest.txt`), and an opt-in **`Full IDs in Export`** chip (`provision_include_full_ids_chip`).
 
-### CUJ 6: Self-Healing Reconnection When a Switch Is Offline or Changes IP/Port
-1. **Context**: A switch row shows the red **Disconnected Ring Button** (`reconnect_button_${id}`) and `Offline • Timeout` badge after a power outage or router reboot.
+### CUJ 6: Self-Healing Reconnection When a Switch Is Offline, Resumes from Background, or Changes IP/Port
+1. **Context**: A switch row shows the red **Disconnected Ring Button** (`reconnect_button_${id}`) and `Offline • Timeout` badge after a power outage, mesh Wi-Fi hiccup, or router reboot—or the user returns to the app after `15+` seconds in the background.
 2. **Experience**:
-   - Tapping the Disconnected Ring (or tapping **`Reconnect`** on `WifiHomeBar`) runs `attemptTwoStageReconnect`:
-     1. **Stage 1**: Probes all 9 UPnP ports (`49153, 49152, 49154, 49151, 49155..49159`) at the switch's known IP, verifying `<serialNumber>` / `<UDN>` so a DHCP IP swap never toggles the wrong switch.
-     2. **Stage 2**: Broadcasts a targeted SSDP `M-SEARCH` scan to locate the switch by `<serialNumber>` if the router assigned a new IPv4 address, automatically updating the Room database and restoring the glowing power ring.
+   - **Automatic Warm-Resume & Mesh-Safe Startup**: Returning from background (`ON_STOP` → `ON_RESUME` after `>= 15s` in `MainActivity.kt`) triggers a non-blocking home reconnect (`WifiHomeBar` shows `"Syncing..."` without opening blocking dialogs or stealing Android TV D-Pad focus), using ARP/SYN-safe timeouts, 3-burst SSDP with non-Belkin filtering, early-stopping `/24` subnet sweeps whenever remembered switches miss multicast, and immediate GENA push re-subscription when offline switches recover.
+   - **Manual Self-Healing Reconnect**: Tapping the Disconnected Ring (or tapping **`Reconnect`** on `WifiHomeBar`) runs `attemptTwoStageReconnect`:
+     1. **Stage 1**: Probes all 9 UPnP ports (`49153, 49152, 49154, 49151, 49155..49159`) at the switch's known IP, verifying `<serialNumber>` / `<UDN>` so a DHCP IP swap never toggles the wrong switch (and retrying even when `discoveredPort == device.port` after a transient timeout).
+     2. **Stage 2**: Broadcasts a targeted 3-burst SSDP `M-SEARCH` scan + `/24` sweep to locate the switch by `<serialNumber>` if the router assigned a new IPv4 address, automatically updating the Room database and restoring the glowing power ring.
 
 ### CUJ 7: Native 10-Foot Living Room Android TV Experience (`wemi TV`)
 1. **Context**: User opens **WeMi Light Control** on an Android TV / Google TV device (`UI_MODE_TYPE_TELEVISION`).
