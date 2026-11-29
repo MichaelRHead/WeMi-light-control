@@ -13,7 +13,7 @@ For detailed UPnP/SSDP/SOAP/GENA/`rules1`/`timesync1` wire formats, device model
 
 ## 1. Build, Test & Environment
 
-- **Toolchain**: Gradle `9.3.1`, AGP `9.1.1`, Kotlin `2.2.10`, KSP `2.3.5`, Compose BOM `2024.09.00`, Room `2.8.5` (`version = 7`, `MIGRATION_5_6`, `MIGRATION_6_7`), Robolectric `4.18.1`, `compileSdk = 36.1`, `minSdk = 24`.
+- **Toolchain**: Gradle `9.3.1`, AGP `9.1.1`, Kotlin `2.2.10`, KSP `2.3.5`, Compose BOM `2026.06.01`, `activity-compose` `1.13.0`, Lifecycle `2.10.0`, Room `2.8.5` (`version = 7`, `MIGRATION_5_6`, `MIGRATION_6_7`), Robolectric `4.18.1`, `compileSdk = 36.1`, `minSdk = 24`.
 - **Unit, Protocol, Hardware-Rules, Household-Sync, Security, Widget, Telemetry, Governance, ChromeOS ARCVM & E2E Compose UI Tests (`161` across `31` suites + Lint)**:
   ```bash
   sh gradlew testDebugUnitTest --rerun-tasks lintDebug
