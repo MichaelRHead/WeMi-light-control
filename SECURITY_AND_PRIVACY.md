@@ -1,6 +1,6 @@
 # WeMi Light Control — Security & Privacy Specification (`SECURITY_AND_PRIVACY.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v39.0` / `versionCode = 40`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v40.0` / `versionCode = 41`)  
 **Document & Skill Owner**: **Antigravity Security & Privacy Agent (`security_and_privacy`) — EXCLUSIVE OWNER**  
 **Companion Stage 4 Skill**: [`.agents/skills/wemi-security-and-privacy/SKILL.md`](.agents/skills/wemi-security-and-privacy/SKILL.md)  
 **General Security & Privacy Methodology Skill**: [`.agents/skills/security-and-privacy/SKILL.md`](.agents/skills/security-and-privacy/SKILL.md)
@@ -70,7 +70,7 @@ Every release candidate reviewed at **Stage 4 (`security_and_privacy`)** is eval
 
 ---
 
-## 3. Verified Baseline Controls & Remediated Hardening Backlog (`v36.0` → `v39.0`)
+## 3. Verified Baseline Controls & Remediated Hardening Backlog (`v36.0` → `v40.0`)
 
 ### 3.1 Strong Controls Verified Across the Codebase
 - Zero cloud backend, zero analytics/ad/crash SDKs, minimal pure-Kotlin/AndroidX runtime dependencies, zero bundled `.so`/`.ttf` binaries, `dependenciesInfo.includeInApk = false`, R8 minification enabled on release with `android.util.Log.v/d/i` stripping in [`app/proguard-rules.pro`](app/proguard-rules.pro).
@@ -95,7 +95,7 @@ All **11 baseline audit findings** (`0` Critical, `3` High, `5` Medium, `3` Low)
 | **CI-01** | **Medium** | CI/CD Supply Chain (`play-store-promote.yml`) | `RESOLVED` | Pinned `actions/checkout` and `actions/setup-python` to 40-char commit SHAs, added hash-locked [`scripts/requirements-play.txt`](scripts/requirements-play.txt) (`--require-hashes`), narrowed top-level permissions to `contents: read`, and isolated `contents: write` into a separate post-promotion `record-sign-off` job without Play credentials *(GitHub Environment block intentionally skipped per user choice to preserve unattended push promotion)*. |
 | **SEC-06** | **Low** | Network Hardening (`LanHttpClient`, `DeviceEditDialog`, `ProvisionApDialog`) | `RESOLVED` | Capped response headers (`<= 64`, `<= 16 KiB`), added wall-clock response deadline, failed fast with `IOException` on oversized `Content-Length`/chunked/EOF bodies, and added inline RFC 1918 IPv4/port validation in `DeviceEditDialog` and `ProvisionApDialog`. |
 | **SEC-07** | **Low** | IPC & Parser Hardening | `RESOLVED` | Added widget provider ownership check in `SwitchWidgetConfigureActivity`, capped ZIP directory-entry iteration (`<= 32`), allowlisted `tableName` in `PRAGMA table_info`, fixed port-less URL default port `80`, stripped CR/LF in `buildSsdpMSearchPacket`, and capped `sanitizeXmlSnippet` input (`4096` chars) before lookahead regexes. |
-| **CI-02** | **Low** | Build & Dev-Env Integrity | `RESOLVED` | Pinned Gradle `9.3.1` `distributionSha256Sum` + `validateDistributionUrl=true` in [`gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties), added pinned SHA-256 verification for Temurin JDK 21 & Android `cmdline-tools` in [`scripts/setup_dev_env.sh`](scripts/setup_dev_env.sh), and added `android.util.Log.v/d/i` R8 stripping in [`app/proguard-rules.pro`](app/proguard-rules.pro). |
+| **CI-02** | **Low** | Build & Dev-Env Integrity | `RESOLVED` | Pinned Gradle `9.3.1` (upgraded to `9.9.3` in Wave 3) `distributionSha256Sum` + `validateDistributionUrl=true` in [`gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties), added pinned SHA-256 verification for Temurin JDK 21 & Android `cmdline-tools` in [`scripts/setup_dev_env.sh`](scripts/setup_dev_env.sh), and added `android.util.Log.v/d/i` R8 stripping in [`app/proguard-rules.pro`](app/proguard-rules.pro). |
 
 ### 3.3 `v37.0` Household Config Sync Hardening (All 8 Stage 4 Findings Remediated)
 
@@ -122,6 +122,12 @@ All **8 `v37.0` Household Config Sync findings** (`0` Critical, `1` High, `5` Me
 - Verified `workflow_dispatch`-only signing with strict `contents: read` permissions (no `contents: write`), 40-char SHA pinning on all 5 Actions across both workflows with zero CI deprecation annotations, zero shell expression injection (all inputs and secrets passed via `env:`), `mktemp` + `chmod 600` in `$RUNNER_TEMP` with `if: always()` cleanup for both upload keystore and Play service account credentials, `--require-hashes -r scripts/requirements-play.txt` installs, `upload_play_bundle.py` archive/signature/pure-Kotlin-DEX/`versionCode` validation with Play edit rollback on failure, idempotent-only transient 5xx retry gating in `promote_play_release.py` (never retrying binary uploads or `:commit`), zero tracked keystores/secrets, zero production `android.util.Log`/`println` calls, and `100644` script modes.
 - Extended [`SecurityAndPrivacyHardeningTest.kt`](app/src/test/java/org/suppressingfire/wemi/SecurityAndPrivacyHardeningTest.kt) to assert all-Action 40-char SHA pinning, `contents: read` least privilege (and absence of `contents: write` on the build workflow), `--require-hashes`, `chmod 600`/`if: always()` temp-secret cleanup across both workflows, and `*.jks`/`*.keystore` exclusion in [`.gitignore`](.gitignore).
 
+### 3.6 `v40.0` Wave 2/3 Toolchain Modernization & Mesh Reconnect Audit (`versionCode = 41`, `141` `.kt` files, `166` tests / `32` suites)
+
+- Audited all `v40.0` changes across Wave 2 (`composeBom = 2026.06.01`, `activityCompose = 1.13.0`, `lifecycle* = 2.10.0`), Wave 3 (`Gradle 9.9.3` with verified `distributionSha256Sum=4f2135b7...` and `validateDistributionUrl=true`, `AGP 9.5.3`, `KSP 2.3.14`), and startup/warm-resume mesh Wi-Fi reconnect hardening ([`LanSubnetHintResolver.kt`](app/src/main/java/org/suppressingfire/wemi/network/LanSubnetHintResolver.kt), [`SsdpDiscoveryEngine.kt`](app/src/main/java/org/suppressingfire/wemi/network/SsdpDiscoveryEngine.kt), [`DeviceDescriptorFetcher.kt`](app/src/main/java/org/suppressingfire/wemi/network/DeviceDescriptorFetcher.kt), [`NetworkClient.kt`](app/src/main/java/org/suppressingfire/wemi/network/NetworkClient.kt), [`DiscoveryCoordinator.kt`](app/src/main/java/org/suppressingfire/wemi/data/DiscoveryCoordinator.kt), [`GenaAndHealthPollingCoordinator.kt`](app/src/main/java/org/suppressingfire/wemi/data/GenaAndHealthPollingCoordinator.kt), [`SwitchRepository.kt`](app/src/main/java/org/suppressingfire/wemi/data/SwitchRepository.kt), [`SwitchViewModel.kt`](app/src/main/java/org/suppressingfire/wemi/ui/SwitchViewModel.kt), [`MainActivity.kt`](app/src/main/java/org/suppressingfire/wemi/MainActivity.kt), and [`StartupReconnectResilienceTest.kt`](app/src/test/java/org/suppressingfire/wemi/StartupReconnectResilienceTest.kt)): confirmed `0` new security or privacy findings.
+- Verified strict RFC 1918 / CGNAT / Setup AP (`10.22.22.*`) isolation: `LanSubnetHintResolver.isLikelyBelkinSsdpCandidate` runs strictly after `LanEndpointPolicy.isAllowedLanUrl` (with `allowLoopback` test-only and linear string checks free of ReDoS); `SsdpDiscoveryEngine` bounds Stage A (`256 KiB` UDP buffer, `4096`-byte packet reads, 3 staggered bursts, `2.4s`/`2.8s` window, `seenLocations < 64`) and Stage C (`/24` RFC 1918 allowlist via `LanRuntimeUtils.isPrivateRfc1918Ipv4`, max 2 subnets, `Semaphore(32)` TCP probes, `probeSemaphore` `Semaphore(3)`, atomic `CopyOnWriteArrayList.removeIf` early-stop); `DeviceDescriptorFetcher` bounds live-UDP `150ms` retries under `LanHttpClient` policy/framing guards; `NetworkClient` bounds updated timeouts (`1350ms`/`2000ms`, `1300ms`/`650ms` probes) and gates same-port healing retries behind verified `<serialNumber>`/`<UDN>` `probeWemoPort` checks; and `MainActivity` + `SwitchViewModel.shouldReconnectOnResume` cleanly unregister observers on dispose, resist clock rollback (`nowMs - awayAtMs >= 15_000L`), and skip reconnects during `ProvisionApDialog` or `10.22.22.x` Setup AP sessions.
+- Verified merged debug manifest after Wave 2/3 upgrades (exact 4 normal LAN permissions, non-exported `WeMiWidgetActionReceiver`, zero unguarded exported components), privacy-safe `(SSDP=..., Unicast=..., Sweep=...)` integer-count SSDP telemetry format, zero production `android.util.Log`/`println` calls, zero CI deprecation annotations across both 40-char SHA-pinned workflows, `--require-hashes` `scripts/requirements-play.txt`, `app/proguard-rules.pro` log stripping, and `100644` non-executable modes on `gradlew` and scripts (`77/77` Stage 4 Kotlin tests across `13` suites + `41/41` Python script tests passing).
+
 ---
 
 ## 4. Stage 4 Release Review Gate (`security_and_privacy`)
@@ -131,16 +137,17 @@ In the **7-Agent / 8-Stage Autonomous Release Process** ([`RELEASE_PROCESS.md`](
 1. **Pull Latest `origin/main` & Scope Diff**: Inspect commits since the previous release and verify no peer-owned files were touched outside their ownership rules.
 2. **Audit All 7 Security & Privacy Invariants**:
    - Check `AndroidManifest.xml`, exported components, `WeMiWidgetActionReceiver`, `PendingIntent`s, and `backup_rules.xml` / `data_extraction_rules.xml`.
-   - Check `LanEndpointPolicy`, `LanHttpClient`, `SsdpDiscoveryEngine`, `GenaSubscriptionManager`, `HouseholdSyncPake`, `HouseholdSyncHttpFraming`, `HouseholdSyncLanServer`, `HouseholdSyncLanClient`, `HouseholdSyncCrypto`, `StrictJsonCodec`, `ProvisionerClient`, `PasswordCrypto`, `HardwareRulesSchemaGuard`, `HardwareRules*`, `TelemetryRedactor`, `SetupDiagnostics`, and `SwitchRepository.resetLanHomesSwitchesAndRooms`.
+   - Check `LanEndpointPolicy`, `LanHttpClient`, `LanSubnetHintResolver`, `SsdpDiscoveryEngine`, `DeviceDescriptorFetcher`, `NetworkClient`, `GenaSubscriptionManager`, `HouseholdSyncPake`, `HouseholdSyncHttpFraming`, `HouseholdSyncLanServer`, `HouseholdSyncLanClient`, `HouseholdSyncCrypto`, `StrictJsonCodec`, `ProvisionerClient`, `PasswordCrypto`, `HardwareRulesSchemaGuard`, `HardwareRules*`, `TelemetryRedactor`, `SetupDiagnostics`, `SwitchViewModel.shouldReconnectOnResume`, and `SwitchRepository.resetLanHomesSwitchesAndRooms`.
    - Verify `PRIVACY_POLICY.md` and `DATA_SAFETY_GUIDE.md` remain truthful to live runtime behavior.
    - Check `.github/workflows/android-build-and-release.yml`, `.github/workflows/play-store-promote.yml`, `scripts/requirements-play.txt`, `scripts/*.py`, `app/build.gradle.kts` `signingConfigs`, `.gitignore`, `gradle-wrapper.properties`, and `app/proguard-rules.pro` for secret safety, expression injection, permissions, and supply-chain regressions.
 3. **Remediate or Gate Blocking Regressions**: Fix newly introduced security/privacy regressions (with targeted regression tests) or request re-review (`request_rereview`) if an upstream domain change introduced a cross-cutting vulnerability.
-4. **Run Focused Verification Suite** (full `161`-test across `31` suites & APK gate follows immediately in Stage 5 `code_quality_and_testing`; run the full gate as well if pushing standalone code fixes):
+4. **Run Focused Verification Suite** (full `166+`-test across `32` suites & APK gate follows immediately in Stage 5 `code_quality_and_testing`; run the full gate as well if pushing standalone code fixes):
    ```bash
    sh gradlew testDebugUnitTest \
      --tests org.suppressingfire.wemi.SecurityAndPrivacyHardeningTest \
      --tests org.suppressingfire.wemi.HouseholdSyncSecurityTest \
      --tests org.suppressingfire.wemi.HouseholdSyncTest \
+     --tests org.suppressingfire.wemi.StartupReconnectResilienceTest \
      --tests org.suppressingfire.wemi.ExampleUnitTest \
      --tests org.suppressingfire.wemi.SkuAndCryptoTest \
      --tests org.suppressingfire.wemi.RuleAndTransportTest \
