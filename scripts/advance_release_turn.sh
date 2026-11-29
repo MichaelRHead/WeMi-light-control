@@ -22,7 +22,7 @@ ACTION="${1:-}"
 if [[ -z "${ACTION}" ]]; then
   echo "Usage:" >&2
   echo "  $0 initiate \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
-  echo "  $0 sign_off <discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance|ai_studio_ux_cuj> \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
+  echo "  $0 sign_off <ux_and_cuj|discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance> \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
   echo "  $0 conclude \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
   echo "  $0 promote \"<summary>\" [--version-code \"<vc>\"] [--from-track \"<track>\"] [--track \"<track>\"] [--verified \"<checks>\"] [--no-push]" >&2
   echo "  $0 request_rereview <from_role> <target_role> \"<reason>\" [--no-push]" >&2
@@ -123,6 +123,10 @@ STATE_END = "<!-- RELEASE_STATE_END -->"
 MAX_ROUNDS = 3
 
 
+def normalize_role(role: str) -> str:
+    return "ux_and_cuj" if role == "ai_studio_ux_cuj" else role
+
+
 def _state_block_match(content: str):
     m = re.search(
         rf"({re.escape(STATE_BEGIN)})(.*?)({re.escape(STATE_END)})",
@@ -137,6 +141,8 @@ def _state_block_match(content: str):
 def get_state(key: str, default: str = "") -> str:
     block_body = _state_block_match(text).group(2)
     m = re.search(rf"^{re.escape(key)}:\s*(.*)$", block_body, flags=re.MULTILINE)
+    if not m and key == "SIGN_OFF_UX_AND_CUJ":
+        m = re.search(r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*(.*)$", block_body, flags=re.MULTILINE)
     return m.group(1).strip() if m else default
 
 
@@ -147,6 +153,14 @@ def set_state(content: str, key: str, value: str) -> str:
     if re.search(pattern, block_body, flags=re.MULTILINE):
         new_body = re.sub(
             pattern,
+            lambda _: f"{key}: {value}",
+            block_body,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    elif key == "SIGN_OFF_UX_AND_CUJ" and re.search(r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*.*$", block_body, flags=re.MULTILINE):
+        new_body = re.sub(
+            r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*.*$",
             lambda _: f"{key}: {value}",
             block_body,
             count=1,
@@ -185,7 +199,7 @@ if action == "initiate":
     text = set_state(text, "RELEASE_STATUS", "IN_REVIEW")
     text = set_state(text, "CURRENT_TURN", "discovery_and_grouping")
     text = set_state(text, "CANDIDATE_BASE_SHA", head_sha)
-    text = set_state(text, "SIGN_OFF_AI_STUDIO_UX_CUJ", f"SIGNED_OFF ({head_sha} @ {pst_now})")
+    text = set_state(text, "SIGN_OFF_UX_AND_CUJ", f"SIGNED_OFF ({head_sha} @ {pst_now})")
     text = set_state(text, "SIGN_OFF_DISCOVERY_AND_GROUPING", "PENDING")
     text = set_state(text, "SIGN_OFF_TELEMETRY_AND_DEBUGGING", "PENDING")
     text = set_state(text, "SIGN_OFF_SECURITY_AND_PRIVACY", "PENDING")
@@ -211,22 +225,22 @@ if action == "initiate":
     text = update_table_row(text, "5 (Review 4)", "PENDING", "-", "-", "Awaiting Code Quality & E2E Testing Agent review.")
     text = update_table_row(text, "6 (Review 5)", "PENDING", "-", "-", "Awaiting License & Brand Governance Agent review.")
     text = update_table_row(text, "7 (Conclude)", "PENDING", "-", "-", "Awaiting Stages 1-6 sign-off.")
-    text = update_table_row(text, "8 (Promote)", "PENDING", "-", "-", "Awaiting Stage 7 approval and AI Studio internal testing upload.")
-    text = append_audit_row(text, "1", "ai_studio_ux_cuj", "INITIATED_RELEASE", "discovery_and_grouping", head_sha, summary)
+    text = update_table_row(text, "8 (Promote)", "PENDING", "-", "-", "Awaiting Stage 7 approval and GitHub Actions internal testing upload.")
+    text = append_audit_row(text, "1", "ux_and_cuj", "INITIATED_RELEASE", "discovery_and_grouping", head_sha, summary)
 
 elif action == "sign_off":
     if len(raw_args) < 3:
         sys.exit("Usage: advance_release_turn.sh sign_off <role> \"<summary>\"")
-    role = raw_args[1]
+    role = normalize_role(raw_args[1])
     summary = raw_args[2]
 
     transitions = {
-        "ai_studio_ux_cuj": ("SIGN_OFF_AI_STUDIO_UX_CUJ", "1 (Initiate)", "discovery_and_grouping", "IN_REVIEW"),
+        "ux_and_cuj": ("SIGN_OFF_UX_AND_CUJ", "1 (Initiate)", "discovery_and_grouping", "IN_REVIEW"),
         "discovery_and_grouping": ("SIGN_OFF_DISCOVERY_AND_GROUPING", "2 (Review 1)", "telemetry_and_debugging", "IN_REVIEW"),
         "telemetry_and_debugging": ("SIGN_OFF_TELEMETRY_AND_DEBUGGING", "3 (Review 2)", "security_and_privacy", "IN_REVIEW"),
         "security_and_privacy": ("SIGN_OFF_SECURITY_AND_PRIVACY", "4 (Review 3)", "code_quality_and_testing", "IN_REVIEW"),
         "code_quality_and_testing": ("SIGN_OFF_CODE_QUALITY_AND_TESTING", "5 (Review 4)", "license_governance", "IN_REVIEW"),
-        "license_governance": ("SIGN_OFF_LICENSE_GOVERNANCE", "6 (Review 5)", "ai_studio_ux_cuj", "AWAITING_FINAL_CONCLUSION"),
+        "license_governance": ("SIGN_OFF_LICENSE_GOVERNANCE", "6 (Review 5)", "ux_and_cuj", "AWAITING_FINAL_CONCLUSION"),
     }
     if role not in transitions:
         sys.exit(f"Unknown role: {role}")
@@ -240,7 +254,7 @@ elif action == "sign_off":
 
 elif action == "conclude":
     required_sign_offs = (
-        ("ai_studio_ux_cuj", "SIGN_OFF_AI_STUDIO_UX_CUJ"),
+        ("ux_and_cuj", "SIGN_OFF_UX_AND_CUJ"),
         ("discovery_and_grouping", "SIGN_OFF_DISCOVERY_AND_GROUPING"),
         ("telemetry_and_debugging", "SIGN_OFF_TELEMETRY_AND_DEBUGGING"),
         ("security_and_privacy", "SIGN_OFF_SECURITY_AND_PRIVACY"),
@@ -268,8 +282,8 @@ elif action == "conclude":
     text = set_state(text, "PROMOTED_TRACK", "NONE")
     text = set_state(text, "PROMOTED_AT", "NONE")
     text = update_table_row(text, "7 (Conclude)", "SIGNED_OFF", head_sha, pst_now, summary)
-    text = update_table_row(text, "8 (Promote)", "PENDING", "-", "-", "Ready for automatic Closed testing promotion once AI Studio pushes internal build and version bump.")
-    text = append_audit_row(text, round_num, "ai_studio_ux_cuj", "APPROVED_FOR_PLAY_STORE", "NONE", head_sha, summary)
+    text = update_table_row(text, "8 (Promote)", "PENDING", "-", "-", "Ready for GitHub Actions internal upload and Closed testing promotion.")
+    text = append_audit_row(text, round_num, "ux_and_cuj", "APPROVED_FOR_PLAY_STORE", "NONE", head_sha, summary)
 
 elif action == "promote":
     promo_vc = promo_vc_arg or gradle_ver_code
@@ -301,12 +315,12 @@ elif action == "promote":
 elif action == "request_rereview":
     if len(raw_args) < 4:
         sys.exit("Usage: advance_release_turn.sh request_rereview <from_role> <target_role> \"<reason>\"")
-    from_role = raw_args[1]
-    target_role = raw_args[2]
+    from_role = normalize_role(raw_args[1])
+    target_role = normalize_role(raw_args[2])
     reason = raw_args[3]
 
     order = [
-        "ai_studio_ux_cuj",
+        "ux_and_cuj",
         "discovery_and_grouping",
         "telemetry_and_debugging",
         "security_and_privacy",
@@ -314,7 +328,7 @@ elif action == "request_rereview":
         "license_governance",
     ]
     key_map = {
-        "ai_studio_ux_cuj": ("SIGN_OFF_AI_STUDIO_UX_CUJ", "1 (Initiate)"),
+        "ux_and_cuj": ("SIGN_OFF_UX_AND_CUJ", "1 (Initiate)"),
         "discovery_and_grouping": ("SIGN_OFF_DISCOVERY_AND_GROUPING", "2 (Review 1)"),
         "telemetry_and_debugging": ("SIGN_OFF_TELEMETRY_AND_DEBUGGING", "3 (Review 2)"),
         "security_and_privacy": ("SIGN_OFF_SECURITY_AND_PRIVACY", "4 (Review 3)"),
@@ -389,12 +403,17 @@ def state_val(key, default=""):
     m = re.search(rf"^{re.escape(key)}:\s*(.*)$", state_scope, flags=re.MULTILINE)
     return m.group(1).strip() if m else default
 
+
+def normalize_role(role: str) -> str:
+    return "ux_and_cuj" if role == "ai_studio_ux_cuj" else role
+
+
 rel_ver = state_val("RELEASE_VERSION", "v28.0")
 ver_code = state_val("VERSION_CODE", "28")
 round_num = state_val("ROUND_NUMBER", "1")
 
 ROLE_META = {
-    "ai_studio_ux_cuj": {
+    "ux_and_cuj": {
         "short": "UX & design review",
         "stage": "Stage 1 of 8",
         "next": "Discovery & Room Grouping",
@@ -427,7 +446,7 @@ ROLE_META = {
     "license_governance": {
         "short": "license & brand review",
         "stage": "Stage 6 of 8",
-        "next": "Google AI Studio for final release approval",
+        "next": "UX & CUJ Agent for final release approval",
         "default_bullet": "Verified in-app MIT license parity, permissive dependencies, and Play Store trademark compliance.",
     },
     "app_promoter": {
@@ -491,14 +510,14 @@ def make_bullets(raw_summary: str, fallback_bullet: str):
 
 
 if action == "initiate":
-    acting_role = "ai_studio_ux_cuj"
+    acting_role = "ux_and_cuj"
     raw_summary = args[1] if len(args) > 1 else ""
     subject = f"chore(release): start {rel_ver} release review"
     lead = f"Started {rel_ver} (versionCode {ver_code}) release review with UX sign-off. Handing off to Discovery & Room Grouping."
     bullets = make_bullets(raw_summary, ROLE_META[acting_role]["default_bullet"])
     verified = extract_verified(raw_summary)
 elif action == "sign_off":
-    acting_role = args[1] if len(args) > 1 else "code_quality_and_testing"
+    acting_role = normalize_role(args[1] if len(args) > 1 else "code_quality_and_testing")
     raw_summary = args[2] if len(args) > 2 else ""
     meta = ROLE_META.get(acting_role, {
         "short": "release review",
@@ -511,7 +530,7 @@ elif action == "sign_off":
     bullets = make_bullets(raw_summary, meta["default_bullet"])
     verified = extract_verified(raw_summary)
 elif action == "conclude":
-    acting_role = "ai_studio_ux_cuj"
+    acting_role = "ux_and_cuj"
     raw_summary = args[1] if len(args) > 1 else ""
     subject = f"chore(release): approve {rel_ver} for Play Store"
     lead = f"All 6 review stages passed for {rel_ver} (versionCode {ver_code}). Release is approved for Google Play Store."
@@ -541,8 +560,8 @@ elif action == "promote":
     )
     verified = extract_verified(raw_summary)
 elif action == "request_rereview":
-    acting_role = args[1] if len(args) > 1 else "code_quality_and_testing"
-    target_role = args[2] if len(args) > 2 else "discovery_and_grouping"
+    acting_role = normalize_role(args[1] if len(args) > 1 else "code_quality_and_testing")
+    target_role = normalize_role(args[2] if len(args) > 2 else "discovery_and_grouping")
     raw_reason = args[3] if len(args) > 3 else ""
     target_meta = ROLE_META.get(target_role, {"short": "release review"})
     subject = f"chore(release): request {rel_ver} {target_meta['short']}"

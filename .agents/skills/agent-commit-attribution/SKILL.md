@@ -5,7 +5,7 @@ description: "Mandatory plain-English Git commit formatting and Agent trailer at
 
 # Agent Commit Attribution & Human-Readable Formatting Skill (`agent-commit-attribution`)
 
-Use this skill **before creating any Git commit** (via `git commit`, helper scripts, or Google AI Studio's GitHub export UI) in `MichaelRHead/WeMi-light-control` or any multi-agent repository.
+Use this skill **before creating any Git commit** (via `git commit` or helper scripts) in `MichaelRHead/WeMi-light-control` or any multi-agent repository.
 
 ---
 
@@ -36,7 +36,7 @@ Every agent must identify itself in the `Agent:` trailer using its canonical nam
 
 | Stage / Domain | Role ID | Canonical `Agent:` Trailer |
 | :--- | :--- | :--- |
-| **UX, Design, Assets & Release Init/Conclude** | `ai_studio_ux_cuj` | `Agent: Google AI Studio Agent (ai_studio_ux_cuj)` |
+| **UX, Design, Assets & Release Init/Conclude** | `ux_and_cuj` | `Agent: Antigravity UX & CUJ Agent (ux_and_cuj)` |
 | **SSDP/Unicast Discovery, Identity & Room Grouping** | `discovery_and_grouping` | `Agent: Antigravity Device Discovery & Room Grouping Agent (discovery_and_grouping)` |
 | **10.22.22.1 Setup Telemetry, SOAP Logs & Support** | `telemetry_and_debugging` | `Agent: Antigravity Telemetry & Debugging Agent (telemetry_and_debugging)` |
 | **Security Architecture, Privacy & CI Supply Chain** | `security_and_privacy` | `Agent: Antigravity Security & Privacy Agent (security_and_privacy)` |
@@ -165,20 +165,16 @@ Run once in any repository workspace so Git enforces readability, structure, and
 bash .agents/skills/agent-commit-attribution/scripts/validate_commit_msg.sh --install-hook
 ```
 
-### 4.2 Google AI Studio Agent (GitHub Export / Sync UI)
+### 4.2 Antigravity UX & CUJ Agent (`ux_and_cuj`)
 
-When exporting or committing changes to GitHub from Google AI Studio:
-1. **Commit summary / message line** (`<= 72` chars, plain English, **no `[Google AI Studio Agent]` tag**):
-   ```text
-   feat(ui): give dimmer sliders more breathing room on phones
-   ```
-2. **Commit description field** (plain-English bullets + `Verified:` + `Agent:` trailer):
-   ```text
-   - Adjust dimmer slider padding so brightness controls stay easy to tap (at least 48dp) on both phones and tablets.
-
-   Verified: 68/68 tests passing
-   Agent: Google AI Studio Agent (ai_studio_ux_cuj)
-   ```
+Use `commit_as_agent.sh ux_and_cuj ...` just like all other Antigravity specialist agents:
+```bash
+bash .agents/skills/agent-commit-attribution/scripts/commit_as_agent.sh \
+  ux_and_cuj \
+  "feat(ui): give dimmer sliders more breathing room on phones" \
+  "- Adjust dimmer slider padding so brightness controls stay easy to tap (at least 48dp) on both phones and tablets." \
+  --verified "161/161 tests passing, lint clean, debug APK builds"
+```
 
 ### 4.3 Automated Release State-Machine Commits (`scripts/advance_release_turn.sh`)
 

@@ -84,6 +84,7 @@ SCISSOR_RE = re.compile(r"^# -+ >8 -+\s*$")
 TRAILER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]*:[ \t]+\S.*$")
 AGENT_TRAILER_KEY_RE = re.compile(r"^Agent:[ \t]*(.*)$")
 CANONICAL_ROLE_IDS = (
+    "ux_and_cuj",
     "ai_studio_ux_cuj",
     "discovery_and_grouping",
     "telemetry_and_debugging",
@@ -419,7 +420,7 @@ if errors:
         "  Verified: 73/73 tests passing, lint clean, debug APK builds   # optional, <= 120 chars\n"
         "  Agent: <Canonical Agent Name> (<role_id>)\n"
         "\nCanonical Agent Names:\n"
-        "  - Google AI Studio Agent (ai_studio_ux_cuj)\n"
+        "  - Antigravity UX & CUJ Agent (ux_and_cuj)\n"
         "  - Antigravity Device Discovery & Room Grouping Agent (discovery_and_grouping)\n"
         "  - Antigravity Telemetry & Debugging Agent (telemetry_and_debugging)\n"
         "  - Antigravity Security & Privacy Agent (security_and_privacy)\n"

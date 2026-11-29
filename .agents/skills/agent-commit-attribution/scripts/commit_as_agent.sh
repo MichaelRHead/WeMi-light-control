@@ -39,7 +39,7 @@ Options:
       --dry-run           Format, validate, and print message without committing
 
 Roles:
-  ai_studio_ux_cuj | discovery_and_grouping | telemetry_and_debugging |
+  ux_and_cuj | discovery_and_grouping | telemetry_and_debugging |
   security_and_privacy | code_quality_and_testing | license_governance |
   app_promoter | antigravity_general
 EOF
@@ -120,8 +120,13 @@ if [[ -z "${ROLE_ID}" || -z "${RAW_SUBJECT}" || -z "${DESCRIPTION_BODY}" ]]; the
 fi
 
 case "${ROLE_ID}" in
+  ux_and_cuj)
+    CANONICAL_NAME="Antigravity UX & CUJ Agent"
+    ;;
   ai_studio_ux_cuj)
-    CANONICAL_NAME="Google AI Studio Agent"
+    echo "[agent-commit-attribution] Note: legacy role 'ai_studio_ux_cuj' retired; mapping to 'ux_and_cuj'." >&2
+    ROLE_ID="ux_and_cuj"
+    CANONICAL_NAME="Antigravity UX & CUJ Agent"
     ;;
   discovery_and_grouping)
     CANONICAL_NAME="Antigravity Device Discovery & Room Grouping Agent"
@@ -146,7 +151,7 @@ case "${ROLE_ID}" in
     ;;
   *)
     echo "[ERROR] Unknown role_id '${ROLE_ID}'." >&2
-    echo "Expected one of: ai_studio_ux_cuj, discovery_and_grouping, telemetry_and_debugging, security_and_privacy, code_quality_and_testing, license_governance, app_promoter, antigravity_general" >&2
+    echo "Expected one of: ux_and_cuj, discovery_and_grouping, telemetry_and_debugging, security_and_privacy, code_quality_and_testing, license_governance, app_promoter, antigravity_general" >&2
     exit 2
     ;;
 esac

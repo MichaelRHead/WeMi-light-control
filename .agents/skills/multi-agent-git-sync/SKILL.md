@@ -5,7 +5,7 @@ description: Multi-agent Git sync, anti-stomp audit, and additive rebase workflo
 
 # Multi-Agent Git Sync & Conflict-Free Integration Skill (`multi-agent-git-sync`)
 
-Use this skill whenever multiple agent conversations or external tools (such as Google AI Studio and parallel implementation/planning agents) are actively committing to the same repository (including `MichaelRHead/WeMi-light-control`).
+Use this skill whenever multiple specialist Antigravity agent conversations or automated workflows are actively committing to the same repository (including `MichaelRHead/WeMi-light-control`).
 
 ---
 
@@ -20,7 +20,7 @@ Use this skill whenever multiple agent conversations or external tools (such as 
 3. **Keep Code, Tests, User Guides, Change Log, and Skills Coherent**:
    - After integrating incoming commits, verify that version numbers (`versionCode` / `versionName` in `app/build.gradle.kts`), file line counts, `Modifier.testTag(...)` identifiers, `IMPLEMENTED.md`, `UPCOMING_FEATURES.md`, `USER_GUIDE.md`, `AGENTS.md`, `ARCHITECTURE.md`, and `.agents/skills/*/SKILL.md` all agree with each other.
 4. **Respect Exclusive Ownership of `UX_DESIGN.md`, `UX_DESIGN_AND_EXPERIENCE.md` & `wemi-ux-design-and-experience`**:
-   - [`UX_DESIGN.md`](../../../UX_DESIGN.md), [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md), and [`.agents/skills/wemi-ux-design-and-experience/SKILL.md`](../wemi-ux-design-and-experience/SKILL.md) are **owned exclusively by the Google AI Studio Agent**.
+   - [`UX_DESIGN.md`](../../../UX_DESIGN.md), [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md), and [`.agents/skills/wemi-ux-design-and-experience/SKILL.md`](../wemi-ux-design-and-experience/SKILL.md) are **owned exclusively by the Antigravity UX & CUJ Agent (`ux_and_cuj`)**.
    - Other agents must read and follow those files to understand the app's UX guidelines, navigation patterns, accessibility standards, behavioral modeling, layout invariants, and CUJs, **but must never edit, overwrite, or reformat them**.
 5. **Respect Exclusive Ownership of `DEBUGGING_AND_SUPPORT.md`, `wemi-device-telemetry-debug` & `docs/user-guide/telemetry-and-troubleshooting.md`**:
    - [`DEBUGGING_AND_SUPPORT.md`](../../../DEBUGGING_AND_SUPPORT.md), [`.agents/skills/wemi-device-telemetry-debug/SKILL.md`](../wemi-device-telemetry-debug/SKILL.md), and [`docs/user-guide/telemetry-and-troubleshooting.md`](../../../docs/user-guide/telemetry-and-troubleshooting.md) are **owned exclusively by the Antigravity Debugging & Support Agent**.

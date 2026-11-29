@@ -1,14 +1,14 @@
 ---
 name: wemi-ux-design-and-experience
-description: "EXCLUSIVE TO THE GOOGLE AI STUDIO AGENT (Read-Only for All Other Agents). Governs the UX design, skeuomorphic visual language, 3-state hardware mental model, layout invariants, and Critical User Journeys (CUJs) for WeMi Light Control on Android & Android TV."
+description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Only for All Other Agents). Governs the UX design, skeuomorphic visual language, 3-state hardware mental model, layout invariants, and Critical User Journeys (CUJs) for WeMi Light Control on Android & Android TV."
 ---
 
 # WeMi Light Control — UX Design, Behavioral Modeling & CUJ Skill (`wemi-ux-design-and-experience`)
 
 > [!CAUTION]
 > **EXCLUSIVE AGENT OWNERSHIP RULE**:
-> - **Owner**: **Google AI Studio Agent (`AI Studio Build`) — EXCLUSIVE OWNER.**
-> - **Read-Only for Other Agents**: All other agents (CLI agents, GitHub sync agents, test runners, and external coding assistants) **MUST read and strictly enforce** the UX rules, layout invariants, and Critical User Journeys (CUJs) defined in this skill, [`UX_DESIGN.md`](../../../UX_DESIGN.md), and [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md), **but MUST NOT edit, overwrite, or modify this `SKILL.md` file, `UX_DESIGN.md`, or `UX_DESIGN_AND_EXPERIENCE.md`.**
+> - **Owner**: **Antigravity UX & CUJ Agent (`ux_and_cuj`) — EXCLUSIVE OWNER.**
+> - **Read-Only for Other Agents**: All other agents (CLI agents, GitHub sync agents, test runners, and peer specialist agents) **MUST read and strictly enforce** the UX rules, layout invariants, and Critical User Journeys (CUJs) defined in this skill, [`UX_DESIGN.md`](../../../UX_DESIGN.md), and [`UX_DESIGN_AND_EXPERIENCE.md`](../../../UX_DESIGN_AND_EXPERIENCE.md), **but MUST NOT edit, overwrite, or modify this `SKILL.md` file, `UX_DESIGN.md`, or `UX_DESIGN_AND_EXPERIENCE.md`.**
 
 ---
 
@@ -77,7 +77,7 @@ description: "EXCLUSIVE TO THE GOOGLE AI STUDIO AGENT (Read-Only for All Other A
 
 ## 3. Mandatory Stage 1 Release Audit: Obsolete UI & UX Hygiene Checklist
 
-Before initiating any release review (`Stage 1: ai_studio_ux_cuj` in [`RELEASE_PROCESS.md`](../../../RELEASE_PROCESS.md)), audit all Compose screens, dialogs, drawers, widgets, and Android TV views and clean up any regressions across these six checks:
+Before initiating any release review (`Stage 1: ux_and_cuj` in [`RELEASE_PROCESS.md`](../../../RELEASE_PROCESS.md)), audit all Compose screens, dialogs, drawers, widgets, and Android TV views and clean up any regressions across these six checks:
 1. **No Dead or No-Op Controls**: Every switch, button, and chip must trigger real, persisted, user-meaningful behavior (no legacy toggles whose branches render identical UI).
 2. **No Internal Dev / Asset Showcase Cards**: Keep promotional, build-check, or Store-asset preview cards out of end-user screens and delete unused bundled drawable assets.
 3. **Strict Demo vs. Real LAN Separation**: Gate demo/preset actions (such as `Reset Preset` or simulated sensor triggers) behind `isDemoShowroomMode`, and ensure Real LAN labels accurately reflect live hardware actions (`"Refresh Motion"` vs. `"Simulate Motion"`).
