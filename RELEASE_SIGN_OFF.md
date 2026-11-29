@@ -14,7 +14,7 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 RELEASE_VERSION: v39.0
 VERSION_CODE: 40
 ROUND_NUMBER: 1
-RELEASE_STATUS: APPROVED_FOR_PLAY_STORE
+RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
 CURRENT_TURN: NONE
 CANDIDATE_BASE_SHA: 8e6540e
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (8e6540e @ 2026-11-29 09:21 PST)
@@ -23,12 +23,12 @@ SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (96194d0 @ 2026-11-29 09:32 PST)
 SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (50448aa @ 2026-11-29 09:48 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (0fd1c5f @ 2026-11-29 10:02 PST)
 SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (7a1c3a8 @ 2026-11-29 10:11 PST)
-SIGN_OFF_APP_PROMOTER: PENDING
+SIGN_OFF_APP_PROMOTER: PROMOTED (vc=40 internal -> alpha @ 2026-11-29 10:35 PST)
 FINAL_RELEASE_SHA: 9beb4c2
 CONCLUDED_AT: 2026-11-29 10:23 PST
-PROMOTED_VERSION_CODE: NONE
-PROMOTED_TRACK: NONE
-PROMOTED_AT: NONE
+PROMOTED_VERSION_CODE: 40
+PROMOTED_TRACK: alpha
+PROMOTED_AT: 2026-11-29 10:35 PST
 <!-- RELEASE_STATE_END -->
 
 ---
@@ -45,7 +45,7 @@ PROMOTED_AT: NONE
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `0fd1c5f` | `2026-11-29 10:02 PST` | Audited v39.0 modularity across all 140 Kotlin files under 500 lines, Wi-Fi socket binding, lifecycle cleanup, single-SDK Robolectric isolation, and non-executable script modes; hardened household sync E2E waits and verified the full suite. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `7a1c3a8` | `2026-11-29 10:11 PST` | Audited v39.0 MIT parity, permissive Gradle and CI allowlists, pure-Kotlin packaging, package and trademark hygiene, and manifest/backup rules, retired the AI Studio metadata stub, and synced governance docs. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `9beb4c2` | `2026-11-29 10:23 PST` | All six Round 1 domain reviews signed off cleanly for v39.0 build 40 with release notes, Play Store assets, pure-Kotlin build checks, and all automated tests verified for Play Store upload. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Ready for GitHub Actions internal upload and Closed testing promotion. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `d5cbad2` | `2026-11-29 10:35 PST` | Promoted Play build 40 release 39.0 from internal to alpha via GitHub Actions run 46296105500. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -166,4 +166,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 10:02 PST | `1` | `code_quality_and_testing` | `SIGNED_OFF` | `license_governance` | `0fd1c5f` | Audited v39.0 modularity across all 140 Kotlin files under 500 lines, Wi-Fi socket binding, lifecycle cleanup, single-SDK Robolectric isolation, and non-executable script modes; hardened household sync E2E waits and verified the full suite. |
 | 2026-11-29 10:11 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `7a1c3a8` | Audited v39.0 MIT parity, permissive Gradle and CI allowlists, pure-Kotlin packaging, package and trademark hygiene, and manifest/backup rules, retired the AI Studio metadata stub, and synced governance docs. |
 | 2026-11-29 10:23 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `9beb4c2` | All six Round 1 domain reviews signed off cleanly for v39.0 build 40 with release notes, Play Store assets, pure-Kotlin build checks, and all automated tests verified for Play Store upload. |
+| 2026-11-29 10:35 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `d5cbad2` | Promoted Play build 40 release 39.0 from internal to alpha via GitHub Actions run 46296105500. |
 <!-- AUDIT_LOG_END -->
