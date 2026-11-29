@@ -11,41 +11,41 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 ## 1. Live Release State Machine Header (Machine & Human Readable)
 
 <!-- RELEASE_STATE_BEGIN -->
-RELEASE_VERSION: v38.0
-VERSION_CODE: 38
+RELEASE_VERSION: v39.0
+VERSION_CODE: 40
 ROUND_NUMBER: 1
-RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
-CURRENT_TURN: NONE
-CANDIDATE_BASE_SHA: v38.0-rc
-SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (v38.0-rc @ 2026-11-26 15:00 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (46e9024 @ 2026-11-26 15:58 PST)
-SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (2f328e0 @ 2026-11-26 16:08 PST)
-SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (46d828d @ 2026-11-26 16:16 PST)
-SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (ac60b11 @ 2026-11-26 16:43 PST)
-SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (212885e @ 2026-11-26 16:52 PST)
-SIGN_OFF_APP_PROMOTER: PROMOTED (vc=38 internal -> alpha @ 2026-11-26 18:39 PST)
-FINAL_RELEASE_SHA: v38.0-rc
-CONCLUDED_AT: 2026-11-26 18:14 PST
-PROMOTED_VERSION_CODE: 38
-PROMOTED_TRACK: alpha
-PROMOTED_AT: 2026-11-26 18:39 PST
+RELEASE_STATUS: IN_REVIEW
+CURRENT_TURN: discovery_and_grouping
+CANDIDATE_BASE_SHA: 8e6540e
+SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (8e6540e @ 2026-11-29 09:21 PST)
+SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
+SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
+SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
+SIGN_OFF_LICENSE_GOVERNANCE: PENDING
+SIGN_OFF_APP_PROMOTER: PENDING
+FINAL_RELEASE_SHA: NONE
+CONCLUDED_AT: NONE
+PROMOTED_VERSION_CODE: NONE
+PROMOTED_TRACK: NONE
+PROMOTED_AT: NONE
 <!-- RELEASE_STATE_END -->
 
 ---
 
-## 2. Current Release Candidate Sign-Off Status (`v38.0` / `versionCode = 38`)
+## 2. Current Release Candidate Sign-Off Status (`v39.0` / `versionCode = 40`)
 
 <!-- SIGN_OFF_TABLE_BEGIN -->
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `v38.0-rc` | `2026-11-26 15:00 PST` | Completed Stage 1 UX & CUJ audit for v38.0 (versionCode = 38): audited the Context-Aware Android TV Top-Bar OK Action Chip (TvFocusModel.kt, TvScreen.kt, TvHeadersAndScenes.kt) and existing surfaces (139/139 .kt files <500L max 496L, zero dead controls or trademark leaks); bumped app/build.gradle.kts to 38.0 (versionCode 38) and prepended v38.0 to ReleaseHistoryCatalog.kt; regenerated Play Store & TV PNG assets (16 API-synced PNGs across 7 slots); updated RELEASE_NOTES.txt (449/500), STORE_LISTING.md (19/30, 75/80, 3698/4000), docs/user-guide/release-notes.md, UX_DESIGN.md, UX_DESIGN_AND_EXPERIENCE.md, wemi-ux-design-and-experience SKILL.md (0 broken links), and IMPLEMENTED.md; verified 156/156 Kotlin tests across 30 suites (--rerun), 28/28 Python Play tests, sync_play_assets.py validate-local, and clean AI Studio compile_applet build. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `46e9024` | `2026-11-26 15:58 PST` | Audited v38.0 discovery, room grouping, on-device rules, household sync, and TV focus; fixed Android TV canonical room header focus preservation and vanished-room focus recovery with unit and Compose E2E tests and synced v38.0 discovery docs (0 broken links). |
-| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `2f328e0` | `2026-11-26 16:08 PST` | Audited v38.0 10.22.22.1 setup diagnostics, 5-section default redaction, zero password leakage, cloud-backup exclusions, and reset erasure; synced owned telemetry docs, Android TV user guides (context-aware top-bar OK pill & canonical room focus recovery), AGENTS.md, ARCHITECTURE.md (140 .kt files / 159 tests across 31 suites), and editable skills with 0 broken links; flagged minor drift in peer-owned UX/Security/License docs read-only. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `46d828d` | `2026-11-26 16:16 PST` | Audited v38.0 Android manifest/widget IPC, RFC 1918 LAN & SPAKE2/AES-GCM pairing security, untrusted SQLite rules.db guards, Wi-Fi/PIN secret lifecycle, cloud-backup/Privacy Policy parity, telemetry minimization & reset erasure, new Android TV focus & FLAG_SECURE pairing overlay, and SHA-pinned CI supply chain (0 new findings); synced SECURITY_AND_PRIVACY.md to v38.0 (0 broken links). |
-| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `ac60b11` | `2026-11-26 16:43 PST` | Audited v38.0 modularity (140/140 .kt <500L max 496L), zero stomping across Stages 1-4, Wi-Fi socket binding, CancellationException propagation, GENA/SQLite/Room lifecycle cleanup, single-SDK Robolectric sdk=36 isolation, 100644 script modes, and pure-Kotlin debug APK (0 .so/.ttf/.otf); hardened Android TV offline dimmer slider focus demotion, single-focus pointer click sync, hidden Holiday ON banner guard, and stale focusRequester pruning with new unit and Compose E2E tests (161/161 Kotlin tests across 31 suites via --rerun-tasks, 28/28 Python Play tests, validate-local, 0 compiler/lint errors) and synced owned modularization/testing skills (0 broken links). |
-| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `212885e` | `2026-11-26 16:52 PST` | Audited v38.0 MIT LICENSE word-for-word parity with MoreScreen.kt, permissive AndroidX/Kotlin & 11-package SHA-pinned CI lockfile allowlists (includeInApk = false, 0 .so/.ttf/.otf/.jar/.aar in main/APK), org.suppressingfire.wemi package/filename hygiene across 140/140 .kt files (<500L max 496L), exact 4 LAN permissions, non-exported widget receiver, 4-domain cloud Auto-Backup exclusions, WeMo trademark boundaries across UI/TV/widgets/Play assets/guides, and 100644 script modes; synced LICENSE_GOVERNANCE.md and wemi-license-governance SKILL.md to v38.0 (0 broken links). |
-| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `v38.0-rc` | `2026-11-26 18:14 PST` | Concluded v38.0 (versionCode = 38, org.suppressingfire.wemi) 7-agent release review: all 6 stages signed off Round 1 (ai_studio_ux_cuj v38.0-rc, discovery_and_grouping 46e9024 canonical room focus preservation & vanished-room recovery, telemetry_and_debugging 2f328e0 redaction/docs audit, security_and_privacy 46d828d 0 new findings, code_quality_and_testing ac60b11 offline dimmer slider demotion, single-focus pointer sync, hidden Holiday ON guard, 140/140 .kt <500L max 496L & 161/161 Kotlin tests across 31 suites, license_governance 212885e MIT/permissive/trademark/4-permission audit); synced exclusively-owned UX_DESIGN.md, UX_DESIGN_AND_EXPERIENCE.md, wemi-ux-design-and-experience SKILL.md, and IMPLEMENTED.md (0 broken links); verified 140/140 .kt <500L, TvFocusModelTest + TvAndHeaderLayoutE2ETest + LicenseAndBrandGovernanceTest, 28/28 Python Play tests, sync_play_assets validate-local (19/30 title, 75/80 short, 3698/4000 full, 449/500 release notes, 16 PNGs across 7 slots), and clean AI Studio compile_applet build. Approved for Google Play Store upload and Stage 8 promotion. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `aba38c4` | `2026-11-26 18:39 PST` | Promoted Play build 38 release 0.0.0.38 from internal to alpha via GitHub Actions run 45929540706. |
+| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `8e6540e` | `2026-11-29 09:21 PST` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v39.0 build 40, regenerated Play screenshots, and synced release notes and UX docs. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
+| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
+| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
+| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Awaiting Stage 7 approval and GitHub Actions internal testing upload. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -159,4 +159,5 @@ PROMOTED_AT: 2026-11-26 18:39 PST
 | 2026-11-26 18:14 PST | `1` | `ai_studio_ux_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `v38.0-rc` | Concluded v38.0 (versionCode = 38, org.suppressingfire.wemi) 7-agent release review: all 6 stages signed off Round 1 (ai_studio_ux_cuj v38.0-rc, discovery_and_grouping 46e9024 canonical room focus preservation & vanished-room recovery, telemetry_and_debugging 2f328e0 redaction/docs audit, security_and_privacy 46d828d 0 new findings, code_quality_and_testing ac60b11 offline dimmer slider demotion, single-focus pointer sync, hidden Holiday ON guard, 140/140 .kt <500L max 496L & 161/161 Kotlin tests across 31 suites, license_governance 212885e MIT/permissive/trademark/4-permission audit); synced exclusively-owned UX_DESIGN.md, UX_DESIGN_AND_EXPERIENCE.md, wemi-ux-design-and-experience SKILL.md, and IMPLEMENTED.md (0 broken links); verified 140/140 .kt <500L, TvFocusModelTest + TvAndHeaderLayoutE2ETest + LicenseAndBrandGovernanceTest, 28/28 Python Play tests, sync_play_assets validate-local (19/30 title, 75/80 short, 3698/4000 full, 449/500 release notes, 16 PNGs across 7 slots), and clean AI Studio compile_applet build. Approved for Google Play Store upload and Stage 8 promotion. |
 | 2026-11-26 18:39 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `aba38c4` | Promoted Play build 38 release 0.0.0.38 from internal to alpha via GitHub Actions run 45929540706. |
 | 2026-11-29 08:18 PST | `1` | `antigravity_general` | `RETIRED_AI_STUDIO` | `NONE` | `6a5bf0e` | Retired Google AI Studio after live end-to-end verification of GitHub Actions signed build & Play internal upload (v38.1 / versionCode = 39, run 46275829888) and Closed testing promotion (run 46282424962). Transferred UX/CUJ ownership and Stage 1/7 release duties to Antigravity UX & CUJ Agent (ux_and_cuj), migrated state key to SIGN_OFF_UX_AND_CUJ (preserving legacy alias compatibility), and lifted the AI Studio toolchain ceiling in DEPENDENCY_UPGRADE_PLAN.md. |
+| 2026-11-29 09:21 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `8e6540e` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v39.0 build 40, regenerated Play screenshots, and synced release notes and UX docs. |
 <!-- AUDIT_LOG_END -->
