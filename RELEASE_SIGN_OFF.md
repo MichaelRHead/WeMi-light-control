@@ -15,10 +15,10 @@ RELEASE_VERSION: v39.0
 VERSION_CODE: 40
 ROUND_NUMBER: 1
 RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: discovery_and_grouping
+CURRENT_TURN: telemetry_and_debugging
 CANDIDATE_BASE_SHA: 8e6540e
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (8e6540e @ 2026-11-29 09:21 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (de56e0c @ 2026-11-29 09:25 PST)
 SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
 SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
 SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
@@ -39,7 +39,7 @@ PROMOTED_AT: NONE
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `8e6540e` | `2026-11-29 09:21 PST` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v39.0 build 40, regenerated Play screenshots, and synced release notes and UX docs. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `de56e0c` | `2026-11-29 09:25 PST` | Audited SSDP, unicast, and ChromeOS ARCVM discovery, Household Sync pairing and merge rules, 3-tier identity matching, room inference, soft-AP shielding, and on-device hardware rules safety, and synced discovery docs to v39.0. |
 | **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
 | **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
@@ -160,4 +160,5 @@ PROMOTED_AT: NONE
 | 2026-11-26 18:39 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `aba38c4` | Promoted Play build 38 release 0.0.0.38 from internal to alpha via GitHub Actions run 45929540706. |
 | 2026-11-29 08:18 PST | `1` | `antigravity_general` | `RETIRED_AI_STUDIO` | `NONE` | `6a5bf0e` | Retired Google AI Studio after live end-to-end verification of GitHub Actions signed build & Play internal upload (v38.1 / versionCode = 39, run 46275829888) and Closed testing promotion (run 46282424962). Transferred UX/CUJ ownership and Stage 1/7 release duties to Antigravity UX & CUJ Agent (ux_and_cuj), migrated state key to SIGN_OFF_UX_AND_CUJ (preserving legacy alias compatibility), and lifted the AI Studio toolchain ceiling in DEPENDENCY_UPGRADE_PLAN.md. |
 | 2026-11-29 09:21 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `8e6540e` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v39.0 build 40, regenerated Play screenshots, and synced release notes and UX docs. |
+| 2026-11-29 09:25 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `de56e0c` | Audited SSDP, unicast, and ChromeOS ARCVM discovery, Household Sync pairing and merge rules, 3-tier identity matching, room inference, soft-AP shielding, and on-device hardware rules safety, and synced discovery docs to v39.0. |
 <!-- AUDIT_LOG_END -->
