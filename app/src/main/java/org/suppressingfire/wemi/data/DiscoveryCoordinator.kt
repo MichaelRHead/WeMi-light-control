@@ -93,7 +93,8 @@ internal class DiscoveryCoordinator(
             searchTarget = XmlAndSkuParser.URN_BASIC_EVENT,
             knownLocalDevices = emptyList(),
             includeDemoFallbacks = false,
-            allowUnicastSubnetFallback = false
+            allowUnicastSubnetFallback = false,
+            lightweightDescriptorEnrichment = true
         )
         onSsdpReport(scanReport)
         val peerDevices = dao.getAllDevices().first().filter { it.networkKey == device.networkKey }
@@ -258,12 +259,27 @@ internal class DiscoveryCoordinator(
         val rememberedForHome = allDevs.filter { it.networkKey == networkKey }
         val checkedAt = nowFormatted()
 
+        val homeNeedsSsid = homeNetwork.ssidLabel.startsWith("Local LAN", ignoreCase = true) ||
+            homeNetwork.ssidLabel.startsWith("LAN ", ignoreCase = true) ||
+            homeNetwork.ssidLabel.startsWith("Local Wi-Fi", ignoreCase = true) ||
+            isWemoDeviceSetupSsid(homeNetwork.ssidLabel)
+        val anyKnownMissingMetadata = rememberedForHome.any {
+            LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) ||
+                it.macAddress.isBlank() ||
+                it.firmwareVersion.isBlank()
+        }
+        val lightweightEnrichment = !demoMode &&
+            rememberedForHome.isNotEmpty() &&
+            !homeNeedsSsid &&
+            !anyKnownMissingMetadata
+
         val report = networkClient.performSsdpDiscoveryScan(
             searchTarget = XmlAndSkuParser.URN_BASIC_EVENT,
             knownLocalDevices = rememberedForHome,
             includeDemoFallbacks = demoMode,
             onlySweepWhenKnownMissing = rememberedForHome.isNotEmpty(),
-            activeHomeSubnetPrefix = homeNetwork.subnetPrefix.takeIf { it.isNotBlank() }
+            activeHomeSubnetPrefix = homeNetwork.subnetPrefix.takeIf { it.isNotBlank() },
+            lightweightDescriptorEnrichment = lightweightEnrichment
         )
         onSsdpReport(report)
         appendLog(report.logEntry)
@@ -313,9 +329,7 @@ internal class DiscoveryCoordinator(
                         appendLog(probe.logEntry)
 
                         val current = if (latest.id != 0) dao.getDeviceById(latest.id) ?: latest else latest
-                        val isOnline = probe.reachableOnLan ||
-                            (ssdpMatch != null && ssdpMatch.isLiveUdpResponse) ||
-                            demoMode
+                        val isOnline = probe.reachableOnLan || ssdpMatch != null || demoMode
                         if (isOnline) {
                             val resolvedLatency = when {
                                 probe.reachableOnLan && probe.latencyMs > 0 -> probe.latencyMs

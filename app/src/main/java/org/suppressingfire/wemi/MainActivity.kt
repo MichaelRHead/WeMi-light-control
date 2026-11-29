@@ -129,6 +129,16 @@ fun WeMiSwitchApp(
     val householdSyncState by viewModel.householdSyncState.collectAsStateWithLifecycle()
     var showReleaseHistoryDialog by rememberSaveable { mutableStateOf(false) }
 
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) viewModel.onAppBackgrounded()
+            else if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.onAppResumed()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val homeDevices = remember(devices, activeNetworkKey) {
         devices.filter { it.networkKey == activeNetworkKey }
     }

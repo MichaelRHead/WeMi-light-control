@@ -62,7 +62,7 @@ flowchart TD
     Fetch --> Done["Save & Group Switches into Rooms"]
 ```
 
-- **Works Even on Strict Mesh Routers**: Some mesh routers and guest/IoT networks block multicast discovery packets. If multicast gets zero responses on your home Wi-Fi, WeMi automatically falls back to scanning your local `/24` network directly across the primary smart-switch ports (`49153, 49152, 49154, 49151`) while checking already-saved switch IPs in parallel.
+- **Works Even on Strict or Lossy Mesh Routers**: Some mesh routers and guest/IoT networks block or partially drop multicast discovery packets across mesh nodes. If multicast gets zero responses—or if any saved switches are still missing during startup reconnection even after peer switches replied—WeMi automatically falls back to scanning your local `/24` network directly across the primary smart-switch ports (`49153, 49152, 49154, 49151`) while checking already-saved switch IPs in parallel.
 - **Automatic 9-Port Self-Healing**: Smart switch firmware routinely changes its internal port (`49151–49159`) after a power flicker or reboot. Whenever a switch doesn't answer on its saved port, WeMi automatically checks all 9 ports at that IP and verifies the switch's unique hardware ID before sending your command—so it never toggles the wrong switch.
 - **Automatic Recovery After Router IP Changes**: If your router gives a switch a new IP address, WeMi runs a targeted rediscovery pass, matches the switch by its unique serial number or UPnP ID, and updates its saved IP and port automatically (both inside the app and for pinned Home Screen widgets).
 - **Special Characters in Names**: Switch names and Wi-Fi names with symbols like `&` or apostrophes (`'`) are decoded cleanly during discovery.

@@ -19,6 +19,37 @@ import java.net.URI
  */
 object LanSubnetHintResolver {
 
+    private val BELKIN_SSDP_TOKENS = listOf(
+        "belkin", "wemo", "wemi", "lightswitch", "socket-", "dimmer-",
+        "sensor-", "insight-", "bridge-", "controllee", "controlee",
+        "outdoorplug", "maker-", "coffeemaker", "crockpot", "heater",
+        "humidifier", "purifier"
+    )
+
+    /**
+     * Distinguishes probable Belkin WeMo / WeMi UPnP responses from unrelated home LAN
+     * `upnp:rootdevice` peers (routers, Chromecasts, Sonos, TVs) so Stage A avoids wasting
+     * HTTP descriptor fetches while [extractRfc1918HostIp] still harvests non-Belkin router
+     * subnet hints for ChromeOS ARCVM.
+     */
+    fun isLikelyBelkinSsdpCandidate(
+        locationUrl: String,
+        headers: Map<String, String>,
+        allowLoopback: Boolean = false
+    ): Boolean {
+        if (allowLoopback) return true
+        val parsed = LanEndpointPolicy.parseHostAndPortOrNull(locationUrl, defaultPort = 80)
+        if (parsed != null && parsed.second in 49151..49159) return true
+        val pathOnly = locationUrl.substringBefore('?').substringBefore('#')
+        if (pathOnly.endsWith("/setup.xml", ignoreCase = true) ||
+            pathOnly.endsWith("/Lightsetup.xml", ignoreCase = true)
+        ) {
+            return true
+        }
+        val combined = "${headers["ST"].orEmpty()} ${headers["NT"].orEmpty()} ${headers["USN"].orEmpty()}"
+        return BELKIN_SSDP_TOKENS.any { combined.contains(it, ignoreCase = true) }
+    }
+
     /**
      * Extracts a private RFC 1918 IPv4 host address from a UPnP SSDP `LOCATION` URL
      * (e.g. `"http://192.168.86.1:5000/rootDesc.xml"` -> `"192.168.86.1"`), returning `null`

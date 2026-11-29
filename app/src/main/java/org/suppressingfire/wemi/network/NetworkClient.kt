@@ -38,10 +38,12 @@ class NetworkClient(
 ) {
     private val wifiSocketFactory = socketFactoryOverride ?: NetworkMonitor.createWifiBoundSocketFactory(appContext)
 
+    private val isRobolectric = LanRuntimeUtils.isRunningInRobolectric()
+
     private val httpClient = LanHttpClient(
         socketFactory = wifiSocketFactory,
-        connectTimeoutMs = 750,
-        readTimeoutMs = 1200
+        connectTimeoutMs = resolveHttpConnectTimeoutMs(isRobolectric),
+        readTimeoutMs = resolveHttpReadTimeoutMs(isRobolectric)
     )
 
     private val descriptorFetcher = DeviceDescriptorFetcher(
@@ -54,9 +56,10 @@ class NetworkClient(
         appContext = appContext,
         resolveLocalIpv4Address = ::resolveLocalIpv4Address,
         probeWemoPort = { ip, port, serial -> probeWemoPort(ip, port, serial) },
-        fetchLiveDeviceDescriptor = ::fetchLiveDeviceDescriptor,
+        fetchLiveDeviceDescriptor = { loc, usn, st, rtt, udp -> fetchLiveDeviceDescriptor(loc, usn, st, rtt, udp, true) },
         nowTime = ::nowTime,
-        wifiSocketFactory = wifiSocketFactory
+        wifiSocketFactory = wifiSocketFactory,
+        fetchLightweightDeviceDescriptor = { loc, usn, st, rtt, udp -> fetchLiveDeviceDescriptor(loc, usn, st, rtt, udp, false) }
     )
 
     companion object {
@@ -64,6 +67,11 @@ class NetworkClient(
         const val SKU_WDS060_DIMMER_V2 = XmlAndSkuParser.SKU_WDS060_DIMMER_V2
 
         val PROBE_PORTS = listOf(49153, 49152, 49154, 49151, 49155, 49156, 49157, 49158, 49159)
+
+        internal fun resolveHttpConnectTimeoutMs(isRobolectric: Boolean): Int = if (isRobolectric) 650 else 1350
+        internal fun resolveHttpReadTimeoutMs(isRobolectric: Boolean): Int = if (isRobolectric) 1200 else 2000
+        internal fun resolveProbeConnectTimeoutMs(isRobolectric: Boolean, portIndex: Int): Int =
+            if (isRobolectric) 550 else if (portIndex == 0) 1300 else 650
 
         private val SERIAL_TAG_REGEX = Regex("<serialNumber>([^<]+)</serialNumber>", RegexOption.IGNORE_CASE)
         private val UDN_TAG_REGEX = Regex("<UDN>([^<]+)</UDN>", RegexOption.IGNORE_CASE)
@@ -144,10 +152,11 @@ class NetworkClient(
         val isExpectedUdn = cleanExpected.startsWith("uuid:", ignoreCase = true)
         val verifyIdentity = if (isExpectedUdn) cleanExpectedUdn.isNotEmpty() else !LanRuntimeUtils.isPlaceholderSerial(cleanExpected)
 
-        for (port in ports) {
+        for ((portIdx, port) in ports.withIndex()) {
+            val connectTimeoutMs = resolveProbeConnectTimeoutMs(allowLoopback, portIdx)
             try {
                 wifiSocketFactory.createSocket().use { tcpSocket ->
-                    tcpSocket.connect(InetSocketAddress(ipAddress, port), 550)
+                    tcpSocket.connect(InetSocketAddress(ipAddress, port), connectTimeoutMs)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -232,7 +241,7 @@ class NetworkClient(
             preferredPort = device.port,
             expectedSerialOrUdn = expectedIdentity
         )
-        if (discoveredPort != null && discoveredPort != device.port) {
+        if (discoveredPort != null) {
             try {
                 val retryResult = executeOnPort(discoveredPort)
                 if (retryResult != null) return retryResult
@@ -241,11 +250,9 @@ class NetworkClient(
             } catch (e: Exception) {
                 onError?.invoke(":$discoveredPort=${e.javaClass.simpleName}")
             }
-        } else if (discoveredPort == null && expectedIdentity.isNotEmpty()) {
+        } else if (expectedIdentity.isNotEmpty()) {
             onError?.invoke("9-port probe: no match")
-        } else if (discoveredPort == null && expectedIdentity.isEmpty() &&
-            LanEndpointPolicy.isAllowedLanHost(device.ipAddress, allowLoopback = LanRuntimeUtils.isRunningInRobolectric())
-        ) {
+        } else if (LanEndpointPolicy.isAllowedLanHost(device.ipAddress, allowLoopback = LanRuntimeUtils.isRunningInRobolectric())) {
             for (port in orderedCandidatePorts(device.port).drop(1)) {
                 try {
                     wifiSocketFactory.createSocket().use { s ->
@@ -449,9 +456,10 @@ class NetworkClient(
         usnHeader: String,
         stHeader: String,
         responseTimeMs: Long,
-        isLiveUdp: Boolean
+        isLiveUdp: Boolean,
+        includeExtraTelemetry: Boolean = true
     ): SsdpDiscoveredDevice? = descriptorFetcher.fetchLiveDeviceDescriptor(
-        locationUrl, usnHeader, stHeader, responseTimeMs, isLiveUdp
+        locationUrl, usnHeader, stHeader, responseTimeMs, isLiveUdp, includeExtraTelemetry
     )
 
     suspend fun probeAndFetchDeviceDescriptor(
@@ -459,9 +467,7 @@ class NetworkClient(
         preferredPort: Int = 49153,
         expectedSerialOrUdn: String? = null
     ): SsdpDiscoveredDevice? = descriptorFetcher.probeAndFetchDeviceDescriptor(
-        ipAddress = ipAddress,
-        preferredPort = preferredPort,
-        expectedSerialOrUdn = expectedSerialOrUdn
+        ipAddress = ipAddress, preferredPort = preferredPort, expectedSerialOrUdn = expectedSerialOrUdn
     )
 
     suspend fun scanSubnetUnicast(
@@ -477,14 +483,10 @@ class NetworkClient(
         allowUnicastSubnetFallback: Boolean = true,
         onlySweepWhenKnownMissing: Boolean = false,
         activeHomeSubnetPrefix: String? = null,
-        manualSubnetOverride: String? = null
+        manualSubnetOverride: String? = null,
+        lightweightDescriptorEnrichment: Boolean = false
     ): SsdpScanReport = ssdpEngine.performSsdpDiscoveryScan(
-        searchTarget,
-        knownLocalDevices,
-        includeDemoFallbacks,
-        allowUnicastSubnetFallback,
-        onlySweepWhenKnownMissing,
-        activeHomeSubnetPrefix,
-        manualSubnetOverride
+        searchTarget, knownLocalDevices, includeDemoFallbacks, allowUnicastSubnetFallback,
+        onlySweepWhenKnownMissing, activeHomeSubnetPrefix, manualSubnetOverride, lightweightDescriptorEnrichment
     )
 }

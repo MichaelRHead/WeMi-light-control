@@ -199,7 +199,7 @@ class SwitchViewModel internal constructor(
             if (activeNetworkKey.value == DEFAULT_MAIN_HOME_KEY && isDemoShowroomMode.value == startedInDemoMode) {
                 homeAndRulesController.setActiveNetworkKey(initialKey)
             }
-            if (!startedInDemoMode && !isDemoShowroomMode.value) {
+            if (!startedInDemoMode && !isDemoShowroomMode.value && !isReconnectingHome.value) {
                 reconnectCurrentHomeNetwork()
             }
         }
@@ -243,14 +243,34 @@ class SwitchViewModel internal constructor(
                     delay(if (LanRuntimeUtils.isCarrierGradeNatIpv4(localIp)) 15_000L else 30_000L)
                     if (!isDemoShowroomMode.value) {
                         val key = activeNetworkKey.value
-                        repository.pollActiveHomeStates(key)
-                        if (tick % 8 == 0) {
+                        val recovered = repository.pollActiveHomeStates(key)
+                        if (recovered > 0 || tick % 8 == 0) {
                             repository.refreshGenaSubscriptionsForHome(key)
                         }
                         tick++
                     }
                 }
             }
+        }
+    }
+
+    @Volatile
+    private var lastBackgroundedAtMs: Long = 0L
+
+    fun onAppBackgrounded() {
+        lastBackgroundedAtMs = System.currentTimeMillis()
+    }
+
+    fun onAppResumed() {
+        val awayAt = lastBackgroundedAtMs
+        if (awayAt == 0L) return
+        lastBackgroundedAtMs = 0L
+        if (!isDemoShowroomMode.value &&
+            !SwitchRepository.isRunningInRobolectric() &&
+            !isReconnectingHome.value &&
+            (System.currentTimeMillis() - awayAt) >= 15_000L
+        ) {
+            reconnectCurrentHomeNetwork()
         }
     }
 

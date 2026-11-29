@@ -26,65 +26,72 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArraySet
 import javax.net.SocketFactory
 
+internal typealias DescriptorFetcher = suspend (
+    locationUrl: String,
+    usnHeader: String,
+    stHeader: String,
+    responseTimeMs: Long,
+    isLiveUdp: Boolean
+) -> SsdpDiscoveredDevice?
+
 /**
- * Executes UPnP SSDP multicast discovery (`239.255.255.250:1900`, `MulticastLock` + retransmit
- * burst), unicast known-device verification, `/24` unicast subnet sweeps when multicast is
- * blocked by AP isolation or ChromeOS ARCVM NAT, and optional Demo Showroom fallback synthesis.
+ * Executes UPnP SSDP multicast discovery (`239.255.255.250:1900`, `MulticastLock` + staggered
+ * bursts), unicast known-device verification, `/24` unicast subnet sweeps when multicast is
+ * blocked or incomplete, and optional Demo Showroom fallback synthesis.
  */
 internal class SsdpDiscoveryEngine(
     private val appContext: Context?,
     private val wifiSocketFactory: SocketFactory = SocketFactory.getDefault(),
     private val resolveLocalIpv4Address: () -> String,
     private val probeWemoPort: suspend (ipAddress: String, preferredPort: Int, expectedSerialOrUdn: String?) -> Int?,
-    private val fetchLiveDeviceDescriptor: suspend (
-        locationUrl: String,
-        usnHeader: String,
-        stHeader: String,
-        responseTimeMs: Long,
-        isLiveUdp: Boolean
-    ) -> SsdpDiscoveredDevice?,
-    private val nowTime: () -> String
+    private val fetchLiveDeviceDescriptor: DescriptorFetcher,
+    private val nowTime: () -> String,
+    private val fetchLightweightDeviceDescriptor: DescriptorFetcher? = null
 ) {
+    private fun descriptorFetcherFor(lightweight: Boolean): DescriptorFetcher =
+        if (lightweight && fetchLightweightDeviceDescriptor != null) fetchLightweightDeviceDescriptor
+        else fetchLiveDeviceDescriptor
 
     /**
      * Sweeps a `/24` IPv4 subnet via unicast TCP port probing on the primary Belkin WeMo ports
-     * (`49153`, `49152`, `49154`) when UDP multicast is blocked by wireless AP isolation or IGMP snooping.
+     * (`49153`, `49152`, `49154`, `49151`) when UDP multicast is dropped or incomplete.
      */
     suspend fun scanSubnetUnicast(
         subnetPrefix: String,
         searchTarget: String = XmlAndSkuParser.URN_BASIC_EVENT,
         skipIps: Set<String> = emptySet(),
-        probeSemaphore: Semaphore = Semaphore(3)
+        probeSemaphore: Semaphore = Semaphore(3),
+        lightweightDescriptorEnrichment: Boolean = false,
+        stopWhenAllFound: List<DeviceEntity> = emptyList()
     ): List<SsdpDiscoveredDevice> = coroutineScope {
         val cleanPrefix = LanRuntimeUtils.normalizeSubnetPrefixOrNull(subnetPrefix)
             ?.takeIf { LanRuntimeUtils.isPrivateRfc1918Ipv4(it) }
             ?: return@coroutineScope emptyList()
-        val sweepSemaphore = Semaphore(24)
+        val descriptorFetcher = descriptorFetcherFor(lightweightDescriptorEnrichment)
+        val remainingTargets = java.util.concurrent.CopyOnWriteArrayList(stopWhenAllFound)
+        val hasEarlyStop = stopWhenAllFound.isNotEmpty()
+        val sweepSemaphore = Semaphore(32)
         val fastPorts = listOf(49153, 49152, 49154, 49151)
         (1..254).mapNotNull { hostOctet ->
             val ip = "$cleanPrefix.$hostOctet"
             if (ip in skipIps) return@mapNotNull null
             async(Dispatchers.IO) {
+                if (hasEarlyStop && remainingTargets.isEmpty()) return@async null
                 sweepSemaphore.withPermit {
+                    if (hasEarlyStop && remainingTargets.isEmpty()) return@withPermit null
                     for (port in fastPorts) {
                         ensureActive()
+                        if (hasEarlyStop && remainingTargets.isEmpty()) return@withPermit null
                         val start = System.currentTimeMillis()
                         try {
                             wifiSocketFactory.createSocket().use { s ->
-                                s.connect(InetSocketAddress(ip, port), 180)
+                                s.connect(InetSocketAddress(ip, port), 500)
                             }
                             val rtt = (System.currentTimeMillis() - start).coerceAtLeast(1L)
                             val desc = probeSemaphore.withPermit {
                                 var matched: SsdpDiscoveredDevice? = null
                                 for (path in listOf("/setup.xml", "/Lightsetup.xml")) {
-                                    val locUrl = "http://$ip:$port$path"
-                                    val candidate = fetchLiveDeviceDescriptor(
-                                        locUrl,
-                                        "",
-                                        searchTarget,
-                                        rtt,
-                                        false
-                                    )
+                                    val candidate = descriptorFetcher("http://$ip:$port$path", "", searchTarget, rtt, false)
                                     if (candidate != null) {
                                         matched = candidate
                                         break
@@ -92,7 +99,14 @@ internal class SsdpDiscoveryEngine(
                                 }
                                 matched
                             }
-                            if (desc != null) return@withPermit desc
+                            if (desc != null) {
+                                if (hasEarlyStop) {
+                                    remainingTargets.removeAll { known ->
+                                        known.matchesDiscovered(desc, requireSamePortWhenBlankSerial = false)
+                                    }
+                                }
+                                return@withPermit desc
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: ConnectException) {
@@ -108,11 +122,9 @@ internal class SsdpDiscoveryEngine(
     }
 
     /**
-     * Executes a full UPnP SSDP multicast scan on `239.255.255.250:1900`, acquiring a
-     * `WifiManager.MulticastLock` if available, broadcasting `M-SEARCH` packets with retransmission,
-     * parsing `LOCATION`/`USN`/`ST` headers, fetching `setup.xml` descriptors, querying live
-     * `GetBinaryState` / `GetMetaInfo` telemetry, and falling back to [scanSubnetUnicast] when
-     * UDP multicast is dropped on a real LAN.
+     * Executes UPnP SSDP multicast (`239.255.255.250:1900`, `MulticastLock` + staggered bursts),
+     * Stage B known-device unicast probing, and Stage C `/24` unicast subnet fallback when
+     * multicast is blocked or remembered switches remain missing.
      */
     suspend fun performSsdpDiscoveryScan(
         searchTarget: String = XmlAndSkuParser.URN_BASIC_EVENT,
@@ -121,13 +133,15 @@ internal class SsdpDiscoveryEngine(
         allowUnicastSubnetFallback: Boolean = true,
         onlySweepWhenKnownMissing: Boolean = false,
         activeHomeSubnetPrefix: String? = null,
-        manualSubnetOverride: String? = null
+        manualSubnetOverride: String? = null,
+        lightweightDescriptorEnrichment: Boolean = false
     ): SsdpScanReport = withContext(Dispatchers.IO) {
         val scanStartMs = System.currentTimeMillis()
         val isRobolectric = LanRuntimeUtils.isRunningInRobolectric()
         val loopbackPorts = loopbackSsdpUdpPorts.toList()
         val hasLoopbackTargets = loopbackPorts.isNotEmpty()
         val fastMode = hasLoopbackTargets || isRobolectric
+        val descriptorFetcher = descriptorFetcherFor(lightweightDescriptorEnrichment)
         val activeBinding = NetworkMonitor.activeLanBindingOverrideForTests?.invoke()
             ?: if (fastMode) null else NetworkMonitor.resolveActiveLanBinding(appContext)
         val localIp = activeBinding?.localIpv4 ?: resolveLocalIpv4Address()
@@ -150,20 +164,25 @@ internal class SsdpDiscoveryEngine(
             hasLoopbackTargets -> 250
             fastMode -> 90
             isArcVm -> 700
-            else -> 550
+            else -> 600
         }
-        val retransmitAfterMs = receiveTimeoutMs.toLong()
+        val retransmitScheduleMs = when {
+            fastMode -> listOf(receiveTimeoutMs.toLong())
+            isArcVm -> listOf(700L, 1500L)
+            else -> listOf(650L, 1350L)
+        }
         val receiveWindowMs = when {
             hasLoopbackTargets -> 1000L
             fastMode -> 220L
-            isArcVm -> 2000L
-            else -> 1250L
+            isArcVm -> 2800L
+            else -> 2400L
         }
         val probeSemaphore = Semaphore(3)
 
         try {
             MulticastSocket(null).use { socket ->
                 socket.reuseAddress = true
+                runCatching { socket.receiveBufferSize = 256 * 1024 }
                 runCatching { socket.timeToLive = 4 }
                 val bindAddr = runCatching {
                     if (!fastMode && !isArcVm && localIp != "192.168.1.50" && !localIp.startsWith("127.")) {
@@ -184,31 +203,42 @@ internal class SsdpDiscoveryEngine(
 
                 val multicastGroup = InetAddress.getByName("239.255.255.250")
                 val loopbackAddr = InetAddress.getByName("127.0.0.1")
-                fun sendBurst() {
-                    for (st in searchTargets) {
+                suspend fun sendBurst() {
+                    for ((idx, st) in searchTargets.withIndex()) {
+                        if (!fastMode && idx > 0) delay(35L)
                         val payloadBytes = XmlAndSkuParser.buildSsdpMSearchPacket(st).toByteArray(Charsets.UTF_8)
-                        val packet = DatagramPacket(payloadBytes, payloadBytes.size, multicastGroup, 1900)
-                        runCatching { socket.send(packet) }
+                        runCatching { socket.send(DatagramPacket(payloadBytes, payloadBytes.size, multicastGroup, 1900)) }
                         for (udpPort in loopbackPorts) {
-                            val localPacket = DatagramPacket(payloadBytes, payloadBytes.size, loopbackAddr, udpPort)
-                            runCatching { socket.send(localPacket) }
+                            runCatching { socket.send(DatagramPacket(payloadBytes, payloadBytes.size, loopbackAddr, udpPort)) }
                         }
                     }
                 }
 
                 sendBurst()
                 val burstStartMs = System.currentTimeMillis()
-                var retransmitted = false
+                var nextRetransmitIdx = 0
+                var lastBurstSentMs = burstStartMs
                 val receiveBuffer = ByteArray(4096)
                 val seenLocations = mutableMapOf<String, Triple<Map<String, String>, Long, Int>>()
                 val deadline = burstStartMs + receiveWindowMs
 
                 while (System.currentTimeMillis() < deadline) {
                     ensureActive()
-                    if (!retransmitted && System.currentTimeMillis() - burstStartMs >= retransmitAfterMs) {
+                    val now = System.currentTimeMillis()
+                    if (nextRetransmitIdx < retransmitScheduleMs.size &&
+                        now - burstStartMs >= retransmitScheduleMs[nextRetransmitIdx]
+                    ) {
                         sendBurst()
-                        retransmitted = true
+                        lastBurstSentMs = System.currentTimeMillis()
+                        nextRetransmitIdx++
                     }
+                    val nextWakeDeadline = if (nextRetransmitIdx < retransmitScheduleMs.size) {
+                        minOf(deadline, burstStartMs + retransmitScheduleMs[nextRetransmitIdx])
+                    } else {
+                        deadline
+                    }
+                    val remainingWait = (nextWakeDeadline - System.currentTimeMillis()).toInt().coerceAtLeast(1)
+                    socket.soTimeout = minOf(receiveTimeoutMs, remainingWait)
                     try {
                         val respPacket = DatagramPacket(receiveBuffer, receiveBuffer.size)
                         socket.receive(respPacket)
@@ -217,23 +247,22 @@ internal class SsdpDiscoveryEngine(
                         val headers = XmlAndSkuParser.parseSsdpHeaders(rawText)
                         if (headers["NTS"].equals("ssdp:byebye", ignoreCase = true)) continue
                         val loc = headers["LOCATION"]
-                        if (!loc.isNullOrEmpty() &&
-                            LanEndpointPolicy.isAllowedLanUrl(loc, allowLoopback = hasLoopbackTargets || isRobolectric)
-                        ) {
+                        val allowLoopback = hasLoopbackTargets || isRobolectric
+                        if (!loc.isNullOrEmpty() && LanEndpointPolicy.isAllowedLanUrl(loc, allowLoopback = allowLoopback)) {
                             LanSubnetHintResolver.extractRfc1918HostIp(loc)?.let { observedSsdpPeerIps.add(it) }
-                            if (!seenLocations.containsKey(loc) && seenLocations.size < 64) {
+                            if (LanSubnetHintResolver.isLikelyBelkinSsdpCandidate(loc, headers, allowLoopback = allowLoopback) &&
+                                !seenLocations.containsKey(loc) && seenLocations.size < 64
+                            ) {
                                 seenLocations[loc] = Triple(headers, elapsed, respPacket.port)
-                                if (hasLoopbackTargets && seenLocations.size >= loopbackPorts.size) {
-                                    break
-                                }
+                                if (hasLoopbackTargets && seenLocations.size >= loopbackPorts.size) break
                             }
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: SocketTimeoutException) {
-                        if (retransmitted && (!hasLoopbackTargets || seenLocations.isNotEmpty())) {
-                            break
-                        }
+                        val allSent = nextRetransmitIdx >= retransmitScheduleMs.size
+                        val quietDone = if (fastMode) allSent else (allSent && System.currentTimeMillis() - lastBurstSentMs >= 1050L)
+                        if (quietDone && (!hasLoopbackTargets || seenLocations.isNotEmpty())) break
                     } catch (_: Exception) {
                         break
                     }
@@ -253,7 +282,7 @@ internal class SsdpDiscoveryEngine(
                         async(Dispatchers.IO) {
                             probeSemaphore.withPermit {
                                 val (headers, latencyMs, _) = triple
-                                fetchLiveDeviceDescriptor(
+                                descriptorFetcher(
                                     locUrl,
                                     headers["USN"].orEmpty(),
                                     headers["ST"].orEmpty().ifEmpty { headers["NT"].orEmpty() },
@@ -275,25 +304,22 @@ internal class SsdpDiscoveryEngine(
         } catch (_: Exception) {
             // Multicast socket restricted in container/emulator environment
         } finally {
-            runCatching {
-                if (multicastLock?.isHeld == true) {
-                    multicastLock.release()
-                }
-            }
+            runCatching { if (multicastLock?.isHeld == true) multicastLock.release() }
         }
+        val stageACount = liveDiscovered.size
 
         val unseenKnown = knownLocalDevices.filter { known ->
             known.ipAddress.isNotBlank() &&
                 !LanRuntimeUtils.isCarrierGradeNatIpv4(known.ipAddress) &&
                 liveDiscovered.none {
-                (it.ipAddress == known.ipAddress && it.port == known.port) ||
-                    (!LanRuntimeUtils.isPlaceholderSerial(known.serialNumber) &&
-                        !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                        it.serialNumber.equals(known.serialNumber, ignoreCase = true)) ||
-                    (LanRuntimeUtils.canonicalHardwareUdn(known.udn).let { cleanKnownUdn ->
-                        cleanKnownUdn.isNotEmpty() &&
-                            cleanKnownUdn.equals(LanRuntimeUtils.canonicalHardwareUdn(it.usn), ignoreCase = true)
-                    })
+                    (it.ipAddress == known.ipAddress && it.port == known.port) ||
+                        (!LanRuntimeUtils.isPlaceholderSerial(known.serialNumber) &&
+                            !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
+                            it.serialNumber.equals(known.serialNumber, ignoreCase = true)) ||
+                        (LanRuntimeUtils.canonicalHardwareUdn(known.udn).let { cleanKnownUdn ->
+                            cleanKnownUdn.isNotEmpty() &&
+                                cleanKnownUdn.equals(LanRuntimeUtils.canonicalHardwareUdn(it.usn), ignoreCase = true)
+                        })
                 }
         }
         val stageBDescriptors = coroutineScope {
@@ -301,25 +327,12 @@ internal class SsdpDiscoveryEngine(
                 async(Dispatchers.IO) {
                     probeSemaphore.withPermit {
                         val startProbe = System.currentTimeMillis()
-                        val expectedIdentity = LanRuntimeUtils.expectedHardwareIdentity(
-                            known.serialNumber,
-                            known.udn
-                        )
-                        val verifiedPort = probeWemoPort(
-                            known.ipAddress,
-                            known.port,
-                            expectedIdentity
-                        ) ?: return@withPermit null
+                        val expectedIdentity = LanRuntimeUtils.expectedHardwareIdentity(known.serialNumber, known.udn)
+                        val verifiedPort = probeWemoPort(known.ipAddress, known.port, expectedIdentity)
+                            ?: return@withPermit null
                         val rtt = (System.currentTimeMillis() - startProbe).coerceAtLeast(1L)
                         for (path in listOf("/setup.xml", "/Lightsetup.xml")) {
-                            val locUrl = "http://${known.ipAddress}:$verifiedPort$path"
-                            val desc = fetchLiveDeviceDescriptor(
-                                locUrl,
-                                known.udn,
-                                searchTarget,
-                                rtt,
-                                false
-                            )
+                            val desc = descriptorFetcher("http://${known.ipAddress}:$verifiedPort$path", known.udn, searchTarget, rtt, false)
                             if (desc != null) return@withPermit desc
                         }
                         null
@@ -332,6 +345,7 @@ internal class SsdpDiscoveryEngine(
                 liveDiscovered.add(desc)
             }
         }
+        val stageBCount = liveDiscovered.size - stageACount
 
         val scannedSubnets = mutableListOf<String>()
         val normalizedManualOverride = LanRuntimeUtils.normalizeSubnetPrefixOrNull(manualSubnetOverride)
@@ -347,6 +361,13 @@ internal class SsdpDiscoveryEngine(
                 hasManualSubnetOverride = hasManualOverride
             )
         ) {
+            val missingKnownForSweep = if (onlySweepWhenKnownMissing && !hasManualOverride) {
+                knownLocalDevices.filter { known ->
+                    liveDiscovered.none { d -> known.matchesDiscovered(d, requireSamePortWhenBlankSerial = false) }
+                }
+            } else {
+                emptyList()
+            }
             val candidateSubnets = LanSubnetHintResolver.resolveCandidateSubnets(
                 localIp = localIp,
                 isArcVm = isArcVm,
@@ -367,7 +388,9 @@ internal class SsdpDiscoveryEngine(
                     subnetPrefix = prefix,
                     searchTarget = searchTarget,
                     skipIps = skipIps,
-                    probeSemaphore = probeSemaphore
+                    probeSemaphore = probeSemaphore,
+                    lightweightDescriptorEnrichment = lightweightDescriptorEnrichment,
+                    stopWhenAllFound = missingKnownForSweep
                 )
                 for (desc in swept) {
                     if (liveDiscovered.none { it.matchesEndpointOrSerial(desc) }) {
@@ -377,10 +400,10 @@ internal class SsdpDiscoveryEngine(
                 if (swept.isNotEmpty()) break
             }
         }
+        val stageCCount = liveDiscovered.size - stageACount - stageBCount
 
         val combinedList = mutableListOf<SsdpDiscoveredDevice>()
         combinedList.addAll(liveDiscovered)
-
         if (includeDemoFallbacks) {
             DemoFixtures.appendSsdpDemoFallbacks(
                 combinedList = combinedList,
@@ -404,7 +427,7 @@ internal class SsdpDiscoveryEngine(
             deviceName = "SSDP M-SEARCH Scanner",
             endpoint = endpointLabel,
             soapAction = "M-SEARCH ST: $searchTarget",
-            statusText = "Discovered ${combinedList.size} UPnP smart switch device(s) in ${totalMs}ms",
+            statusText = "Discovered ${combinedList.size} UPnP smart switch device(s) in ${totalMs}ms (SSDP=$stageACount, Unicast=$stageBCount, Sweep=$stageCCount)",
             xmlSnippet = primaryMSearch.trim(),
             isLiveLanSuccess = liveDiscovered.isNotEmpty() || includeDemoFallbacks
         )
@@ -436,9 +459,11 @@ internal class SsdpDiscoveryEngine(
          * Determines whether Stage C (`/24` unicast sweep) should run after Stages A & B:
          * - Skipped when disabled, in fast/loopback/Robolectric mode, or in Demo Showroom mode.
          * - Always runs when [hasManualSubnetOverride] is true (explicit user subnet scan).
-         * - Otherwise skipped when UDP multicast already received a live response (`isLiveUdpResponse`),
-         *   runs unconditionally during explicit LAN scans (`onlyWhenKnownMissing == false`) or on an
-         *   empty home, and runs during home reconnects only when a remembered switch is still missing.
+         * - During home reconnects ([onlyWhenKnownMissing] with remembered devices), runs whenever
+         *   at least one remembered switch is still missing after Stages A & B — even if peer
+         *   switches replied to UDP multicast (recovering DHCP IP changes & partial mesh loss).
+         * - During explicit LAN scans ([onlyWhenKnownMissing] == false), skips when UDP multicast
+         *   already received a live response and sweeps when multicast returned zero replies.
          */
         internal fun shouldRunUnicastSubnetFallback(
             liveDiscovered: List<SsdpDiscoveredDevice>,
@@ -451,13 +476,15 @@ internal class SsdpDiscoveryEngine(
         ): Boolean {
             if (!allowUnicastSubnetFallback || fastMode || includeDemoFallbacks) return false
             if (hasManualSubnetOverride) return true
-            if (liveDiscovered.any { it.isLiveUdpResponse }) return false
-            if (!onlyWhenKnownMissing || knownLocalDevices.isEmpty()) return true
-            return knownLocalDevices.any { known ->
-                liveDiscovered.none { discovered ->
-                    known.matchesDiscovered(discovered, requireSamePortWhenBlankSerial = false)
+            if (onlyWhenKnownMissing && knownLocalDevices.isNotEmpty()) {
+                return knownLocalDevices.any { known ->
+                    liveDiscovered.none { discovered ->
+                        known.matchesDiscovered(discovered, requireSamePortWhenBlankSerial = false)
+                    }
                 }
             }
+            if (liveDiscovered.any { it.isLiveUdpResponse }) return false
+            return true
         }
     }
 }

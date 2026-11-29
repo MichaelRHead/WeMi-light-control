@@ -67,18 +67,34 @@ internal class DeviceDescriptorFetcher(
     }
 
     /**
-     * Fetches a full [SsdpDiscoveredDevice] descriptor from a known `IP:port` and enriches it with
-     * live `GetBinaryState`, `GetMetaInfo` (`SKU` + 2.4 GHz `SSID`), and `GetSignalStrength` telemetry.
+     * Fetches a [SsdpDiscoveredDevice] descriptor from a known `IP:port`. When
+     * [includeExtraTelemetry] is `true`, enriches it with live `GetBinaryState`, `GetMetaInfo`
+     * (`SKU` + 2.4 GHz `SSID`), and `GetSignalStrength` telemetry; when `false` (startup
+     * reconnect of metadata-complete remembered homes), returns the `/setup.xml` descriptor
+     * directly so each switch only requires one HTTP GET before the authoritative state pass.
      */
     suspend fun fetchLiveDeviceDescriptor(
         locationUrl: String,
         usnHeader: String,
         stHeader: String,
         responseTimeMs: Long,
-        isLiveUdp: Boolean
+        isLiveUdp: Boolean,
+        includeExtraTelemetry: Boolean = true
     ): SsdpDiscoveredDevice? = withContext(Dispatchers.IO) {
         try {
-            val resp = httpClient.get(locationUrl)
+            var resp = try {
+                httpClient.get(locationUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isLiveUdp) throw e
+                kotlinx.coroutines.delay(150L)
+                httpClient.get(locationUrl)
+            }
+            if (!resp.isSuccessful && isLiveUdp) {
+                kotlinx.coroutines.delay(150L)
+                resp = httpClient.get(locationUrl)
+            }
             if (!resp.isSuccessful) return@withContext null
             val xml = resp.body
             val isBelkinTarget = xml.contains("Belkin", ignoreCase = true) ||
@@ -96,6 +112,7 @@ internal class DeviceDescriptorFetcher(
                 responseTimeMs = responseTimeMs,
                 isLiveUdp = isLiveUdp
             )
+            if (!includeExtraTelemetry) return@withContext base
 
             val probeEntity = DeviceEntity(
                 name = base.name,

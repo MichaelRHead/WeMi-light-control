@@ -403,7 +403,7 @@ class SwitchRepository(
 
     suspend fun refreshGenaSubscriptionsForHome(networkKey: String): Int = genaPollingCoordinator.refreshGenaSubscriptionsForHome(networkKey)
 
-    suspend fun pollActiveHomeStates(networkKey: String): Unit = genaPollingCoordinator.pollActiveHomeStates(networkKey)
+    suspend fun pollActiveHomeStates(networkKey: String): Int = genaPollingCoordinator.pollActiveHomeStates(networkKey)
 
     suspend fun toggleDimmerNightMode(device: DeviceEntity): DeviceEntity =
         awaitDemoSeedIfPending().let { genaPollingCoordinator.toggleDimmerNightMode(device) }

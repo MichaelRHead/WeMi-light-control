@@ -123,27 +123,28 @@ internal class GenaAndHealthPollingCoordinator(
      * (bounded by [lanSemaphore] `Semaphore(3)` and serialized per device via [mutexFor]),
      * skipping any switch mutated within the `2000ms` pre/post-probe echo guard window.
      */
-    suspend fun pollActiveHomeStates(networkKey: String) = coroutineScope {
-        if (isDemoShowroomMode()) return@coroutineScope
+    suspend fun pollActiveHomeStates(networkKey: String): Int = coroutineScope {
+        if (isDemoShowroomMode()) return@coroutineScope 0
         val devices = dao.getAllDevices().first().filter { it.networkKey == networkKey }
-        if (devices.isEmpty()) return@coroutineScope
+        if (devices.isEmpty()) return@coroutineScope 0
         val checkedAt = nowFormatted()
         devices.map { dev ->
             async {
                 mutexFor(dev).withLock {
                     val recentSetMs = lastSetStateTimestampMs[dev.id] ?: 0L
-                    if ((System.currentTimeMillis() - recentSetMs) < 2000L) return@withLock
+                    if ((System.currentTimeMillis() - recentSetMs) < 2000L) return@withLock false
 
-                    val latest = dao.getDeviceById(dev.id) ?: return@withLock
+                    val latest = dao.getDeviceById(dev.id) ?: return@withLock false
                     val probe = lanSemaphore.withPermit {
                         networkClient.getBinaryState(latest)
                     }
 
                     val postProbeSetMs = lastSetStateTimestampMs[dev.id] ?: 0L
-                    if ((System.currentTimeMillis() - postProbeSetMs) < 2000L) return@withLock
+                    if ((System.currentTimeMillis() - postProbeSetMs) < 2000L) return@withLock false
 
                     val current = dao.getDeviceById(dev.id) ?: latest
                     if (probe.reachableOnLan) {
+                        val recovered = !current.isReachable
                         dao.updateDevice(
                             current.copy(
                                 port = probe.resolvedPort,
@@ -154,6 +155,7 @@ internal class GenaAndHealthPollingCoordinator(
                                 lastCheckedTime = checkedAt
                             )
                         )
+                        recovered
                     } else {
                         dao.updateDevice(
                             current.copy(
@@ -162,10 +164,11 @@ internal class GenaAndHealthPollingCoordinator(
                                 lastCheckedTime = "Offline • Timeout"
                             )
                         )
+                        false
                     }
                 }
             }
-        }.awaitAll()
+        }.awaitAll().count { it }
     }
 
     /**
