@@ -15,12 +15,12 @@ RELEASE_VERSION: v40.0
 VERSION_CODE: 41
 ROUND_NUMBER: 1
 RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: security_and_privacy
+CURRENT_TURN: code_quality_and_testing
 CANDIDATE_BASE_SHA: 1d425c6
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (1d425c6 @ 2026-11-29 12:45 PST)
 SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (57d9e5f @ 2026-11-29 13:01 PST)
 SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (adfaf3b @ 2026-11-29 13:20 PST)
-SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
+SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (c2c951a @ 2026-11-29 13:28 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
 SIGN_OFF_LICENSE_GOVERNANCE: PENDING
 SIGN_OFF_APP_PROMOTER: PENDING
@@ -41,7 +41,7 @@ PROMOTED_AT: NONE
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `1d425c6` | `2026-11-29 12:45 PST` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v40.0 build 41, regenerated Play screenshots, and synced release notes and UX docs. |
 | **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `57d9e5f` | `2026-11-29 13:01 PST` | Audited v40.0 mesh startup reconnect, 3-tier identity, room inference, Household Sync, and on-device rules safety; fixed concurrent subnet sweep early-stop and Setup AP resume guard, added 2 regression tests, and synced discovery specs to v40.0. |
 | **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `adfaf3b` | `2026-11-29 13:20 PST` | Audited v40.0 build 41 telemetry, default 5-section redaction, CloseSetup hold, password privacy, backup exclusions, reset erasure, and SSDP stage-count logs; synced telemetry docs, user guides, and shared skills with 0 broken links and flagged read-only spec drift for Stages 4-7. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `c2c951a` | `2026-11-29 13:28 PST` | Audited v40.0 build 41 Wave 2 and Wave 3 upgrades and mesh reconnect changes across all 7 security and privacy invariants with 0 findings, verified merged manifest permissions, RFC 1918 and Setup AP isolation, bounded discovery concurrency, privacy-safe telemetry, and SHA-pinned CI supply chain, and synced security docs and skill to v40.0. |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
@@ -170,4 +170,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 12:45 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `1d425c6` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v40.0 build 41, regenerated Play screenshots, and synced release notes and UX docs. |
 | 2026-11-29 13:01 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `57d9e5f` | Audited v40.0 mesh startup reconnect, 3-tier identity, room inference, Household Sync, and on-device rules safety; fixed concurrent subnet sweep early-stop and Setup AP resume guard, added 2 regression tests, and synced discovery specs to v40.0. |
 | 2026-11-29 13:20 PST | `1` | `telemetry_and_debugging` | `SIGNED_OFF` | `security_and_privacy` | `adfaf3b` | Audited v40.0 build 41 telemetry, default 5-section redaction, CloseSetup hold, password privacy, backup exclusions, reset erasure, and SSDP stage-count logs; synced telemetry docs, user guides, and shared skills with 0 broken links and flagged read-only spec drift for Stages 4-7. |
+| 2026-11-29 13:28 PST | `1` | `security_and_privacy` | `SIGNED_OFF` | `code_quality_and_testing` | `c2c951a` | Audited v40.0 build 41 Wave 2 and Wave 3 upgrades and mesh reconnect changes across all 7 security and privacy invariants with 0 findings, verified merged manifest permissions, RFC 1918 and Setup AP isolation, bounded discovery concurrency, privacy-safe telemetry, and SHA-pinned CI supply chain, and synced security docs and skill to v40.0. |
 <!-- AUDIT_LOG_END -->
