@@ -1,6 +1,6 @@
 # WeMi Light Control — Internal Device Discovery Logic, Self-Healing Identity Resolution & Automatic Room Grouping Architecture (`DISCOVERY_AND_ROOM_GROUPING.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v40.0`, `versionCode = 41`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v41.0`, `versionCode = 42`)  
 **Document & Skill Owner**: **Antigravity Device Discovery & Room Grouping Agent — EXCLUSIVE OWNER**  
 **Companion Agent Skill**: [`.agents/skills/wemi-discovery-and-room-grouping/SKILL.md`](.agents/skills/wemi-discovery-and-room-grouping/SKILL.md)  
 **Companion User Guides**: [`docs/user-guide/room-grouping.md`](docs/user-guide/room-grouping.md), [`docs/user-guide/switch-discovery.md`](docs/user-guide/switch-discovery.md), [`docs/user-guide/rules-and-timers.md`](docs/user-guide/rules-and-timers.md) & [`docs/user-guide/more-and-tv-mode.md`](docs/user-guide/more-and-tv-mode.md)
@@ -18,7 +18,7 @@ Related documentation:
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening *(Owned Exclusively by the Antigravity Security & Privacy Agent)*
 - [`LICENSE_GOVERNANCE.md`](LICENSE_GOVERNANCE.md) — Open-Source Licensing, Third-Party Attribution & Brand/Trademark Governance *(Owned Exclusively by the Antigravity License & Brand Governance Agent)*
 - [`RELEASE_PROCESS.md`](RELEASE_PROCESS.md) & [`RELEASE_SIGN_OFF.md`](RELEASE_SIGN_OFF.md) — 7-Agent / 8-Stage Autonomous Release Process & Sign-Off Ledger
-- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v40.0`)
+- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v41.0`)
 - [`UPCOMING_FEATURES.md`](UPCOMING_FEATURES.md) — Upcoming Features & Next-Iteration Roadmap
 - [`USER_GUIDE.md`](USER_GUIDE.md) — Modular User Guide Index & Feature Guides ([`docs/user-guide/`](docs/user-guide/))
 
@@ -30,7 +30,7 @@ Belkin WeMo hardware (`F7C030` 1st-Gen Light Switch, `WLS040`/`WLS0403` 2nd-Gen 
 
 The **Antigravity Device Discovery & Room Grouping Agent** is responsible for four tightly coupled core subsystems:
 1. **Internal Device Discovery & Self-Healing Identity Resolution**:
-   - Discovering switches across UDP multicast (`239.255.255.250:1900` `M-SEARCH` on Phones, Tablets, Android TV, and ChromeOS ARCVM via `Network.bindSocket` + `MulticastSocket.networkInterface`), RFC 1918 `/24` unicast port sweeps (`Semaphore(24)` via `LanSubnetHintResolver`), and loopback hardware simulators (`127.0.0.1`), guarded by strict RFC 1918 endpoint validation (`LanEndpointPolicy`), while reconciling discovered endpoints against Room v7 SQLite entities (`MIGRATION_5_6`, `MIGRATION_6_7`) and Android Home Screen Widgets via a deterministic **3-Tier / Symmetric 4-Pass Hardware Identity Matcher** without exceeding `Semaphore(3)` concurrency against 2nd-Gen RTOS firmware.
+   - Discovering switches across UDP multicast (`239.255.255.250:1900` `M-SEARCH` on Phones, Tablets, Android TV, and ChromeOS ARCVM via `Network.bindSocket` + `MulticastSocket.networkInterface`), RFC 1918 `/24` unicast port sweeps (`Semaphore(32)` via `LanSubnetHintResolver`), and loopback hardware simulators (`127.0.0.1`), guarded by strict RFC 1918 endpoint validation (`LanEndpointPolicy`), while reconciling discovered endpoints against Room v7 SQLite entities (`MIGRATION_5_6`, `MIGRATION_6_7`) and Android Home Screen Widgets via a deterministic **3-Tier / Symmetric 4-Pass Hardware Identity Matcher** without exceeding `Semaphore(3)` concurrency against 2nd-Gen RTOS firmware.
 2. **Automatic Room Grouping & Non-Destructive Legacy Room Migration**:
    - Inferring the most accurate household room from each switch's XML-unescaped `<friendlyName>` (`normalizeDeviceNameForInference` + `inferRoomFromName`), placing unrecognized names into canonical **`"Unassigned"`** (sorted at the bottom of the room list) rather than polluting **`"Living Room"`**, merging case-variant room labels via `groupDevicesByCanonicalRoom` across Mobile, Tablet, ChromeOS desktop, Android TV, and Home Screen Widget pickers, and automatically migrating existing switches stuck in legacy `"Living Room"` or `"Unassigned"` assignments while preserving intentional custom rooms chosen by the user.
 3. **On-Device Hardware Rules Capability Detection, Live `rules.db` Management & Anti-Brick Safety Engine (Steps 1 & 2)**:
