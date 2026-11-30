@@ -14,7 +14,7 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 RELEASE_VERSION: v41.0
 VERSION_CODE: 42
 ROUND_NUMBER: 1
-RELEASE_STATUS: APPROVED_FOR_PLAY_STORE
+RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
 CURRENT_TURN: NONE
 CANDIDATE_BASE_SHA: e281111
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (e281111 @ 2026-11-29 18:11 PST)
@@ -23,12 +23,12 @@ SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (9b58799 @ 2026-11-29 18:25 PST)
 SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (9c66199 @ 2026-11-29 18:31 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (5db26c3 @ 2026-11-29 18:39 PST)
 SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (8b4fb8b @ 2026-11-29 18:43 PST)
-SIGN_OFF_APP_PROMOTER: PENDING
+SIGN_OFF_APP_PROMOTER: PROMOTED (vc=42 internal -> alpha @ 2026-11-29 18:55 PST)
 FINAL_RELEASE_SHA: bb66623
 CONCLUDED_AT: 2026-11-29 18:46 PST
-PROMOTED_VERSION_CODE: NONE
-PROMOTED_TRACK: NONE
-PROMOTED_AT: NONE
+PROMOTED_VERSION_CODE: 42
+PROMOTED_TRACK: alpha
+PROMOTED_AT: 2026-11-29 18:55 PST
 <!-- RELEASE_STATE_END -->
 
 ---
@@ -45,7 +45,7 @@ PROMOTED_AT: NONE
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `5db26c3` | `2026-11-29 18:39 PST` | Verified v41.0 build 42 modularity across all 141 Kotlin files under 500 lines, clean junit4.v2 test migration with zero production and zero test compiler warnings, Wi-Fi socket binding, lifecycle cleanup, single-SDK Robolectric isolation, 100644 script modes, and a pure-Kotlin debug APK with zero native or font binaries; synced the modularization and testing skills to v41.0. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `8b4fb8b` | `2026-11-29 18:43 PST` | Verified v41.0 build 42 MIT license parity, minimal permissive AndroidX and Kotlin dependency allowlists, SHA-pinned CI and hash-locked Play tooling, pure-Kotlin packaging, org.suppressingfire.wemi namespace hygiene, 4-permission manifest and backup exclusions, Play listing limits, and clean trademark boundaries across all resources and lossless launcher icons; synced the governance spec and skill to v41.0. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `bb66623` | `2026-11-29 18:46 PST` | All six Round 1 domain reviews signed off cleanly for v41.0 build 42 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Ready for GitHub Actions internal upload and Closed testing promotion. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `9b4b796` | `2026-11-29 18:55 PST` | Promoted Play build 42 release 41.0 from internal to alpha via GitHub Actions run 46343788640. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -182,4 +182,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 18:39 PST | `1` | `code_quality_and_testing` | `SIGNED_OFF` | `license_governance` | `5db26c3` | Verified v41.0 build 42 modularity across all 141 Kotlin files under 500 lines, clean junit4.v2 test migration with zero production and zero test compiler warnings, Wi-Fi socket binding, lifecycle cleanup, single-SDK Robolectric isolation, 100644 script modes, and a pure-Kotlin debug APK with zero native or font binaries; synced the modularization and testing skills to v41.0. |
 | 2026-11-29 18:43 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `8b4fb8b` | Verified v41.0 build 42 MIT license parity, minimal permissive AndroidX and Kotlin dependency allowlists, SHA-pinned CI and hash-locked Play tooling, pure-Kotlin packaging, org.suppressingfire.wemi namespace hygiene, 4-permission manifest and backup exclusions, Play listing limits, and clean trademark boundaries across all resources and lossless launcher icons; synced the governance spec and skill to v41.0. |
 | 2026-11-29 18:46 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `bb66623` | All six Round 1 domain reviews signed off cleanly for v41.0 build 42 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
+| 2026-11-29 18:55 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `9b4b796` | Promoted Play build 42 release 41.0 from internal to alpha via GitHub Actions run 46343788640. |
 <!-- AUDIT_LOG_END -->
