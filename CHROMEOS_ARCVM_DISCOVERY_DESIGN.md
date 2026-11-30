@@ -198,7 +198,7 @@ Create a small, pure helper `LanSubnetHintResolver.resolveCandidateSubnets(...)`
 | **Fallback (Non-ARCVM Only)** | Local interface IPv4 prefix (`localIp.substringBeforeLast('.')`) when `isPrivateRfc1918Ipv4(localIp)` | `192.168.1` | Standard Android behavior (unchanged) |
 
 - Wire `candidateSubnets: List<String>` from `DiscoveryCoordinator.reconnectAndRediscoverHome()` and `DiscoveryCoordinator.executeSsdpScan()` into `NetworkClient.performSsdpDiscoveryScan(...)` → `SsdpDiscoveryEngine.performSsdpDiscoveryScan(...)`.
-- In Stage C, sweep the top candidate `/24` prefix (and up to a second distinct candidate only if the first yields 0 switches), keeping total sweep duration bounded (`Semaphore(24)`, `180ms` TCP connect timeout).
+- In Stage C, sweep the top candidate `/24` prefix (and up to a second distinct candidate only if the first yields 0 switches), keeping total sweep duration bounded (`Semaphore(32)`, `500ms` TCP connect timeout).
 - Record `scannedSubnets: List<String> = emptyList()` and `isArcVmEnvironment: Boolean = false` on [`SsdpScanReport`](app/src/main/java/org/suppressingfire/wemi/network/NetworkModels.kt#L30-L38) so `SsdpScannerModal` and the SOAP Packet Log show clear diagnostics (e.g., `"ChromeOS VM detected (100.115.92.6) • Scanned 192.168.86.0/24"`).
 
 #### 2.4 Manual `/24` Subnet Input Escape Hatch (`SsdpScannerModal.kt` & `WifiHomeBar.kt`)
