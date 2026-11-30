@@ -92,14 +92,14 @@ Whenever refactoring ViewModels, Compose dialogs, network clients, or Room persi
 
 ## 4. Safe Refactoring Checklist (Zero-Regression Protocol)
 
-When modularizing an existing Android codebase (`v40.0` / `versionCode = 41` baseline: `141` `.kt` files, `100%` `< 500` lines):
+When modularizing an existing Android codebase (`v41.0` / `versionCode = 42` baseline: `141` `.kt` files, `100%` `< 500` lines):
 1. **Preserve Package & Public Signatures First**:
    - Keep extracted top-level functions or internal delegates in the same package (or provide typealiases / delegating methods) so existing callers, Compose previews, and tests compile without churn.
 2. **Verify Line Counts & Responsibility Boundaries**:
    - Run `wc -l $(find app/src -name "*.kt" | sort)` before and after refactoring to confirm `100%` of `.kt` files remain `< 500` lines without mixed responsibilities.
 3. **Audit Synchronous vs. Asynchronous UI State Transitions**:
    - Verify that extracting or reorganizing ViewModel / Repository methods never moves synchronous UI state updates (`_show*Dialog`, `_editing*`) behind suspending network I/O.
-4. **Mandatory Non-Cached Build & Test Gate (`--rerun-tasks`)**:
-   - Run `sh gradlew testDebugUnitTest --rerun` followed by `sh gradlew lintDebug assembleDebug` after every modularization stage and after syncing remote commits, and inspect `app/build/test-results/testDebugUnitTest/TEST-*.xml` to verify `100%` pass rate (`166/166` tests across `32` suites), `0` production Kotlin/Compose compiler warnings, `0` lint errors, `0` `.so`/`.ttf`/`.otf` APK binaries, and sub-second loopback E2E test durations before committing.
+4. **Mandatory Non-Cached Build & Test Gate (`--rerun`)**:
+   - Run `sh gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin testDebugUnitTest --rerun lintDebug assembleDebug` after every modularization stage and after syncing remote commits (also enforced automatically on code pushes and PRs by `.github/workflows/android-ci.yml`), and inspect `app/build/test-results/testDebugUnitTest/TEST-*.xml` to verify `100%` pass rate (`166/166` tests across `32` suites), `0` production and `0` test Kotlin/Compose compiler warnings, `0` lint errors, `0` `.so`/`.ttf`/`.otf` APK binaries, and sub-second loopback E2E test durations before committing.
 
 
