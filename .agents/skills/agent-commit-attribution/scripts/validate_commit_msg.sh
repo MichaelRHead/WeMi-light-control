@@ -85,7 +85,6 @@ TRAILER_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]*:[ \t]+\S.*$")
 AGENT_TRAILER_KEY_RE = re.compile(r"^Agent:[ \t]*(.*)$")
 CANONICAL_ROLE_IDS = (
     "ux_and_cuj",
-    "ai_studio_ux_cuj",
     "discovery_and_grouping",
     "telemetry_and_debugging",
     "security_and_privacy",

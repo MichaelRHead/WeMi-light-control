@@ -125,8 +125,8 @@ Every interactive or status-bearing Compose element must expose a deterministic 
    - Any test taking `> 3s` indicates a background coroutine is hitting a real TCP connect timeout on a non-loopback IP while holding a lock or blocking a UI transition.
 5. **Single-SDK (`sdk = [36]`) Robolectric Classloader Convention**:
    - Always use `@Config(sdk = [36])` (or `@Config(sdk = [36], qualifiers = "television")` / `"w1280dp-h800dp-land-desk-xhdpi"` when testing TV or Chromebook qualifier overrides) across all Robolectric test classes and methods. Mixing multiple SDK levels (e.g., `sdk = [34]` alongside `sdk = [36]`) in the same test JVM forces Robolectric to load a second `android-all` JAR into memory, causing dual-SDK `ZipFileSystemProvider` collisions and heap exhaustion.
-6. **Compose BOM `2026.06.01` `createAndroidComposeRule` / `createEmptyComposeRule` Test-Only Deprecation**:
-   - Compose BOM `2026.06.01` deprecates `androidx.compose.ui.test.junit4.createAndroidComposeRule` / `createEmptyComposeRule` in favor of `androidx.compose.ui.test.junit4.v2.*`, which switches the Compose test dispatcher from `UnconfinedTestDispatcher` to `StandardTestDispatcher`. Keep this migration as a dedicated post-release engineering task (never a release-sign-off hotfix) while verifying `0` production Kotlin/Compose compiler warnings.
+6. **Compose BOM `2026.06.01` `junit4.v2.*` (`StandardTestDispatcher`) Convention**:
+   - All 15 Compose UI/E2E test suites use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` / `createEmptyComposeRule` / `createComposeRule` (`StandardTestDispatcher`) with zero production and zero test Kotlin/Compose compiler warnings. Because `StandardTestDispatcher` queues coroutines rather than executing `LaunchedEffect` eagerly, always await data-backed content tags (e.g., `awaitTagDisplayed("widget_config_lights_list")`) rather than static chrome tags before interacting with asynchronously loaded lists.
 
 ---
 

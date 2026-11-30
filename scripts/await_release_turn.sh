@@ -34,10 +34,6 @@ fi
 case "${ROLE}" in
   ux_and_cuj|discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance)
     ;;
-  ai_studio_ux_cuj)
-    echo "[RELEASE COORDINATOR] Note: legacy role 'ai_studio_ux_cuj' retired; mapping to 'ux_and_cuj'." >&2
-    ROLE="ux_and_cuj"
-    ;;
   app_promoter)
     echo "[RELEASE COORDINATOR] Role 'app_promoter' (Stage 8) is event-driven via .github/workflows/play-store-promote.yml on push to app/build.gradle.kts or RELEASE_SIGN_OFF.md."
     echo "[QUOTA GUARD] DO NOT RE-ARM await_release_turn.sh for app_promoter. Promotion runs automatically in GitHub Actions at zero LLM quota cost."
@@ -141,26 +137,17 @@ while true; do
     ROUND_NUM="$(extract_field "${SIGN_OFF_CONTENT}" "ROUND_NUMBER")"
     REL_STATUS="$(extract_field "${SIGN_OFF_CONTENT}" "RELEASE_STATUS")"
     CUR_TURN="$(extract_field "${SIGN_OFF_CONTENT}" "CURRENT_TURN")"
-    if [[ "${CUR_TURN}" == "ai_studio_ux_cuj" ]]; then
-      CUR_TURN="ux_and_cuj"
-    fi
     UX_SIGN="$(extract_field "${SIGN_OFF_CONTENT}" "SIGN_OFF_UX_AND_CUJ")"
-    if [[ -z "${UX_SIGN}" ]]; then
-      UX_SIGN="$(extract_field "${SIGN_OFF_CONTENT}" "SIGN_OFF_AI_STUDIO_UX_CUJ")"
-    fi
     DISC_SIGN="$(extract_field "${SIGN_OFF_CONTENT}" "SIGN_OFF_DISCOVERY_AND_GROUPING")"
     ROLE_KEY="$(role_signoff_key "${ROLE}")"
     ROLE_SIGN="$(extract_field "${SIGN_OFF_CONTENT}" "${ROLE_KEY}")"
-    if [[ -z "${ROLE_SIGN}" && "${ROLE}" == "ux_and_cuj" ]]; then
-      ROLE_SIGN="${UX_SIGN}"
-    fi
     ORIGIN_SHA="$(git rev-parse --short origin/main 2>/dev/null || echo "unknown")"
 
     REARM_FILE="${STATE_DIR}/rearms_${ROLE}_${REL_VER}_r${ROUND_NUM}.count"
 
     # 1. Direct CURRENT_TURN match -> Activate immediately!
     if [[ "${CUR_TURN}" == "${ROLE}" ]]; then
-      if [[ "${ROLE}" != "ux_and_cuj" || "${REL_STATUS}" == "AWAITING_FINAL_CONCLUSION" || "${REL_STATUS}" == "AWAITING_UX_INITIATION" || "${REL_STATUS}" == "AWAITING_AI_STUDIO_INITIATION" ]]; then
+      if [[ "${ROLE}" != "ux_and_cuj" || "${REL_STATUS}" == "AWAITING_FINAL_CONCLUSION" || "${REL_STATUS}" == "AWAITING_UX_INITIATION" ]]; then
         rm -f "${REARM_FILE}" 2>/dev/null || true
         echo "=================================================================="
         echo "[RELEASE COORDINATOR] Turn activated for '${ROLE}'!"
@@ -196,7 +183,7 @@ while true; do
     fi
 
     # 3. Quota Guard A: No active release review in progress -> STOP IMMEDIATELY
-    if [[ "${REL_STATUS}" == "APPROVED_FOR_PLAY_STORE" || "${REL_STATUS}" == "PROMOTED_TO_CLOSED_TESTING" || "${REL_STATUS}" == PROMOTED_TO_* || "${CUR_TURN}" == "NONE" || "${REL_STATUS}" == "AWAITING_UX_INITIATION" || "${REL_STATUS}" == "AWAITING_AI_STUDIO_INITIATION" || ( "${ROLE}" != "ux_and_cuj" && "${REL_STATUS}" == "AWAITING_FINAL_CONCLUSION" ) ]]; then
+    if [[ "${REL_STATUS}" == "APPROVED_FOR_PLAY_STORE" || "${REL_STATUS}" == "PROMOTED_TO_CLOSED_TESTING" || "${REL_STATUS}" == PROMOTED_TO_* || "${CUR_TURN}" == "NONE" || "${REL_STATUS}" == "AWAITING_UX_INITIATION" || ( "${ROLE}" != "ux_and_cuj" && "${REL_STATUS}" == "AWAITING_FINAL_CONCLUSION" ) ]]; then
       rm -f "${REARM_FILE}" 2>/dev/null || true
       echo "[RELEASE COORDINATOR] No active review in progress (${REL_VER}: RELEASE_STATUS=${REL_STATUS}, CURRENT_TURN=${CUR_TURN})."
       echo "[QUOTA GUARD] DO NOT RE-ARM await_release_turn.sh between releases. End your turn cleanly now to preserve 5-hour quota."

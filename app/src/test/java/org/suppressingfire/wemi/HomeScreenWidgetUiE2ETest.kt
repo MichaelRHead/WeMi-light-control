@@ -12,7 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -435,7 +435,7 @@ class HomeScreenWidgetUiE2ETest {
             ActivityScenario.launchActivityForResult<SwitchWidgetConfigureActivity>(configureIntent(801)).use { scenario ->
                 awaitTagDisplayed("widget_config_tab_lights")
                 composeRule.onNodeWithTag("widget_config_tab_lights").performClick()
-                composeRule.waitForIdle()
+                awaitTagDisplayed("widget_config_lights_list")
                 composeRule.onNodeWithTag("widget_config_lights_list")
                     .performScrollToNode(hasTestTag("widget_config_device_$porchId"))
                 composeRule.onNodeWithTag("widget_config_device_$porchId").performClick()

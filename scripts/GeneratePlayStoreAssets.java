@@ -1586,6 +1586,22 @@ public class GeneratePlayStoreAssets {
         return img;
     }
 
+    private static BufferedImage renderLegacyLauncherIcon(BufferedImage baseIcon, int sz, boolean round) {
+        BufferedImage img = new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = createG2(img);
+        int pad = Math.max(2, (int) Math.round(sz * 0.04));
+        int inner = sz - pad * 2;
+        Shape mask = round
+            ? new Ellipse2D.Double(pad, pad, inner, inner)
+            : new RoundRectangle2D.Double(pad, pad, inner, inner, inner * 0.22, inner * 0.22);
+        g.setColor(C_WHITE);
+        g.fill(mask);
+        g.setComposite(AlphaComposite.SrcIn);
+        g.drawImage(baseIcon, pad, pad, inner, inner, null);
+        g.dispose();
+        return img;
+    }
+
     private static BufferedImage renderFeatureGraphic(int w, int h) {
         double s = h / 500.0;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
@@ -2233,7 +2249,14 @@ public class GeneratePlayStoreAssets {
 
         BufferedImage icon512 = renderPlayStoreIcon(512);
         saveImage(icon512, "play_store_assets/play_store_icon_512x512.png", "PNG");
-        saveImage(icon512, "app/src/main/res/drawable/img_wemi_teal_icon_1794086800772.jpg", "JPG");
+        saveImage(icon512, "app/src/main/res/drawable/ic_launcher_wemi_artwork.png", "PNG");
+        String[] mipmapBuckets = {"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
+        int[] mipmapSizes = {48, 72, 96, 144, 192};
+        for (int i = 0; i < mipmapBuckets.length; i++) {
+            String dir = "app/src/main/res/mipmap-" + mipmapBuckets[i];
+            saveImage(renderLegacyLauncherIcon(icon512, mipmapSizes[i], false), dir + "/ic_launcher.png", "PNG");
+            saveImage(renderLegacyLauncherIcon(icon512, mipmapSizes[i], true), dir + "/ic_launcher_round.png", "PNG");
+        }
 
         BufferedImage feat1024 = renderFeatureGraphic(1024, 500);
         saveImage(feat1024, "play_store_assets/feature_graphic_1024x500.png", "PNG");

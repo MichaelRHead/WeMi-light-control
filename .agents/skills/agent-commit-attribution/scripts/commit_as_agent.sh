@@ -123,11 +123,6 @@ case "${ROLE_ID}" in
   ux_and_cuj)
     CANONICAL_NAME="Antigravity UX & CUJ Agent"
     ;;
-  ai_studio_ux_cuj)
-    echo "[agent-commit-attribution] Note: legacy role 'ai_studio_ux_cuj' retired; mapping to 'ux_and_cuj'." >&2
-    ROLE_ID="ux_and_cuj"
-    CANONICAL_NAME="Antigravity UX & CUJ Agent"
-    ;;
   discovery_and_grouping)
     CANONICAL_NAME="Antigravity Device Discovery & Room Grouping Agent"
     ;;

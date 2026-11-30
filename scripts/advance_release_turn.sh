@@ -82,18 +82,14 @@ done
 
 ACTION="${CLEAN_ARGS[0]:-}"
 
-# Pull latest origin/main before mutating RELEASE_SIGN_OFF.md (when .git is present)
-if [[ -d ".git" ]]; then
-  git fetch origin main --quiet 2>/dev/null || true
-else
-  NO_PUSH="true"
-fi
+# Pull latest origin/main before mutating RELEASE_SIGN_OFF.md
+git fetch origin main --quiet 2>/dev/null || true
 
 PST_NOW="$(TZ=America/Los_Angeles date "+%Y-%m-%d %H:%M %Z")"
-GRADLE_VER_NAME="$(sed -n 's/.*versionName *= *"\([^"]*\)".*/v\1-rc/p' app/build.gradle.kts | tr -d '\r' | head -n 1 || true)"
-HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo "${GRADLE_VER_NAME:-v28.0-rc}")"
-if [[ -z "${HEAD_SHA}" || "${HEAD_SHA}" == "NONE" ]]; then
-  HEAD_SHA="v28.0-rc"
+HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || true)"
+if [[ -z "${HEAD_SHA}" ]]; then
+  echo "[ERROR] Unable to resolve current Git commit SHA (HEAD)." >&2
+  exit 1
 fi
 
 python3 - "${ACTION}" "${PST_NOW}" "${HEAD_SHA}" "${PROMO_VC_ARG}" "${PROMO_FROM_TRACK_ARG}" "${PROMO_TRACK_ARG}" "${CLEAN_ARGS[@]}" <<'PYEOF'
@@ -112,8 +108,8 @@ raw_args = list(sys.argv[7:])
 gradle_text = Path("app/build.gradle.kts").read_text(encoding="utf-8")
 ver_code_match = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
 ver_name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
-gradle_ver_code = ver_code_match.group(1) if ver_code_match else "28"
-gradle_ver_name = f"v{ver_name_match.group(1)}" if ver_name_match else "v28.0"
+gradle_ver_code = ver_code_match.group(1) if ver_code_match else "41"
+gradle_ver_name = f"v{ver_name_match.group(1)}" if ver_name_match else "v40.0"
 
 sign_off_path = Path("RELEASE_SIGN_OFF.md")
 text = sign_off_path.read_text(encoding="utf-8")
@@ -121,10 +117,6 @@ text = sign_off_path.read_text(encoding="utf-8")
 STATE_BEGIN = "<!-- RELEASE_STATE_BEGIN -->"
 STATE_END = "<!-- RELEASE_STATE_END -->"
 MAX_ROUNDS = 3
-
-
-def normalize_role(role: str) -> str:
-    return "ux_and_cuj" if role == "ai_studio_ux_cuj" else role
 
 
 def _state_block_match(content: str):
@@ -141,8 +133,6 @@ def _state_block_match(content: str):
 def get_state(key: str, default: str = "") -> str:
     block_body = _state_block_match(text).group(2)
     m = re.search(rf"^{re.escape(key)}:\s*(.*)$", block_body, flags=re.MULTILINE)
-    if not m and key == "SIGN_OFF_UX_AND_CUJ":
-        m = re.search(r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*(.*)$", block_body, flags=re.MULTILINE)
     return m.group(1).strip() if m else default
 
 
@@ -153,14 +143,6 @@ def set_state(content: str, key: str, value: str) -> str:
     if re.search(pattern, block_body, flags=re.MULTILINE):
         new_body = re.sub(
             pattern,
-            lambda _: f"{key}: {value}",
-            block_body,
-            count=1,
-            flags=re.MULTILINE,
-        )
-    elif key == "SIGN_OFF_UX_AND_CUJ" and re.search(r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*.*$", block_body, flags=re.MULTILINE):
-        new_body = re.sub(
-            r"^SIGN_OFF_AI_STUDIO_UX_CUJ:\s*.*$",
             lambda _: f"{key}: {value}",
             block_body,
             count=1,
@@ -231,7 +213,7 @@ if action == "initiate":
 elif action == "sign_off":
     if len(raw_args) < 3:
         sys.exit("Usage: advance_release_turn.sh sign_off <role> \"<summary>\"")
-    role = normalize_role(raw_args[1])
+    role = raw_args[1]
     summary = raw_args[2]
 
     transitions = {
@@ -315,8 +297,8 @@ elif action == "promote":
 elif action == "request_rereview":
     if len(raw_args) < 4:
         sys.exit("Usage: advance_release_turn.sh request_rereview <from_role> <target_role> \"<reason>\"")
-    from_role = normalize_role(raw_args[1])
-    target_role = normalize_role(raw_args[2])
+    from_role = raw_args[1]
+    target_role = raw_args[2]
     reason = raw_args[3]
 
     order = [
@@ -404,12 +386,8 @@ def state_val(key, default=""):
     return m.group(1).strip() if m else default
 
 
-def normalize_role(role: str) -> str:
-    return "ux_and_cuj" if role == "ai_studio_ux_cuj" else role
-
-
-rel_ver = state_val("RELEASE_VERSION", "v28.0")
-ver_code = state_val("VERSION_CODE", "28")
+rel_ver = state_val("RELEASE_VERSION", "v40.0")
+ver_code = state_val("VERSION_CODE", "41")
 round_num = state_val("ROUND_NUMBER", "1")
 
 ROLE_META = {
@@ -517,7 +495,7 @@ if action == "initiate":
     bullets = make_bullets(raw_summary, ROLE_META[acting_role]["default_bullet"])
     verified = extract_verified(raw_summary)
 elif action == "sign_off":
-    acting_role = normalize_role(args[1] if len(args) > 1 else "code_quality_and_testing")
+    acting_role = args[1] if len(args) > 1 else "code_quality_and_testing"
     raw_summary = args[2] if len(args) > 2 else ""
     meta = ROLE_META.get(acting_role, {
         "short": "release review",
@@ -560,8 +538,8 @@ elif action == "promote":
     )
     verified = extract_verified(raw_summary)
 elif action == "request_rereview":
-    acting_role = normalize_role(args[1] if len(args) > 1 else "code_quality_and_testing")
-    target_role = normalize_role(args[2] if len(args) > 2 else "discovery_and_grouping")
+    acting_role = args[1] if len(args) > 1 else "code_quality_and_testing"
+    target_role = args[2] if len(args) > 2 else "discovery_and_grouping"
     raw_reason = args[3] if len(args) > 3 else ""
     target_meta = ROLE_META.get(target_role, {"short": "release review"})
     subject = f"chore(release): request {rel_ver} {target_meta['short']}"

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/img_wemi_teal_icon_1794086800772"
+        android:drawable="@drawable/ic_launcher_wemi_artwork"
         android:gravity="center" />
 </layer-list>

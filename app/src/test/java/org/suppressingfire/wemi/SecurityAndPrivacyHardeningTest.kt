@@ -476,6 +476,10 @@ class SecurityAndPrivacyHardeningTest {
             assertTrue("$wfPath must enforce --require-hashes", wf.contains("--require-hashes -r scripts/requirements-play.txt"))
             assertTrue("$wfPath must clean temp secrets in always()", wf.contains("chmod 600") && wf.contains("if: always()"))
         }
+        val ciWf = File(repoRoot(), ".github/workflows/android-ci.yml").readText()
+        val ciUses = ciWf.lines().filter { anyUse.containsMatchIn(it) }
+        assertTrue("android-ci.yml must pin actions", ciUses.isNotEmpty() && ciUses.all { shaPinnedUse.containsMatchIn(it) })
+        assertTrue("android-ci.yml must stay read-only without secrets", readPerms.containsMatchIn(ciWf) && !ciWf.contains("contents: write") && !ciWf.contains("secrets."))
         val buildWf = File(repoRoot(), ".github/workflows/android-build-and-release.yml").readText()
         assertFalse("Build workflow must not grant contents: write", buildWf.contains("contents: write"))
         val gitignore = File(repoRoot(), ".gitignore").readText()

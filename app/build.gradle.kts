@@ -18,7 +18,7 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  // Signing configurations used by GitHub Actions (android-build-and-release.yml) and local builds.
+  // Release signing configuration used by GitHub Actions (android-build-and-release.yml) and local builds.
   // Keep environment variable names (KEYSTORE_PATH, STORE_PASSWORD, KEY_PASSWORD) and alias intact.
   signingConfigs {
     create("release") {
@@ -28,17 +28,10 @@ android {
       keyAlias = "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
-    create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
-    }
   }
 
   buildTypes {
     release {
-      isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
       ndk {
@@ -46,9 +39,6 @@ android {
       }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
-    }
-    debug {
-      signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
   packaging {
