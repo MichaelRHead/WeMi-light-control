@@ -12,7 +12,7 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 ---
 
-## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v40.0`)
+## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v41.0`)
 
 1. **Three-State Hardware Truth (`ON` vs. `OFF Accessible Standby` vs. `Disconnected`)**:
    - **Accessible & ON (`isReachable && isOn`)**: Illuminated appliance illustration + glowing emerald corner badge + green `ON` (`ON • XX%`) status pill + glowing cyan-teal (`#00838F`) `PowerRingButton` with white IEC 60417-5009 `"I/O"` power glyph (`drawIecPowerSymbol`).
@@ -79,7 +79,7 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 Before initiating any release review (`Stage 1: ux_and_cuj` in [`RELEASE_PROCESS.md`](../../../RELEASE_PROCESS.md)), audit all Compose screens, dialogs, drawers, widgets, and Android TV views and clean up any regressions across these six checks:
 1. **No Dead or No-Op Controls**: Every switch, button, and chip must trigger real, persisted, user-meaningful behavior (no legacy toggles whose branches render identical UI).
-2. **No Internal Dev / Asset Showcase Cards**: Keep promotional, build-check, or Store-asset preview cards out of end-user screens and delete unused bundled drawable assets.
+2. **No Internal Dev / Asset Showcase Cards or Legacy Theme/Icon Leftovers**: Keep promotional, build-check, or Store-asset preview cards out of end-user screens, delete unused bundled drawable assets, and verify native `Theme.WeMiLightControl` theming alongside unified lossless `ic_launcher_wemi_artwork.png` and anti-aliased `mipmap-*/ic_launcher*.png` launcher icons (`API 24+`).
 3. **Strict Demo vs. Real LAN Separation**: Gate demo/preset actions (such as `Reset Preset` or simulated sensor triggers) behind `isDemoShowroomMode`, and ensure Real LAN labels accurately reflect live hardware actions (`"Refresh Motion"` vs. `"Simulate Motion"`).
 4. **No Redundant Chrome or Unprotected Destructive Actions**: Hide empty-state or discovery banners once populated (`SsdpDiscoveryBanner`), avoid exposing one-tap destructive `Reset` chips on everyday control bars, and guard destructive resets behind a confirmation dialog on the `More` tab.
 5. **Progressive Disclosure & Clean User-Facing Copy**: Collapse technical diagnostic panels (`ProvisionDebugPanel`) while idle with an explicit `Details`/`Hide` toggle (auto-expanding on traces or errors) and strip developer jargon like `(SCREENSHOT)`.

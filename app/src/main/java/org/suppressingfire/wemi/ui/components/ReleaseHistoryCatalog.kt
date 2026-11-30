@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v41.0",
+        releaseDate = "Nov 29, 2026",
+        headline = "Crisp Unified App Icons, Native Theme & Build Polish",
+        summary = "Refreshed the WeMi launcher icon with lossless Ocean Teal artwork and crisp anti-aliased rounded icons across every Android version and screen density (API 24+), replaced leftover template theming with a clean native WeMi theme, added automated Android CI checks, and modernized all Compose UI test suites to zero compiler warnings across phones, tablets, Chromebooks, Home Screen widgets, and Android TV."
+    ),
+    ReleaseHistoryEntry(
         version = "v40.0",
         releaseDate = "Nov 29, 2026",
         headline = "Mesh Wi-Fi Startup Reconnect Resilience & Compose Upgrade",

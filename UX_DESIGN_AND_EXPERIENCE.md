@@ -1,6 +1,6 @@
 # WeMi Light Control — Android & Android TV UX Design, Behavioral Model & Critical User Journeys (`UX_DESIGN_AND_EXPERIENCE.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v40.0`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v41.0`)  
 **Document & Skill Owner**: **Antigravity UX & CUJ Agent (`ux_and_cuj`) — EXCLUSIVE OWNER**  
 **Companion Agent Skill**: [`.agents/skills/wemi-ux-design-and-experience/SKILL.md`](.agents/skills/wemi-ux-design-and-experience/SKILL.md)
 
@@ -17,7 +17,7 @@ Related documentation:
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening Backlog *(Owned Exclusively by the Antigravity Security & Privacy Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`LICENSE_GOVERNANCE.md`](LICENSE_GOVERNANCE.md) — Open-Source MIT License Parity, Permissive Dependency Policy & Brand/Trademark Governance *(Owned Exclusively by the Antigravity License & Brand Governance Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`AGENTS.md`](AGENTS.md) — Architecture & Agent Guide
-- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v40.0`)
+- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v41.0`)
 - [`UPCOMING_FEATURES.md`](UPCOMING_FEATURES.md) — Upcoming Features & Next-Iteration Roadmap
 - [`USER_GUIDE.md`](USER_GUIDE.md) — Modular User Guide Index & Feature Guides ([`docs/user-guide/`](docs/user-guide/))
 
@@ -29,7 +29,7 @@ Most smart-home apps fail their users in two ways:
 1. **Cloud Indirection & Ambiguous State**: They treat a wall switch 15 feet away as an abstract cloud record, hiding whether a switch is actually reachable on the local Wi-Fi versus powered OFF, and leaving users staring at spinners when a router reassigns a DHCP address.
 2. **Sterile, Cramped Card Layouts**: They crowd device names, room labels, signal icons, and toggle controls onto a single horizontal row—causing multi-word switch names (*"Hallway & Landing"*, *"Upstairs Master Bedroom Chandelier"*) to truncate to 2 characters or wrap vertically into broken 1-character-per-line columns.
 
-**WeMi Light Control** is engineered around the opposite premise: **a smart-home controller for Belkin's discontinued smart switch platform should feel as immediate, legible, and trustworthy as a physical wall paddle.** Every visual surface, state transition, icon, and layout constraint is designed to model how humans actually perceive and operate lighting in their home.
+**WeMi Light Control** is engineered around the opposite premise: **a smart-home controller for Belkin's discontinued smart switch platform should feel as immediate, legible, and trustworthy as a physical wall paddle.** Every visual surface—from the unified lossless Ocean Teal adaptive & legacy launcher icons (`ic_launcher_wemi_artwork.png` and anti-aliased `mipmap-*/ic_launcher*.png`) and native `Theme.WeMiLightControl` theme to every state transition, icon, and layout constraint—is designed to model how humans actually perceive and operate lighting in their home.
 
 ---
 

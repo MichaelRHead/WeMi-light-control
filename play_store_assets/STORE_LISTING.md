@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v40.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v41.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `40.0` (`versionCode = 41`)
+- **Version:** `41.0` (`versionCode = 42`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,10 +17,10 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 40.0
-- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects every switch consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, automatic SOAP retries on verified ports, 3-burst SSDP discovery with non-Belkin filtering, targeted `/24` subnet sweeps whenever remembered switches miss multicast, lightweight startup fetches, instant wall-switch push re-subscription on recovery, and automatic reconnect when returning from background.
-- **Modernized Jetpack Compose UI & Pure-Kotlin Stack:** Upgraded to Jetpack Compose BOM `2026.06.01` (Compose UI `1.11.4` & Material 3 `1.4.0`), Activity Compose `1.13.0`, Lifecycle `2.10.0`, and Gradle `9.9.3` / AGP `9.5.3` while preserving a streamlined pure-Kotlin/DEX footprint (`minSdk 24+`).
-- **Context-Aware Android TV (`wemi TV`) Action Bar & Zero-Cloud Household Sync:** Live TV remote OK hints across rooms, scenes, offline switches, sensors, and `Sync`, plus zero-cloud JSON export/import and 6-digit PIN-encrypted local Wi-Fi pairing across phones, tablets, Chromebooks, and Android TV.
+### What's New in Version 41.0
+- **Crisp Unified App Icons & Native Theme:** Refreshed the WeMi launcher icon with lossless Ocean Teal artwork and crisp anti-aliased icons across all Android versions and screen densities (API 24+), paired with a clean native app theme and streamlined build/CI polish.
+- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects every switch consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, 3-burst SSDP discovery with non-Belkin filtering, targeted `/24` subnet sweeps for missing switches, instant wall-switch push re-subscription, and automatic reconnect on resume.
+- **Modernized Jetpack Compose UI & Context-Aware TV (`wemi TV`):** Built on Jetpack Compose BOM `2026.06.01` (Material 3 `1.4.0`) with a pure-Kotlin/DEX footprint, live TV remote OK hints across rooms, scenes, and `Sync`, plus zero-cloud JSON and 6-digit PIN Household Config Sync.
 - **Live On-Device Rules, Home Screen Widgets, Chromebook LAN & Privacy-First Diagnostics:** Create, edit, and back up native On-Switch schedules, Sunrise/Sunset timers, Auto-Off delays, and Long Press targets, toggle lights from Home Screen widgets, discover switches on ChromeOS, and export redacted-by-default diagnostics.
 
 ### Key Features
