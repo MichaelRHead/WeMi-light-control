@@ -11,41 +11,41 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 ## 1. Live Release State Machine Header (Machine & Human Readable)
 
 <!-- RELEASE_STATE_BEGIN -->
-RELEASE_VERSION: v40.0
-VERSION_CODE: 41
+RELEASE_VERSION: v41.0
+VERSION_CODE: 42
 ROUND_NUMBER: 1
-RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
-CURRENT_TURN: NONE
-CANDIDATE_BASE_SHA: 1d425c6
-SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (1d425c6 @ 2026-11-29 12:45 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (57d9e5f @ 2026-11-29 13:01 PST)
-SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (adfaf3b @ 2026-11-29 13:20 PST)
-SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (c2c951a @ 2026-11-29 13:28 PST)
-SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (1c34b99 @ 2026-11-29 13:36 PST)
-SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (a2edaa9 @ 2026-11-29 13:43 PST)
-SIGN_OFF_APP_PROMOTER: PROMOTED (vc=41 internal -> alpha @ 2026-11-29 13:58 PST)
-FINAL_RELEASE_SHA: 38f19aa
-CONCLUDED_AT: 2026-11-29 13:48 PST
-PROMOTED_VERSION_CODE: 41
-PROMOTED_TRACK: alpha
-PROMOTED_AT: 2026-11-29 13:58 PST
+RELEASE_STATUS: IN_REVIEW
+CURRENT_TURN: discovery_and_grouping
+CANDIDATE_BASE_SHA: e281111
+SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (e281111 @ 2026-11-29 18:11 PST)
+SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
+SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
+SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
+SIGN_OFF_LICENSE_GOVERNANCE: PENDING
+SIGN_OFF_APP_PROMOTER: PENDING
+FINAL_RELEASE_SHA: NONE
+CONCLUDED_AT: NONE
+PROMOTED_VERSION_CODE: NONE
+PROMOTED_TRACK: NONE
+PROMOTED_AT: NONE
 <!-- RELEASE_STATE_END -->
 
 ---
 
-## 2. Current Release Candidate Sign-Off Status (`v40.0` / `versionCode = 41`)
+## 2. Current Release Candidate Sign-Off Status (`v41.0` / `versionCode = 42`)
 
 <!-- SIGN_OFF_TABLE_BEGIN -->
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `1d425c6` | `2026-11-29 12:45 PST` | Completed Stage 1 UX audit and layout invariant checks across phones, tablets, Chromebooks, widgets, and Android TV, bumped to v40.0 build 41, regenerated Play screenshots, and synced release notes and UX docs. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `57d9e5f` | `2026-11-29 13:01 PST` | Audited v40.0 mesh startup reconnect, 3-tier identity, room inference, Household Sync, and on-device rules safety; fixed concurrent subnet sweep early-stop and Setup AP resume guard, added 2 regression tests, and synced discovery specs to v40.0. |
-| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `adfaf3b` | `2026-11-29 13:20 PST` | Audited v40.0 build 41 telemetry, default 5-section redaction, CloseSetup hold, password privacy, backup exclusions, reset erasure, and SSDP stage-count logs; synced telemetry docs, user guides, and shared skills with 0 broken links and flagged read-only spec drift for Stages 4-7. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `c2c951a` | `2026-11-29 13:28 PST` | Audited v40.0 build 41 Wave 2 and Wave 3 upgrades and mesh reconnect changes across all 7 security and privacy invariants with 0 findings, verified merged manifest permissions, RFC 1918 and Setup AP isolation, bounded discovery concurrency, privacy-safe telemetry, and SHA-pinned CI supply chain, and synced security docs and skill to v40.0. |
-| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `1c34b99` | `2026-11-29 13:36 PST` | Audited v40.0 build 41 modularity (141 Kotlin files under 500 lines), concurrency, lifecycle cleanup, pure-Kotlin APK packaging, and script modes with zero production warnings or lint errors, and synced quality and E2E skills. |
-| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `a2edaa9` | `2026-11-29 13:43 PST` | Audited v40.0 build 41 MIT license parity, Wave 2 and Wave 3 permissive dependency allowlist, pure-Kotlin packaging, 141-file package hygiene, 4-permission manifest, backup exclusions, Play assets, and trademark boundaries with zero findings, and synced governance docs and skill. |
-| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `38f19aa` | `2026-11-29 13:48 PST` | All six Round 1 domain reviews signed off cleanly for v40.0 build 41 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `2265bf4` | `2026-11-29 13:58 PST` | Promoted Play build 41 release 40.0 from internal to alpha via GitHub Actions run 46315072497. |
+| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `e281111` | `2026-11-29 18:11 PST` | Completed Stage 1 UX audit across phones, tablets, Chromebooks, widgets, and Android TV, verified native theme and lossless launcher icons, bumped to v41.0 build 42, regenerated Play screenshots, and synced release notes and UX docs. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
+| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
+| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
+| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Awaiting Stage 7 approval and GitHub Actions internal testing upload. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -175,4 +175,5 @@ PROMOTED_AT: 2026-11-29 13:58 PST
 | 2026-11-29 13:43 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `a2edaa9` | Audited v40.0 build 41 MIT license parity, Wave 2 and Wave 3 permissive dependency allowlist, pure-Kotlin packaging, 141-file package hygiene, 4-permission manifest, backup exclusions, Play assets, and trademark boundaries with zero findings, and synced governance docs and skill. |
 | 2026-11-29 13:48 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `38f19aa` | All six Round 1 domain reviews signed off cleanly for v40.0 build 41 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
 | 2026-11-29 13:58 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `2265bf4` | Promoted Play build 41 release 40.0 from internal to alpha via GitHub Actions run 46315072497. |
+| 2026-11-29 18:11 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `e281111` | Completed Stage 1 UX audit across phones, tablets, Chromebooks, widgets, and Android TV, verified native theme and lossless launcher icons, bumped to v41.0 build 42, regenerated Play screenshots, and synced release notes and UX docs. |
 <!-- AUDIT_LOG_END -->
