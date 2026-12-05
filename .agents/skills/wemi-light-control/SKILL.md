@@ -22,7 +22,7 @@ For detailed UPnP/SSDP/SOAP/GENA/`rules1`/`timesync1` wire formats, device model
   ```bash
   sh gradlew assembleDebug
   ```
-- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, `versionName = "41.0"`, `versionCode = 42`; read-only CI on pushes/PRs via [`.github/workflows/android-ci.yml`](../../../.github/workflows/android-ci.yml)).
+- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, `versionName = "42.0"`, `versionCode = 43`; read-only CI on pushes/PRs via [`.github/workflows/android-ci.yml`](../../../.github/workflows/android-ci.yml)).
 
 ---
 
@@ -39,14 +39,13 @@ The user's real hardware fleet (`192.168.86.0/24`, 17–18 switches across 9 roo
 
 ---
 
-## 3. Codebase Map (`v41.0` — `org.suppressingfire.wemi`, `100%` of `141` `.kt` Files `< 500` Lines)
+## 3. Codebase Map (`v42.0` — `org.suppressingfire.wemi`, `100%` of `141` `.kt` Files `< 500` Lines)
 
 ### Data Layer (`app/src/main/java/org/suppressingfire/wemi/data/`)
 - **`DeviceEntities.kt` & `RoomAndCategoryRules.kt`**:
   - `UNASSIGNED_ROOM`, `normalizeRoomName`, `groupDevicesByCanonicalRoom`, `DeviceEntity.normalizedRoomName`, `DeviceType` (`SWITCH_PLUG`, `MOTION_SENSOR`, `LIGHTBULB_DIMMER`), and declarative word-bounded `RoomAndCategoryRules` powering `classifyDeviceCategory` (`CHRISTMAS_TREE`, `FAN`, `LIGHT`, `MOTION_SENSOR`, `SWITCH_PLUG`) and `isHolidayLightDevice`.
   - `DeviceEntity.matchesDiscovered`, `DeviceEntity.concurrencyKey` & `SsdpDiscoveredDevice.matchesEndpointOrSerial`: Shared 3-tier hardware identity matching (`serialNumber` with placeholder-serial fallthrough → canonical `UDN`/`USN` → `(ipAddress, port)`/`friendlyName`) and placeholder-serial-safe per-device `Mutex` key (`serialNumber` → canonical `udn` → `"$ipAddress:$port"`).
   - `normalizeDeviceNameForInference`, `inferRoomFromName` & `resolveDeviceRoomAssignment`: Normalizes CamelCase/delimiters, infers rooms in specificity order (`"Ensuite"` before `"Bedroom"`, `"bed"`, `"bedside"`, `"nightstand"`, `"girls"`/`"boys"`/`"kids"` → `"Bedroom"`, `\bstair` with low-priority `"upstairs"`/`"downstairs"` floor fallback, word-bounded `"den"`/`"hall"`/`"shed"`/`"pier"`/`"wc"`, and `"Unassigned"` fallback instead of `"Living Room"`), and non-destructively migrates switches stuck in `"Living Room"`.
-  - `ConnectionQuality`: `EXCELLENT` (<= 28ms, 4 bars), `GOOD` (<= 65ms, 3 bars), `SLOW` (> 65ms, 2 bars), `OFFLINE` (0 bars).
   - `HomeNetworkEntity` (`wemo_home_networks`) and `DeviceEntity` (`wemo_devices`, including firmware-cached on-device rules capability columns).
 - **`SwitchDao.kt` & `SwitchDatabase.kt`**: Room DB at `version = 7` (`wemi_switch_database`, non-destructive `MIGRATION_5_6` + `MIGRATION_6_7` dropping retired `wemo_rules` while preserving user homes/devices/cached capabilities), with per-`Application` in-memory isolation and automatic `SQLiteDatabase.close()` on test transitions under Robolectric.
 - **`HouseholdSyncCoordinator.kt`**:

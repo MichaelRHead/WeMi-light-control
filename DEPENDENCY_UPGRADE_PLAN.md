@@ -7,7 +7,7 @@
 **Wave 2 Executed & Co-Reviewed By**: `code_quality_and_testing` + `ux_and_cuj` (`UX_CO_REVIEW_APPROVED`) — `2026-11-29 PST`  
 **Wave 3 Executed By**: Antigravity Code Quality & E2E Testing Agent (`code_quality_and_testing`) — `2026-11-29 PST`  
 **Toolchain Ceiling Lifted**: `2026-11-29 PST` — Google AI Studio retired after end-to-end GitHub Actions release signing, Play `internal` upload (`android-build-and-release.yml`), and Closed testing promotion (`play-store-promote.yml`) verified live on `v38.1` (`versionCode = 39`) and full 7-agent swarm release `v39.0` (`versionCode = 40`).  
-**Current Baseline**: `v41.0` (`versionCode = 42`, `org.suppressingfire.wemi`, `compileSdk = 36.1`, `targetSdk = 36`, `minSdk = 24`)  
+**Current Baseline**: `v42.0` (`versionCode = 43`, `org.suppressingfire.wemi`, `compileSdk = 36.1`, `targetSdk = 36`, `minSdk = 24`)  
 **Scope**: Existing Gradle wrapper, Android Gradle Plugin (AGP), Kotlin/Compose/KSP plugins, AndroidX/Room/Coroutines libraries, and Robolectric/AndroidX test dependencies in [`gradle/wrapper/gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties) and [`gradle/libs.versions.toml`](gradle/libs.versions.toml). Zero new dependency groups, zero new permissions, and zero license-tier changes.
 
 ---
@@ -23,9 +23,9 @@
 
 ---
 
-## 1. Current Audit Baseline (Post-Wave 3 / `v41.0`)
+## 1. Current Audit Baseline (Post-Wave 3 / `v42.0`)
 
-Verified on `2026-11-29` (`v41.0` / `versionCode = 42`) via `sh gradlew :app:testDebugUnitTest --rerun lintDebug assembleDebug --max-workers=2` (`166/166` Kotlin tests across `32` suites — all `15` Compose UI/E2E test suites migrated to `junit4.v2.*` — `0` failures/errors/skipped, `0` production and `0` test compiler warnings, `0` KSP2 headless AWT NPEs, `0` `lintDebug` errors, `0` `.so`/`.ttf`/`.otf` files in `app-debug.apk`), `python3 -W default -m unittest discover -s scripts` (`41/41` Python tests, `0` warnings), and GitHub Actions signed `.aab` verification & Closed testing rollout (`v40.0` / `versionCode = 41`):
+Verified on `2026-12-05` (`v42.0` / `versionCode = 43`) via `sh gradlew :app:testDebugUnitTest --rerun lintDebug assembleDebug --max-workers=2` (`166/166` Kotlin tests across `32` suites — all `15` Compose UI/E2E test suites on `junit4.v2.*` — `0` failures/errors/skipped, `0` production and `0` test compiler warnings, `0` KSP2 headless AWT NPEs, `0` `lintDebug` errors, `0` `.so`/`.ttf`/`.otf` files in `app-debug.apk`), `python3 -W default -m unittest discover -s scripts` (`41/41` Python tests, `0` warnings), and GitHub Actions signed `.aab` verification & Closed testing rollout (`v41.0` / `versionCode = 42`):
 
 - **CI & Play Store Automation (`app_promoter` & `antigravity_general` — Complete):**
   - [`.github/workflows/android-ci.yml`](.github/workflows/android-ci.yml), [`.github/workflows/play-store-promote.yml`](.github/workflows/play-store-promote.yml), and [`.github/workflows/android-build-and-release.yml`](.github/workflows/android-build-and-release.yml) run 40-char SHA-pinned Node 24 actions (`actions/checkout@v7`, `actions/setup-python@v7`, `actions/setup-java@v5`, `actions/cache@v5`, `actions/upload-artifact@v7`) with `0` deprecation warnings.
