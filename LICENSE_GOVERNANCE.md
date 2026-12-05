@@ -1,6 +1,6 @@
 # WeMi Light Control — Open-Source Licensing, Third-Party Attribution & Brand/Trademark Governance (`LICENSE_GOVERNANCE.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v41.0` / `versionCode = 42`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v42.0` / `versionCode = 43`)  
 **Document & Skill Owner**: **Antigravity License & Brand Governance Agent — EXCLUSIVE OWNER**  
 **Companion Agent Skill**: [`.agents/skills/wemi-license-governance/SKILL.md`](.agents/skills/wemi-license-governance/SKILL.md)  
 **Primary License File**: [`LICENSE`](LICENSE) (**MIT License** — `Copyright (c) 2026 Michael R. Head and WeMi Light Control Contributors`)  
@@ -21,7 +21,7 @@ Related documentation:
 - [`DISCOVERY_AND_ROOM_GROUPING.md`](DISCOVERY_AND_ROOM_GROUPING.md) — Internal Device Discovery Logic, Self-Healing Identity Resolution & Automatic Room Grouping Architecture *(Owned Exclusively by the Antigravity Device Discovery & Room Grouping Agent)*
 - [`DEBUGGING_AND_SUPPORT.md`](DEBUGGING_AND_SUPPORT.md) — On-Device Telemetry & `10.22.22.1` Provisioning Diagnostics *(Owned Exclusively by the Antigravity Debugging & Support Agent)*
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening Baseline *(Owned Exclusively by the Antigravity Security & Privacy Agent)*
-- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v41.0`)
+- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v42.0`)
 - [`UPCOMING_FEATURES.md`](UPCOMING_FEATURES.md) — Upcoming Features & Next-Iteration Roadmap
 - [`USER_GUIDE.md`](USER_GUIDE.md) — Modular User Guide Index & Feature Guides ([`docs/user-guide/`](docs/user-guide/))
 
@@ -104,7 +104,7 @@ flowchart TD
 
 ### 3.2 Complete Dependency Inventory (`gradle/libs.versions.toml`, `gradle/wrapper/gradle-wrapper.properties`, `app/build.gradle.kts` & CI-only `scripts/requirements-play.txt`)
 
-All active runtime, compiler, build-tooling, test, and CI-only dependencies in **WeMi Light Control** (`v41.0` / `versionCode = 42`, Waves 1–3 complete) have been streamlined and audited (zero custom font files are bundled in `app/src/main/res/font/`, Household Sync runs purely on JDK `BigInteger` + `javax.crypto` + `SocketFactory`, and Home Screen widgets use Android platform `AppWidgetProvider` + `RemoteViews` with zero extra libraries):
+All active runtime, compiler, build-tooling, test, and CI-only dependencies in **WeMi Light Control** (`v42.0` / `versionCode = 43`, Waves 1–3 complete) have been streamlined and audited (zero custom font files are bundled in `app/src/main/res/font/`, Household Sync runs purely on JDK `BigInteger` + `javax.crypto` + `SocketFactory`, and Home Screen widgets use Android platform `AppWidgetProvider` + `RemoteViews` with zero extra libraries):
 
 | Dependency Group / Artifact | Version | Configuration Scope | SPDX License | Copyright / Maintainer | Governance Status |
 | :--- | :---: | :---: | :---: | :--- | :---: |
