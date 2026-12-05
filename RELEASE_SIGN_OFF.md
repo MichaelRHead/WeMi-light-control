@@ -15,12 +15,12 @@ RELEASE_VERSION: v42.0
 VERSION_CODE: 43
 ROUND_NUMBER: 1
 RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: security_and_privacy
+CURRENT_TURN: code_quality_and_testing
 CANDIDATE_BASE_SHA: fd74c80
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (fd74c80 @ 2026-12-05 09:26 PST)
 SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (baa2a22 @ 2026-12-05 09:30 PST)
 SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (96d4ff6 @ 2026-12-05 09:39 PST)
-SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
+SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (5326001 @ 2026-12-05 09:48 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
 SIGN_OFF_LICENSE_GOVERNANCE: PENDING
 SIGN_OFF_APP_PROMOTER: PENDING
@@ -41,7 +41,7 @@ PROMOTED_AT: NONE
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `fd74c80` | `2026-12-05 09:26 PST` | Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, added a shared offline Not Detected pill, bumped to v42.0 build 43, regenerated Play Store screenshots, and synced UX specs and release notes. |
 | **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `baa2a22` | `2026-12-05 09:30 PST` | Audited v42.0 build 43 across SSDP and unicast discovery, mesh reconnect, 3-tier identity, soft-AP shielding, room grouping, Household Config Sync, and Step 2 hardware rules with zero regressions, and synced discovery specs and skill. |
 | **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `96d4ff6` | `2026-12-05 09:39 PST` | Audited v42.0 build 43 setup diagnostics, default redaction, backup exclusions, reset erasure, and expanded-drawer Ping RTT diagnostics with zero regressions, and synced owned and shared docs and skills with zero broken links. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `5326001` | `2026-12-05 09:48 PST` | Audited v42.0 build 43 across manifest permissions, widget IPC, LAN and SPAKE2 pairing bounds, SQLite rules guards, privacy and backup parity, and SHA-pinned CI workflows with zero findings, and synced security specs and skill. |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
@@ -186,4 +186,5 @@ PROMOTED_AT: NONE
 | 2026-12-05 09:26 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `fd74c80` | Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, added a shared offline Not Detected pill, bumped to v42.0 build 43, regenerated Play Store screenshots, and synced UX specs and release notes. |
 | 2026-12-05 09:30 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `baa2a22` | Audited v42.0 build 43 across SSDP and unicast discovery, mesh reconnect, 3-tier identity, soft-AP shielding, room grouping, Household Config Sync, and Step 2 hardware rules with zero regressions, and synced discovery specs and skill. |
 | 2026-12-05 09:39 PST | `1` | `telemetry_and_debugging` | `SIGNED_OFF` | `security_and_privacy` | `96d4ff6` | Audited v42.0 build 43 setup diagnostics, default redaction, backup exclusions, reset erasure, and expanded-drawer Ping RTT diagnostics with zero regressions, and synced owned and shared docs and skills with zero broken links. |
+| 2026-12-05 09:48 PST | `1` | `security_and_privacy` | `SIGNED_OFF` | `code_quality_and_testing` | `5326001` | Audited v42.0 build 43 across manifest permissions, widget IPC, LAN and SPAKE2 pairing bounds, SQLite rules guards, privacy and backup parity, and SHA-pinned CI workflows with zero findings, and synced security specs and skill. |
 <!-- AUDIT_LOG_END -->
