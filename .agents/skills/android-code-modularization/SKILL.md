@@ -92,7 +92,7 @@ Whenever refactoring ViewModels, Compose dialogs, network clients, or Room persi
 
 ## 4. Safe Refactoring Checklist (Zero-Regression Protocol)
 
-When modularizing an existing Android codebase (`v41.0` / `versionCode = 42` baseline: `141` `.kt` files, `100%` `< 500` lines):
+When modularizing an existing Android codebase (`v42.0` / `versionCode = 43` baseline: `141` `.kt` files, `100%` `< 500` lines, max `497L` in `TvAndHeaderLayoutE2ETest.kt`):
 1. **Preserve Package & Public Signatures First**:
    - Keep extracted top-level functions or internal delegates in the same package (or provide typealiases / delegating methods) so existing callers, Compose previews, and tests compile without churn.
 2. **Verify Line Counts & Responsibility Boundaries**:
