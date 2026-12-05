@@ -39,7 +39,7 @@ Always apply the full STRIDE + LINDDUN + OWASP MASVS/IoT methodology from [`secu
 
 ## 2. Stage 4 Release Review Checklist (`security_and_privacy`)
 
-In the **7-Agent / 8-Stage Autonomous Round-Robin Release Process** ([`RELEASE_PROCESS.md`](../../../RELEASE_PROCESS.md) & [`RELEASE_SIGN_OFF.md`](../../../RELEASE_SIGN_OFF.md)), `security_and_privacy` is **Stage 4 (Review 3)**, executing immediately after `telemetry_and_debugging` (Stage 3) and immediately before `code_quality_and_testing` (Stage 5) (`v41.0` / `versionCode = 42` baseline: `141` `.kt` files, `166+` Kotlin tests across `32` suites):
+In the **7-Agent / 8-Stage Autonomous Round-Robin Release Process** ([`RELEASE_PROCESS.md`](../../../RELEASE_PROCESS.md) & [`RELEASE_SIGN_OFF.md`](../../../RELEASE_SIGN_OFF.md)), `security_and_privacy` is **Stage 4 (Review 3)**, executing immediately after `telemetry_and_debugging` (Stage 3) and immediately before `code_quality_and_testing` (Stage 5) (`v42.0` / `versionCode = 43` baseline: `141` `.kt` files, `166+` Kotlin tests across `32` suites):
 
 1. **Pull Latest `origin/main` & Inspect Release Diff**:
    ```bash
