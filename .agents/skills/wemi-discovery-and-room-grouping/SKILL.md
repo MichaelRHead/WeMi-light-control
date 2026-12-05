@@ -6,7 +6,7 @@ description: Internal Belkin WeMo SSDP/unicast device discovery logic, 3-tier ha
 
 > [!CAUTION]
 > **EXCLUSIVE AGENT OWNERSHIP NOTICE (READ-ONLY FOR OTHER AGENTS)**:
-> - **Owner**: **Antigravity Device Discovery & Room Grouping Agent — SOLE AUTHOR & MAINTAINER** (`v41.0`, `versionCode = 42`).
+> - **Owner**: **Antigravity Device Discovery & Room Grouping Agent — SOLE AUTHOR & MAINTAINER** (`v42.0`, `versionCode = 43`).
 > - **Policy for All Other Agents (including the Antigravity UX & CUJ Agent (`ux_and_cuj`), the Antigravity Telemetry & Debugging Agent, the Antigravity Security & Privacy Agent, the Antigravity Code Quality & E2E Testing Agent, the Antigravity License & Brand Governance Agent, CLI coding agents, and external assistants)**: **DO NOT MODIFY, OVERWRITE, RENAME, OR DELETE `.agents/skills/wemi-discovery-and-room-grouping/SKILL.md` OR [`DISCOVERY_AND_ROOM_GROUPING.md`](../../../DISCOVERY_AND_ROOM_GROUPING.md).**
 > - All other agents **must** read, understand, and obey the discovery orchestration, 3-tier identity resolution, automatic room inference/migration, and on-device hardware rules safety invariants documented here when editing repository, network, or UI code, but must treat these files as **strictly read-only**.
 
