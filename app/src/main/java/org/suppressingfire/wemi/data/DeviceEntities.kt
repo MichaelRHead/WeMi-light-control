@@ -65,16 +65,6 @@ enum class DeviceCategory(val displayName: String) {
     SWITCH_PLUG("Switch")
 }
 
-enum class ConnectionQuality(
-    val statusTitle: String,
-    val signalBars: Int
-) {
-    EXCELLENT(statusTitle = "Active", signalBars = 4),
-    GOOD(statusTitle = "Active", signalBars = 3),
-    SLOW(statusTitle = "High Latency", signalBars = 2),
-    OFFLINE(statusTitle = "Offline", signalBars = 0)
-}
-
 /**
  * Represents a remembered Wi-Fi Network ("Home") so the app remembers all switches discovered
  * on each Wi-Fi network and automatically reconnects/rediscovers them when returning home.
@@ -137,22 +127,6 @@ data class DeviceEntity(
 
     val visualCategory: DeviceCategory
         get() = classifyDeviceCategory(name = name, deviceType = parsedType)
-
-    val connectionQuality: ConnectionQuality
-        get() = when {
-            !isReachable || latencyMs <= 0 -> ConnectionQuality.OFFLINE
-            latencyMs <= 28 -> ConnectionQuality.EXCELLENT
-            latencyMs <= 65 -> ConnectionQuality.GOOD
-            else -> ConnectionQuality.SLOW
-        }
-
-    val connectionBadgeText: String
-        get() = when (connectionQuality) {
-            ConnectionQuality.OFFLINE -> "Offline • Timeout"
-            ConnectionQuality.EXCELLENT -> "Active • ${latencyMs}ms"
-            ConnectionQuality.GOOD -> "Active • ${latencyMs}ms"
-            ConnectionQuality.SLOW -> "Slow • ${latencyMs}ms"
-        }
 
     /** Canonical per-device mutex key: real `<serialNumber>` or canonical `<UDN>`, else `ipAddress:port`. */
     fun concurrencyKey(): String =

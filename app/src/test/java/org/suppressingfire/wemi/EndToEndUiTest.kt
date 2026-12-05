@@ -166,15 +166,16 @@ class EndToEndUiTest {
             }.getOrDefault(false)
         }
         composeTestRule.onNodeWithText("Living Room Holiday Spruce").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertDoesNotExist()
         val nameBounds = composeTestRule.onNodeWithTag("device_name_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        val connBadgeBounds = composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true)
+        val powerBadgeBounds = composeTestRule.onNodeWithTag("power_state_badge_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val catBadgeBounds = composeTestRule.onNodeWithTag("category_badge_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Expected switch name on line above connection badge (nameBounds=$nameBounds, connBadgeBounds=$connBadgeBounds)",
-            nameBounds.bottom <= connBadgeBounds.top + 4f
+            "Expected switch name on line above power badge (nameBounds=$nameBounds, powerBadgeBounds=$powerBadgeBounds)",
+            nameBounds.bottom <= powerBadgeBounds.top + 4f
         )
         assertTrue(
             "Expected switch name on line above category badge (nameBounds=$nameBounds, catBadgeBounds=$catBadgeBounds)",
@@ -315,13 +316,14 @@ class EndToEndUiTest {
             }.getOrDefault(false)
         }
         composeTestRule.onNodeWithText(longName).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertDoesNotExist()
         val longNameBounds = composeTestRule.onNodeWithTag("device_name_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        val connBounds = composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true)
+        val powerBounds = composeTestRule.onNodeWithTag("power_state_badge_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         assertTrue(
-            "Expected long auto-resized name above connection badge (longNameBounds=$longNameBounds, connBounds=$connBounds)",
-            longNameBounds.bottom <= connBounds.top + 4f
+            "Expected long auto-resized name above power badge (longNameBounds=$longNameBounds, powerBounds=$powerBounds)",
+            longNameBounds.bottom <= powerBounds.top + 4f
         )
 
         // 3. Verify redundant Reset chip is removed from WifiHomeBar; navigate to More tab for destructive reset

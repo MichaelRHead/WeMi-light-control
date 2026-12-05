@@ -12,12 +12,12 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 ---
 
-## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v41.0`)
+## 1. Core UX Mental Models to Enforce (`org.suppressingfire.wemi`, `v42.0`)
 
 1. **Three-State Hardware Truth (`ON` vs. `OFF Accessible Standby` vs. `Disconnected`)**:
    - **Accessible & ON (`isReachable && isOn`)**: Illuminated appliance illustration + glowing emerald corner badge + green `ON` (`ON • XX%`) status pill + glowing cyan-teal (`#00838F`) `PowerRingButton` with white IEC 60417-5009 `"I/O"` power glyph (`drawIecPowerSymbol`).
    - **Accessible & OFF Standby (`isReachable && !isOn`)**: Crisp dark-slate appliance housing + **very dark charcoal gray (`#23272F`)** corner badge with white IEC `"I/O"` glyph + neutral `OFF` (`OFF • XX%`) pill + **very dark charcoal gray (`#23272F` ring / `#181B20` glyph)** `PowerRingButton` with the **same IEC `"I/O"` power symbol**. Never use an amber bullseye or offline icon for a reachable OFF switch.
-   - **Disconnected / Unavailable (`!isReachable`)**: Muted silhouette + dashed red border + red (`#DC2626`) corner badge with broken-link slash (`drawDisconnectedSymbol`) + `"Not Detected"` pill + `DisconnectedRingButton` (`reconnect_button_${id}`) that triggers a 2-stage self-healing reconnect on tap.
+   - **Disconnected / Unavailable (`!isReachable`)**: Muted silhouette + dashed red border + red (`#DC2626`) corner badge with broken-link slash (`drawDisconnectedSymbol`) + red `"Not Detected"` pill (`OfflineStatePill`, `offline_state_badge_${id}`) + `DisconnectedRingButton` (`reconnect_button_${id}`) that triggers a 2-stage self-healing reconnect on tap.
 
 2. **Five Semantic Appliance Categories (`DeviceCategory`)**:
    - `classifyDeviceCategory(name, deviceType)` in `DeviceEntities.kt` maps switch names to bespoke Jetpack Compose `Canvas` illustrations (`HardwareIllustrations.kt`, `ChristmasTreeIllustration.kt`, `FanIllustration.kt`, `LightAndSensorIllustrations.kt`, `SwitchAndPlugIllustration.kt`):
@@ -56,11 +56,11 @@ description: "EXCLUSIVE TO THE ANTIGRAVITY UX & CUJ AGENT (ux_and_cuj) (Read-Onl
 
 1. **Dedicated Full-Width Title Line (`AutoResizingDeviceNameText` / `AutoShrinkSwitchName`)**:
    - In `DeviceRow.kt`, `device.name` must occupy **Line 1** across the full card width (`Modifier.fillMaxWidth().testTag("device_name_${device.id}")`).
-   - All secondary badges (`connection_status_badge`, `power_state_badge`, IP/Auto-Off, `category_badge`) must sit in a wrapping `FlowRow` on **Line 2** alongside the hardware icon and 64dp Power/Disconnected ring.
-   - Omit redundant room badges inside `DeviceRow` and `TvDeviceCard`.
+   - All secondary pills (`power_state_badge` / `offline_state_badge`, IP, expand chevron, `category_badge` — without per-switch latency badges) must sit in a vertically centered wrapping `FlowRow` on **Line 2** alongside the hardware icon and 64dp Power/Disconnected ring.
+   - Omit redundant room badges and per-switch latency badges inside `DeviceRow` and `TvDeviceCard` (keep RTT latency diagnostics inside `ExpandedDrawer` and the SOAP packet log).
 
 2. **Uniform Room Group Header Card Height**:
-   - In `RoomGroupCard.kt`, `roomName` sits on **Line 1** (`singleLineOnly = true`), and the `"$activeCount/$totalControllable ON"` pill (`maxLines = 1, softWrap = false`) + active/latency subtitle (`maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`) sit on **Line 2**.
+   - In `RoomGroupCard.kt`, `roomName` sits on **Line 1** (`singleLineOnly = true`), and the `"$activeCount/$totalControllable ON"` pill (`maxLines = 1, softWrap = false`) + active/dimmer subtitle (`"$onlineCount/${roomDevices.size} Active"` + optional `" • ${avgBrightness}% dim"`, without average latency, `maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`) sit on **Line 2**.
    - Every collapsed `RoomGroupHeaderCard` must render at the **exact same height** regardless of room name length (`abs(heightA - heightB) <= 2f`).
 
 3. **Compact Single-Line Top Bars**:

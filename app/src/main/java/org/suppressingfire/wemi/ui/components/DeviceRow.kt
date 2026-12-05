@@ -198,28 +198,18 @@ fun DeviceRow(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Middle: All secondary status, category, and telemetry widgets below the switch name
+                    // Middle: Secondary power/offline status and category pills below the switch name
                     FlowRow(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically
                     ) {
-                        ConnectionStatusBadge(
-                            device = device,
-                            isPinging = isToggling,
-                            modifier = Modifier.testTag("connection_status_badge_${device.id}")
-                        )
-
                         when {
                             !device.isReachable -> {
-                                Text(
-                                    text = stringResource(R.string.status_not_detected),
-                                    color = WemoTextSecondary,
-                                    fontFamily = FontFamily.SansSerif,
-                                    fontWeight = FontWeight.Normal,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                OfflineStatePill(
+                                    label = stringResource(R.string.status_not_detected),
+                                    modifier = Modifier.testTag("offline_state_badge_${device.id}")
                                 )
                             }
                             type == DeviceType.MOTION_SENSOR -> {

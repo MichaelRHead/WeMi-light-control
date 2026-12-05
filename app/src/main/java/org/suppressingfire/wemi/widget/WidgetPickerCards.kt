@@ -2,7 +2,6 @@ package org.suppressingfire.wemi.widget
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.suppressingfire.wemi.ui.components.OfflineStatePill
 import org.suppressingfire.wemi.ui.components.PowerStatePill
 import org.suppressingfire.wemi.ui.components.StatusOfflineRed
 import org.suppressingfire.wemi.ui.components.StatusOfflineSoftBg
@@ -142,43 +142,13 @@ internal fun WidgetSelectableCard(
             }
             Spacer(modifier = Modifier.width(8.dp))
             if (!isReachable) {
-                WidgetDisconnectedPill(label = stateLabel)
+                OfflineStatePill(label = stateLabel)
             } else {
                 PowerStatePill(
                     isOn = isOn,
                     label = stateLabel
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun WidgetDisconnectedPill(label: String) {
-    Surface(
-        color = StatusOfflineSoftBg,
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(0.9.dp, StatusOfflineRed.copy(alpha = 0.45f))
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.WifiOff,
-                contentDescription = null,
-                tint = StatusOfflineRed,
-                modifier = Modifier.size(11.dp)
-            )
-            Text(
-                text = label,
-                color = StatusOfflineRed,
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                maxLines = 1
-            )
         }
     }
 }

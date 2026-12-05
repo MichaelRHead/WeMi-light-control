@@ -249,11 +249,9 @@ fun RoomGroupHeaderCard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val onlineDevices = roomDevices.filter { it.isReachable && it.latencyMs > 0 }
-                    val avgLatency = if (onlineDevices.isNotEmpty()) onlineDevices.map { it.latencyMs }.average().roundToInt() else 0
+                    val onlineCount = roomDevices.count { it.isReachable }
                     val roomSubtitle = buildString {
-                        append("${onlineDevices.size}/${roomDevices.size} Active")
-                        if (avgLatency > 0) append(" • Avg ${avgLatency}ms")
+                        append("$onlineCount/${roomDevices.size} Active")
                         if (dimmableBulbs.isNotEmpty()) append(" • ${avgBrightness}% dim")
                     }
 

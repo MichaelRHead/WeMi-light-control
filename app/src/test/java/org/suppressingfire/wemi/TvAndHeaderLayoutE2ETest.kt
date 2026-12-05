@@ -185,13 +185,15 @@ class TvAndHeaderLayoutE2ETest {
                     composeTestRule.onNodeWithTag("tv_device_card_${switchEntity.id}").assertIsFocused()
 
                     // Hardware D-Pad Key.DirectionCenter on Living Room Switch toggles OFF -> ON -> OFF -> ON cleanly
-                    // without stale rememberUpdatedState closure capture
+                    // without stale rememberUpdatedState closure capture, and omits per-switch latency badges
+                    composeTestRule.onNodeWithTag("tv_device_card_${switchEntity.id}").assertTextContains("OFF • Standby", substring = true)
                     composeTestRule.onNodeWithTag("tv_device_card_${switchEntity.id}")
                         .performKeyInput { pressKey(Key.DirectionCenter) }
                     awaitLoopbackIo {
                         switchServer.relayStateOn.get() && vm.togglingDeviceIds.value.isEmpty()
                     }
                     assertTrue(switchServer.relayStateOn.get())
+                    composeTestRule.onNodeWithText("Active •", substring = true, useUnmergedTree = true).assertDoesNotExist()
 
                     composeTestRule.onNodeWithTag("tv_device_card_${switchEntity.id}")
                         .performKeyInput { pressKey(Key.DirectionCenter) }

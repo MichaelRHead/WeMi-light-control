@@ -632,63 +632,83 @@ public class GeneratePlayStoreAssets {
         double rcx = x1 - 10 * s - ringR;
         double rcy = y0 + 42 * s;
 
-        // Middle badges
+        // Middle pills (matching DeviceRow.kt FlowRow without per-switch latency badges)
         double bx = illX + illSz + 8 * s;
-        double by1 = y0 + 25 * s;
-        double by2 = y0 + 45 * s;
+        double maxMiddleRight = rcx - ringR - 6 * s;
         double ch = 17.5 * s;
+        double catH = 16.0 * s;
 
-        String connTxt = isReachable ? ("Active • " + latencyMs + "ms") : "Offline • Timeout";
-        Color cBg = isReachable ? C_EMERALD_BG : C_RED_BG;
-        Color cFg = isReachable ? C_EMERALD : C_RED_OFFLINE;
         g.setFont(fUi(9.8 * s, Font.BOLD));
-        int cw = g.getFontMetrics().stringWidth(connTxt) + (int) (31 * s);
-        fillRoundRect(g, bx, by1, cw, ch, 5.5 * s, cBg, new Color(cFg.getRed(), cFg.getGreen(), cFg.getBlue(), 90), 1.0 * s);
-
-        g.setColor(cFg);
-        double dr = 2.6 * s;
-        g.fill(new Ellipse2D.Double(bx + 6.5 * s - dr, by1 + ch / 2.0 - dr, dr * 2, dr * 2));
-        double sbX = bx + 11.5 * s;
-        for (int bi = 0; bi < 4; bi++) {
-            double bhBar = (2.8 + bi * 1.7) * s;
-            double bxBar = sbX + bi * 2.9 * s;
-            double byBar = by1 + ch - 3.2 * s - bhBar;
-            g.setColor(isReachable ? cFg : new Color(cFg.getRed(), cFg.getGreen(), cFg.getBlue(), 65));
-            g.fill(new Rectangle2D.Double(bxBar, byBar, 1.8 * s, bhBar));
-        }
-        g.setColor(cFg);
-        g.drawString(connTxt, (int) (sbX + 13.5 * s), (int) (by1 + 12.5 * s));
-
-        // PowerStatePill
-        double px = bx + cw + 5 * s;
+        int primaryW;
+        String primaryLabel;
         if (isReachable) {
-            String pLabel = (brightness != null)
+            primaryLabel = (brightness != null)
                 ? ((isOn ? "ON • " : "OFF • ") + brightness + "%")
                 : (isOn ? "ON" : "OFF");
+            primaryW = g.getFontMetrics().stringWidth(primaryLabel) + (int) (21 * s);
+        } else {
+            primaryLabel = "Not Detected";
+            primaryW = g.getFontMetrics().stringWidth(primaryLabel) + (int) (22 * s);
+        }
+
+        boolean showIp = isReachable && brightness == null && ip != null && !ip.isEmpty();
+        g.setFont(fUi(9.8 * s, Font.PLAIN));
+        int ipW = showIp ? g.getFontMetrics().stringWidth(ip) : 0;
+
+        g.setFont(fUi(8.8 * s, Font.BOLD));
+        int catW = g.getFontMetrics().stringWidth(category) + (int) (11 * s);
+
+        double singleRowW = primaryW
+            + (showIp ? (6.0 * s + ipW) : 0)
+            + 6.0 * s + catW;
+        boolean fitsOneRow = (bx + singleRowW) <= maxMiddleRight;
+        double by1 = fitsOneRow ? (rcy - ch / 2.0) : (y0 + 25.0 * s);
+        double by2 = y0 + 45.0 * s;
+
+        if (isReachable) {
             Color pBg = isOn ? C_CYAN_SOFT : C_OFF_PILL_BG;
             Color pFg = isOn ? C_TEAL_DARK : C_OFF_ICON;
             Color pOut = isOn ? new Color(0x08, 0x91, 0xB2, 120) : new Color(0x23, 0x27, 0x2F, 140);
-            int pw = g.getFontMetrics().stringWidth(pLabel) + (int) (21 * s);
-            fillRoundRect(g, px, by1, pw, ch, 5.5 * s, pBg, pOut, 1.0 * s);
-            drawIecPowerSymbol(g, px + 8.0 * s, by1 + ch / 2.0, 3.6 * s, pFg, 1.35 * s);
+            fillRoundRect(g, bx, by1, primaryW, ch, 5.5 * s, pBg, pOut, 1.0 * s);
+            drawIecPowerSymbol(g, bx + 8.0 * s, by1 + ch / 2.0, 3.6 * s, pFg, 1.35 * s);
+            g.setFont(fUi(9.8 * s, Font.BOLD));
             g.setColor(pFg);
-            g.drawString(pLabel, (int) (px + 14.5 * s), (int) (by1 + 12.5 * s));
+            g.drawString(primaryLabel, (int) (bx + 14.5 * s), (int) (by1 + 12.5 * s));
         } else {
-            drawFittedString(g, "Not detected", px, by1 + 12.5 * s, (rcx - ringR - 6 * s) - px, 10.0 * s, Font.PLAIN, C_TEXT_SECONDARY);
+            fillRoundRect(g, bx, by1, primaryW, ch, 5.5 * s, C_RED_BG, new Color(C_RED_OFFLINE.getRed(), C_RED_OFFLINE.getGreen(), C_RED_OFFLINE.getBlue(), 115), 1.0 * s);
+            drawDisconnectedSymbol(g, bx + 8.5 * s, by1 + ch / 2.0, 3.6 * s, C_RED_OFFLINE, C_RED_OFFLINE, 1.35 * s);
+            g.setFont(fUi(9.8 * s, Font.BOLD));
+            g.setColor(C_RED_OFFLINE);
+            g.drawString(primaryLabel, (int) (bx + 15.5 * s), (int) (by1 + 12.5 * s));
         }
 
-        // Sub-row 2: IP + Semantic Category badge
-        g.setColor(C_TEXT_SECONDARY);
-        g.setFont(fUi(9.8 * s, Font.PLAIN));
-        g.drawString(ip, (int) bx, (int) (by2 + 12 * s));
-        int ipW = g.getFontMetrics().stringWidth(ip);
-
-        double catX = bx + ipW + 6.5 * s;
-        g.setFont(fUi(8.8 * s, Font.BOLD));
-        int catW = g.getFontMetrics().stringWidth(category) + (int) (11 * s);
-        fillRoundRect(g, catX, by2, catW, 16 * s, 4.5 * s, new Color(0xF1, 0xF5, 0xF9), new Color(0xCB, 0xD5, 0xE1), 0.8 * s);
-        g.setColor(new Color(0x47, 0x55, 0x69));
-        g.drawString(category, (int) (catX + 5.5 * s), (int) (by2 + 11.2 * s));
+        double cursorX = bx + primaryW + 6.0 * s;
+        if (fitsOneRow) {
+            if (showIp) {
+                g.setColor(C_TEXT_SECONDARY);
+                g.setFont(fUi(9.8 * s, Font.PLAIN));
+                g.drawString(ip, (int) cursorX, (int) (by1 + 12.5 * s));
+                cursorX += ipW + 6.0 * s;
+            }
+            double catY = by1 + (ch - catH) / 2.0;
+            fillRoundRect(g, cursorX, catY, catW, catH, 4.5 * s, new Color(0xF1, 0xF5, 0xF9), new Color(0xCB, 0xD5, 0xE1), 0.8 * s);
+            g.setFont(fUi(8.8 * s, Font.BOLD));
+            g.setColor(new Color(0x47, 0x55, 0x69));
+            g.drawString(category, (int) (cursorX + 5.5 * s), (int) (catY + 11.2 * s));
+        } else {
+            // Wrap secondary items cleanly onto sub-row 2 on narrow columns
+            double row2X = bx;
+            if (showIp) {
+                g.setColor(C_TEXT_SECONDARY);
+                g.setFont(fUi(9.8 * s, Font.PLAIN));
+                g.drawString(ip, (int) row2X, (int) (by2 + 12.0 * s));
+                row2X += ipW + 6.0 * s;
+            }
+            fillRoundRect(g, row2X, by2, catW, catH, 4.5 * s, new Color(0xF1, 0xF5, 0xF9), new Color(0xCB, 0xD5, 0xE1), 0.8 * s);
+            g.setFont(fUi(8.8 * s, Font.BOLD));
+            g.setColor(new Color(0x47, 0x55, 0x69));
+            g.drawString(category, (int) (row2X + 5.5 * s), (int) (by2 + 11.2 * s));
+        }
 
         drawPowerRingButton(g, rcx, rcy, ringR, isOn, isReachable, s, false);
 
@@ -806,12 +826,12 @@ public class GeneratePlayStoreAssets {
         y = drawRoomFilterBar(g, pad, y, w - pad, s, "All Rooms (9)");
 
         // Room 1: Living Room (ON Tree Lights + ON 80% Dimmer)
-        y = drawRoomGroupHeader(g, pad, y, w - pad, "Living Room", 3, 3, "3/3 Active • Avg 12ms", true, false, 80, s);
+        y = drawRoomGroupHeader(g, pad, y, w - pad, "Living Room", 3, 3, "3/3 Active • 80% dim", true, false, 80, s);
         y = drawDeviceRow(g, pad + (int) (8 * s), y, w - pad, "Christmas Tree Living", "Tree Lights", true, true, 11, "192.168.1.101", null, false, false, "", "", s);
         y = drawDeviceRow(g, pad + (int) (8 * s), y, w - pad, "Living Room Floor Lamp", "Lightbulb", true, true, 14, "192.168.1.103", 80, false, false, "", "", s);
 
         // Room 2: Bedroom (Accessible OFF Standby + Disconnected Offline both 100% visible!)
-        y = drawRoomGroupHeader(g, pad, y, w - pad, "Bedroom", 0, 2, "1/2 Active • Avg 15ms", false, false, 100, s);
+        y = drawRoomGroupHeader(g, pad, y, w - pad, "Bedroom", 0, 2, "1/2 Active", false, false, 100, s);
         y = drawDeviceRow(g, pad + (int) (8 * s), y, w - pad, "Bedroom Ceiling Fan", "Fan / Vent", false, true, 15, "192.168.1.114", null, false, false, "", "", s);
         y = drawDeviceRow(g, pad + (int) (8 * s), y, w - pad, "Lightbulb Bedroom", "Lightbulb", false, false, 0, "192.168.1.108", 100, false, false, "", "", s);
 
@@ -915,7 +935,7 @@ public class GeneratePlayStoreAssets {
         int pad = (int) (10 * s);
         y = drawRoomFilterBar(g, pad, y, w - pad, s, "Hallway & Landing");
 
-        y = drawRoomGroupHeader(g, pad, y, w - pad, "Hallway & Landing", 2, 2, "2/2 Active • Avg 12ms", true, true, 75, s);
+        y = drawRoomGroupHeader(g, pad, y, w - pad, "Hallway & Landing", 2, 2, "2/2 Active • 75% dim", true, true, 75, s);
         y = drawDeviceRow(
             g, pad + (int) (8 * s), y, w - pad,
             "Lightbulb Landing", "Lightbulb", true, true,
@@ -1083,20 +1103,20 @@ public class GeneratePlayStoreAssets {
         int rx0 = lx1 + gap, rx1 = w - pad;
 
         int yl = y;
-        yl = drawRoomGroupHeader(g, lx0, yl, lx1, "Living Room", 3, 3, "3/3 Active • Avg 12ms", true, false, 80, s * 0.88);
+        yl = drawRoomGroupHeader(g, lx0, yl, lx1, "Living Room", 3, 3, "3/3 Active • 80% dim", true, false, 80, s * 0.88);
         yl = drawDeviceRow(g, lx0 + (int) (6 * s), yl, lx1, "Christmas Tree Living", "Tree Lights", true, true, 11, "192.168.1.101", null, false, false, "", "", s * 0.88);
         yl = drawDeviceRow(g, lx0 + (int) (6 * s), yl, lx1, "Christmas Candle", "Lightbulb", true, true, 13, "192.168.1.102", null, false, false, "", "", s * 0.88);
         yl = drawDeviceRow(g, lx0 + (int) (6 * s), yl, lx1, "Living Room Floor Lamp", "Lightbulb", true, true, 14, "192.168.1.103", 80, true, true, "231844K1200455", "F7C059 (Dimmer)", s * 0.88);
-        yl = drawRoomGroupHeader(g, lx0, yl, lx1, "Porch", 1, 1, "1/1 Active • Avg 13ms", true, false, 100, s * 0.88);
+        yl = drawRoomGroupHeader(g, lx0, yl, lx1, "Porch", 1, 1, "1/1 Active", true, false, 100, s * 0.88);
         yl = drawDeviceRow(g, lx0 + (int) (6 * s), yl, lx1, "Front Porch Switch", "Smart Switch", true, true, 13, "192.168.1.119", null, false, false, "", "", s * 0.88);
 
         int yr = y;
-        yr = drawRoomGroupHeader(g, rx0, yr, rx1, "Bedroom", 1, 3, "2/3 Active • Avg 15ms", true, false, 100, s * 0.88);
+        yr = drawRoomGroupHeader(g, rx0, yr, rx1, "Bedroom", 1, 3, "2/3 Active • 65% dim", true, false, 100, s * 0.88);
         yr = drawDeviceRow(g, rx0 + (int) (6 * s), yr, rx1, "Master Bath Ensuite Light", "Lightbulb", true, true, 12, "192.168.1.112", 65, false, false, "", "", s * 0.88);
         yr = drawDeviceRow(g, rx0 + (int) (6 * s), yr, rx1, "Bedroom Ceiling Fan", "Fan / Vent", false, true, 15, "192.168.1.114", null, false, false, "", "", s * 0.88);
         yr = drawDeviceRow(g, rx0 + (int) (6 * s), yr, rx1, "Lightbulb Bedroom", "Lightbulb", false, false, 0, "192.168.1.108", 100, false, false, "", "", s * 0.88);
 
-        yr = drawRoomGroupHeader(g, rx0, yr, rx1, "Kitchen", 2, 2, "2/2 Active • Avg 11ms", true, false, 60, s * 0.88);
+        yr = drawRoomGroupHeader(g, rx0, yr, rx1, "Kitchen", 2, 2, "2/2 Active • 60% dim", true, false, 60, s * 0.88);
         yr = drawDeviceRow(g, rx0 + (int) (6 * s), yr, rx1, "Christmas Tree Kitchen", "Tree Lights", true, true, 11, "192.168.1.104", null, false, false, "", "", s * 0.88);
         yr = drawDeviceRow(g, rx0 + (int) (6 * s), yr, rx1, "Kitchen Under-Cabinet", "Lightbulb", true, true, 12, "192.168.1.107", 60, false, false, "", "", s * 0.88);
 
@@ -1339,9 +1359,9 @@ public class GeneratePlayStoreAssets {
         String livingLampStat = "ON • " + livingLampDim + "% Brightness";
         // 2. Room Section 1: LIVING ROOM (Full-width header + 3 cards across)
         Object[][] livingRoomCards = {
-            {"Christmas Tree Living", "Tree Lights", true, true, "ON • Active • 11ms", "192.168.1.101", null, !isDimmerMode && !isScenesMode, false},
+            {"Christmas Tree Living", "Tree Lights", true, true, "ON", "192.168.1.101", null, !isDimmerMode && !isScenesMode, false},
             {"Living Room Floor Lamp", "Lightbulb", true, true, livingLampStat, "192.168.1.103", livingLampDim, isDimmerMode, isDimmerMode},
-            {"Christmas Candle", "Lightbulb", true, true, "ON • Active • 13ms", "192.168.1.102", null, false, false}
+            {"Christmas Candle", "Lightbulb", true, true, "ON", "192.168.1.102", null, false, false}
         };
         y = drawTvRoomSection(g, padX, y, w - padX * 2, "LIVING ROOM", "3/3 ON", "Dimmers: " + livingLampDim + "%", livingRoomCards, s);
 
@@ -1350,7 +1370,7 @@ public class GeneratePlayStoreAssets {
         // 3. Room Section 2: BEDROOM & LANDING (Full-width header + 3 cards across)
         Object[][] bedroomCards = {
             {"Lightbulb Landing", "Lightbulb", true, true, landingStat, "192.168.1.105", landingDim, false, false},
-            {"Bedroom Ceiling Fan", "Fan / Vent", false, true, "OFF • Active • 15ms", "192.168.1.114", null, false, false},
+            {"Bedroom Ceiling Fan", "Fan / Vent", false, true, "OFF • Standby", "192.168.1.114", null, false, false},
             {"Lightbulb Bedroom", "Lightbulb", false, false, "Disconnected • Press OK to Retry", "192.168.1.108", null, false, false}
         };
         y = drawTvRoomSection(g, padX, y, w - padX * 2, "BEDROOM & LANDING", "1/3 ON", "Dimmers: " + landingDim + "%", bedroomCards, s);
@@ -1716,7 +1736,7 @@ public class GeneratePlayStoreAssets {
         g.drawString("All Off", (int) (aoX + 22.0 * s), (int) (hcy + 3.8 * s));
 
         int cyRow = cy0 + (int) (60 * s);
-        cyRow = drawRoomGroupHeader(g, cx0 + (int) (10 * s), cyRow, cx1 - (int) (10 * s), "Living Room", 3, 3, "3/3 Active • Avg 12ms", true, false, 80, s * 0.78);
+        cyRow = drawRoomGroupHeader(g, cx0 + (int) (10 * s), cyRow, cx1 - (int) (10 * s), "Living Room", 3, 3, "3/3 Active • 80% dim", true, false, 80, s * 0.78);
         cyRow = drawDeviceRow(g, cx0 + (int) (16 * s), cyRow, cx1 - (int) (10 * s), "Christmas Tree Living", "Tree Lights", true, true, 11, "192.168.1.101", null, false, false, "", "", s * 0.78);
         cyRow = drawDeviceRow(g, cx0 + (int) (16 * s), cyRow, cx1 - (int) (10 * s), "Living Room Floor Lamp", "Lightbulb", true, true, 14, "192.168.1.103", 80, false, false, "", "", s * 0.78);
         cyRow = drawDeviceRow(g, cx0 + (int) (16 * s), cyRow, cx1 - (int) (10 * s), "Bedroom Ceiling Fan", "Fan / Vent", false, true, 15, "192.168.1.114", null, false, false, "", "", s * 0.78);
@@ -1998,31 +2018,31 @@ public class GeneratePlayStoreAssets {
 
         // Column 1: Living Room (expanded Floor Lamp dimmer & Pin Widget drawer) + Porch
         int y1 = y;
-        y1 = drawRoomGroupHeader(g, c1x0, y1, c1x1, "Living Room", 3, 3, "3/3 Active • Avg 12ms", true, false, 80, cs);
+        y1 = drawRoomGroupHeader(g, c1x0, y1, c1x1, "Living Room", 3, 3, "3/3 Active • 80% dim", true, false, 80, cs);
         y1 = drawDeviceRow(g, c1x0 + (int) (6 * s), y1, c1x1, "Christmas Tree Living", "Tree Lights", true, true, 11, "192.168.86.101", null, false, false, "", "", cs);
         y1 = drawDeviceRow(g, c1x0 + (int) (6 * s), y1, c1x1, "Living Room Floor Lamp", "Lightbulb", true, true, 14, "192.168.86.103", 80, true, true, "231844K1200455", "WDS060 (Dimmer)", cs);
         y1 += (int) (4 * s);
-        y1 = drawRoomGroupHeader(g, c1x0, y1, c1x1, "Porch", 1, 1, "1/1 Active • Avg 13ms", true, false, 100, cs);
+        y1 = drawRoomGroupHeader(g, c1x0, y1, c1x1, "Porch", 1, 1, "1/1 Active", true, false, 100, cs);
         y1 = drawDeviceRow(g, c1x0 + (int) (6 * s), y1, c1x1, "Front Porch Switch", "Smart Switch", true, true, 13, "192.168.86.119", null, false, false, "", "", cs);
 
         // Column 2: Bedroom (all 3 visual states: ON, Standby OFF, Disconnected) + Kitchen
         int y2 = y;
-        y2 = drawRoomGroupHeader(g, c2x0, y2, c2x1, "Bedroom", 1, 3, "2/3 Active • Avg 15ms", true, false, 100, cs);
+        y2 = drawRoomGroupHeader(g, c2x0, y2, c2x1, "Bedroom", 1, 3, "2/3 Active • 65% dim", true, false, 100, cs);
         y2 = drawDeviceRow(g, c2x0 + (int) (6 * s), y2, c2x1, "Master Bath Ensuite Light", "Lightbulb", true, true, 12, "192.168.86.112", 65, false, false, "", "", cs);
         y2 = drawDeviceRow(g, c2x0 + (int) (6 * s), y2, c2x1, "Bedroom Ceiling Fan", "Fan / Vent", false, true, 15, "192.168.86.114", null, false, false, "", "", cs);
         y2 = drawDeviceRow(g, c2x0 + (int) (6 * s), y2, c2x1, "Lightbulb Bedroom", "Lightbulb", false, false, 0, "192.168.86.108", 100, false, false, "", "", cs);
         y2 += (int) (4 * s);
-        y2 = drawRoomGroupHeader(g, c2x0, y2, c2x1, "Kitchen", 2, 2, "2/2 Active • Avg 11ms", true, false, 60, cs);
+        y2 = drawRoomGroupHeader(g, c2x0, y2, c2x1, "Kitchen", 2, 2, "2/2 Active • 60% dim", true, false, 60, cs);
         y2 = drawDeviceRow(g, c2x0 + (int) (6 * s), y2, c2x1, "Christmas Tree Kitchen", "Tree Lights", true, true, 11, "192.168.86.104", null, false, false, "", "", cs);
         y2 = drawDeviceRow(g, c2x0 + (int) (6 * s), y2, c2x1, "Kitchen Under-Cabinet", "Lightbulb", true, true, 12, "192.168.86.107", 60, false, false, "", "", cs);
 
         // Column 3: Hallway & Landing (Master Room Dimmer) + Office
         int y3 = y;
-        y3 = drawRoomGroupHeader(g, c3x0, y3, c3x1, "Hallway & Landing", 2, 2, "2/2 Active • Avg 12ms", true, true, 75, cs);
+        y3 = drawRoomGroupHeader(g, c3x0, y3, c3x1, "Hallway & Landing", 2, 2, "2/2 Active • 75% dim", true, true, 75, cs);
         y3 = drawDeviceRow(g, c3x0 + (int) (6 * s), y3, c3x1, "Lightbulb Landing", "Lightbulb", true, true, 12, "192.168.86.105", 75, false, false, "", "", cs);
         y3 = drawDeviceRow(g, c3x0 + (int) (6 * s), y3, c3x1, "Stairway Wall Sconce", "Lightbulb", true, true, 13, "192.168.86.106", 50, false, false, "", "", cs);
         y3 += (int) (4 * s);
-        y3 = drawRoomGroupHeader(g, c3x0, y3, c3x1, "Office & Study", 2, 2, "2/2 Active • Avg 11ms", true, false, 100, cs);
+        y3 = drawRoomGroupHeader(g, c3x0, y3, c3x1, "Office & Study", 2, 2, "2/2 Active • 90% dim", true, false, 100, cs);
         y3 = drawDeviceRow(g, c3x0 + (int) (6 * s), y3, c3x1, "Desk Lamp Switch", "Lightbulb", true, true, 10, "192.168.86.121", 90, false, false, "", "", cs);
         y3 = drawDeviceRow(g, c3x0 + (int) (6 * s), y3, c3x1, "Hallway 3-Way Switch", "Smart Switch", true, true, 12, "192.168.86.118", null, false, false, "", "", cs);
 

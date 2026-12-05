@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v42.0",
+        releaseDate = "Dec 5, 2026",
+        headline = "Cleaner, Uncluttered Switch Cards",
+        summary = "Removed per-switch latency badges and average room latency clutter across phones, tablets, Chromebooks, and Android TV so power states, dimmer levels, and switch categories stay clean and easy to scan—while keeping on-demand Ping RTT and SOAP diagnostics inside each switch's expanded drawer and packet log."
+    ),
+    ReleaseHistoryEntry(
         version = "v41.0",
         releaseDate = "Nov 29, 2026",
         headline = "Crisp Unified App Icons, Native Theme & Build Polish",

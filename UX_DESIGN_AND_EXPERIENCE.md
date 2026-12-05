@@ -1,6 +1,6 @@
 # WeMi Light Control — Android & Android TV UX Design, Behavioral Model & Critical User Journeys (`UX_DESIGN_AND_EXPERIENCE.md`)
 
-**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v41.0`)  
+**Repository**: `MichaelRHead/WeMi-light-control` (`org.suppressingfire.wemi` / `com.aistudio.wemiswitch.kxpqzr`, `v42.0`)  
 **Document & Skill Owner**: **Antigravity UX & CUJ Agent (`ux_and_cuj`) — EXCLUSIVE OWNER**  
 **Companion Agent Skill**: [`.agents/skills/wemi-ux-design-and-experience/SKILL.md`](.agents/skills/wemi-ux-design-and-experience/SKILL.md)
 
@@ -17,7 +17,7 @@ Related documentation:
 - [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) — Security Threat Model, Privacy Lifecycle Invariants & Stage 4 Hardening Backlog *(Owned Exclusively by the Antigravity Security & Privacy Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`LICENSE_GOVERNANCE.md`](LICENSE_GOVERNANCE.md) — Open-Source MIT License Parity, Permissive Dependency Policy & Brand/Trademark Governance *(Owned Exclusively by the Antigravity License & Brand Governance Agent — read-only for the Antigravity UX & CUJ Agent)*
 - [`AGENTS.md`](AGENTS.md) — Architecture & Agent Guide
-- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v41.0`)
+- [`IMPLEMENTED.md`](IMPLEMENTED.md) — Reverse-Chronological Change Log (`v1.0` → `v42.0`)
 - [`UPCOMING_FEATURES.md`](UPCOMING_FEATURES.md) — Upcoming Features & Next-Iteration Roadmap
 - [`USER_GUIDE.md`](USER_GUIDE.md) — Modular User Guide Index & Feature Guides ([`docs/user-guide/`](docs/user-guide/))
 
@@ -98,14 +98,14 @@ Every screen and component in **WeMi Light Control** must obey these five layout
 ### Invariant 1: Dedicated Full-Width Title Line (`AutoResizingDeviceNameText` / `AutoShrinkSwitchName`)
 - **Rule**: Never place secondary badges, status pills, or action buttons on the same horizontal line as a dynamic device name, room title, or Wi-Fi Home title if they can compete for width.
 - **Implementation**:
-  - In `DeviceRow.kt`, `device.name` occupies **Line 1** across the full width of the card (`Modifier.fillMaxWidth().testTag("device_name_${device.id}")`) using `AutoResizingDeviceNameText(initialFontSizeSp = 17.5f, minFontSizeSp = 11f)` (`AutoShrinkSwitchName`). All secondary pills (`connection_status_badge`, `power_state_badge`, IP/Auto-Off, `category_badge`) live in a `FlowRow` on **Line 2** alongside the hardware illustration and 64dp Power/Disconnected ring.
-  - Redundant room badges are omitted inside `DeviceRow` and `TvDeviceCard` because room context is already established by `RoomGroupCard` / room filters.
+  - In `DeviceRow.kt`, `device.name` occupies **Line 1** across the full width of the card (`Modifier.fillMaxWidth().testTag("device_name_${device.id}")`) using `AutoResizingDeviceNameText(initialFontSizeSp = 17.5f, minFontSizeSp = 11f)` (`AutoShrinkSwitchName`). All secondary pills (`power_state_badge` / `offline_state_badge`, IP, expand chevron, `category_badge` — without per-switch latency badges) live in a vertically centered `FlowRow` on **Line 2** alongside the hardware illustration and 64dp Power/Disconnected ring.
+  - Redundant room badges and per-switch latency badges are omitted inside `DeviceRow` and `TvDeviceCard` (keeping RTT latency diagnostics inside `ExpandedDrawer` and the SOAP packet log).
 
 ### Invariant 2: Uniform Card Height Across All Room Group Headers
 - **Rule**: Every collapsed `RoomGroupHeaderCard` (e.g., `"Hallway & Landing"` vs. `"Living Room"`) must render at the **exact same height** regardless of room name length (`abs(heightA - heightB) <= 2f`).
 - **Implementation**:
   - `roomName` sits on **Line 1** of the center column with `AutoResizingDeviceNameText(..., singleLineOnly = true)`.
-  - The `"$activeCount/$totalControllable ON"` pill (`maxLines = 1, softWrap = false`) and `"$online/${roomDevices.size} Active • Avg ${avgLatency}ms"` subtitle (`maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`) sit together on **Line 2**.
+  - The `"$activeCount/$totalControllable ON"` pill (`maxLines = 1, softWrap = false`) and `"$onlineCount/${roomDevices.size} Active"` (+ optional `" • ${avgBrightness}% dim"`, without average latency) subtitle (`maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis`) sit together on **Line 2**.
   - This prevents long room names from squeezing the `"0/1 ON"` pill into a 0dp-wide vertical character column.
 
 ### Invariant 3: Compact, Single-Line Top Utility Bars (`WifiHomeBar.kt` & `SsdpDiscoveryBanner.kt`)
@@ -138,7 +138,7 @@ Every screen and component in **WeMi Light Control** must obey these five layout
 ### CUJ 2: Everyday Single-Tap Switch Toggle & `<100ms` Physical Wall-Switch Sync
 1. **Context**: User taps a switch's 64dp `PowerRingButton` (`power_button_${id}`) on their phone, or someone physically presses the wall switch paddle in the room.
 2. **Experience**:
-   - **App Tap**: The power ring immediately animates between very dark charcoal (`#23272F` OFF) and glowing cyan-teal (`#00838F` ON) with a spinning orbital arc while `SetBinaryState` executes inside `Semaphore(3)`. Once confirmed, the status pill updates (`ON` / `OFF`) and the connection badge shows the live SOAP round-trip time (`Active • 18ms`).
+   - **App Tap**: The power ring immediately animates between very dark charcoal (`#23272F` OFF) and glowing cyan-teal (`#00838F` ON) with a spinning orbital arc while `SetBinaryState` executes inside `Semaphore(3)`. Once confirmed, the status pill updates cleanly (`ON` / `OFF`) while live SOAP round-trip timing stays available inside the expanded drawer and packet log.
    - **Physical Wall Press**: `GenaSubscriptionManager` receives the switch's HTTP `NOTIFY /upnp/event` callback and updates the Room entity in `<100ms`, reflecting the new state on screen without waiting for the 30-second fallback poll.
 
 ### CUJ 3: Multi-Modal Dimmer Brightness Scaling (`1–100%` & Hardware `Night Mode 20%`)
@@ -152,7 +152,7 @@ Every screen and component in **WeMi Light Control** must obey these five layout
 1. **Context**: User wants to turn off an entire room (e.g., *Kitchen* or *Bedroom*) or focus on one area of the house.
 2. **Experience**:
    - **Room Filter Bar (`RoomFilterBar`)**: Users can switch between **Grouped by Room** and **Flat List** (`toggle_group_by_room_chip`) or filter to a single room chip (`All Rooms (9)`, `Bedroom`, `Hallway & Landing`, etc.).
-   - **Room Group Header (`RoomGroupHeaderCard`)**: Shows the room icon, single-line room name, `X/Y ON` badge, average latency, collapse chevron, optional room dimmer icon, and a 64dp **Room Master Power Ring** (`room_power_toggle_${roomName}`) that turns every reachable switch in that room ON or OFF in one tap.
+   - **Room Group Header (`RoomGroupHeaderCard`)**: Shows the room icon, single-line room name, `X/Y ON` badge, active switch count (plus average dimmer brightness when dimmers exist), collapse chevron, optional room dimmer icon, and a 64dp **Room Master Power Ring** (`room_power_toggle_${roomName}`) that turns every reachable switch in that room ON or OFF in one tap.
 
 ### CUJ 5: Zero-Cloud `10.22.22.1` Factory-Reset Switch Provisioning & Screenshot Diagnostics
 1. **Context**: User connects their phone's Wi-Fi to a blinking factory-reset smart switch (`WeMo.Light.xxx`, `WeMo.Switch.xxx`, `Wemo.LS3W.xxx`, `WeMo.Mini.xxx`) at `10.22.22.1`.
@@ -162,7 +162,7 @@ Every screen and component in **WeMi Light Control** must obey these five layout
    - **Non-Destructive Failure Handling & Privacy-First Setup Diagnostics**: If the switch reports `NetworkStatus = 0` or `2` (e.g., password typo, 5 GHz-only SSID, or firmware requiring a different OpenWrt/RTOS AES method / `xxyy` length suffix), the app **never** calls `CloseSetup`—keeping the `10.22.22.1` AP open for immediate retry—and keeps the dialog open while auto-expanding the collapsible **`SETUP DIAGNOSTICS`** terminal panel (`provision_debug_panel`, collapsed by default while idle with a `Details`/`Hide` toggle) with redacted-by-default one-tap **`Copy`** (flagged `EXTRA_IS_SENSITIVE`), **`Save/Share`** (`wemi-telemetry-latest.txt`), and an opt-in **`Full IDs in Export`** chip (`provision_include_full_ids_chip`).
 
 ### CUJ 6: Self-Healing Reconnection When a Switch Is Offline, Resumes from Background, or Changes IP/Port
-1. **Context**: A switch row shows the red **Disconnected Ring Button** (`reconnect_button_${id}`) and `Offline • Timeout` badge after a power outage, mesh Wi-Fi hiccup, or router reboot—or the user returns to the app after `15+` seconds in the background.
+1. **Context**: A switch row shows the red **Disconnected Ring Button** (`reconnect_button_${id}`) and red **`Not Detected`** pill (`offline_state_badge_${id}`) after a power outage, mesh Wi-Fi hiccup, or router reboot—or the user returns to the app after `15+` seconds in the background.
 2. **Experience**:
    - **Automatic Warm-Resume & Mesh-Safe Startup**: Returning from background (`ON_STOP` → `ON_RESUME` after `>= 15s` in `MainActivity.kt`, skipped while connected to a `10.22.22.x` Setup AP during provisioning via `shouldReconnectOnResume`) triggers a non-blocking home reconnect (`WifiHomeBar` shows `"Syncing..."` without opening blocking dialogs or stealing Android TV D-Pad focus), using ARP/SYN-safe timeouts, 3-burst SSDP with non-Belkin filtering, early-stopping `/24` subnet sweeps whenever remembered switches miss multicast, and immediate GENA push re-subscription when offline switches recover.
    - **Manual Self-Healing Reconnect**: Tapping the Disconnected Ring (or tapping **`Reconnect`** on `WifiHomeBar`) runs `attemptTwoStageReconnect`:

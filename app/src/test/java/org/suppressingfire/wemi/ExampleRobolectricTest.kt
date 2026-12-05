@@ -158,11 +158,11 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("room_power_toggle_Living Room").performClick()
         composeTestRule.waitForIdle()
 
-        // Verify Living Room devices and their real-time connection, power-state, and semantic category badges
+        // Verify Living Room devices show clean power-state and semantic category pills without latency badges
         composeTestRule.onNodeWithTag("devices_list")
             .performScrollToNode(hasText("Christmas Tree Living"))
         composeTestRule.onNodeWithText("Christmas Tree Living").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("category_badge_1", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("power_state_badge_1", useUnmergedTree = true).assertIsDisplayed()
 
@@ -211,14 +211,14 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("devices_list")
             .performScrollToNode(hasTestTag("device_row_1"))
         composeTestRule.onNodeWithTag("category_badge_1", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("power_state_badge_1", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("power_button_1").assertIsDisplayed()
 
         // Toggle Christmas Tree Living OFF -> stays reachable in Accessible Standby OFF state
         composeTestRule.onNodeWithTag("power_button_1").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_1", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("power_state_badge_1", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("power_button_1").assertIsDisplayed()
 
@@ -226,7 +226,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("devices_list")
             .performScrollToNode(hasTestTag("device_row_14"))
         composeTestRule.onNodeWithTag("category_badge_14", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("connection_status_badge_14", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_14", useUnmergedTree = true).assertDoesNotExist()
         composeTestRule.onNodeWithTag("power_state_badge_14", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("power_button_14").assertIsDisplayed()
 
@@ -236,11 +236,12 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("power_state_badge_14", useUnmergedTree = true).assertIsDisplayed()
 
         // 3. Scroll to Lightbulb Bedroom (id=5, Disconnected / !isReachable, LIGHT category)
-        // Verify it renders the Disconnected connection badge and Retry button instead of the ON/OFF power ring
+        // Verify it renders the Not Detected offline pill and Retry button instead of a latency badge or ON/OFF ring
         composeTestRule.onNodeWithTag("devices_list")
             .performScrollToNode(hasTestTag("device_row_5"))
         composeTestRule.onNodeWithTag("category_badge_5", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithTag("connection_status_badge_5", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("connection_status_badge_5", useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithTag("offline_state_badge_5", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("reconnect_button_5").assertIsDisplayed()
     }
 

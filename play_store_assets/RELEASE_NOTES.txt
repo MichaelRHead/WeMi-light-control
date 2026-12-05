@@ -1,3 +1,3 @@
-WeMi Switch Control v41.0:
-• Crisp Unified App Icons & Native Theme: Replaced legacy launcher icons with crisp lossless Ocean Teal artwork across all Android versions and screen densities (API 24+) alongside a clean native app theme.
-• Streamlined Build & Quality Polish: Completed build/resource cleanup, automated Android CI checks, and zero-warning UI test verification—building on v40.0's mesh Wi-Fi startup reconnect resilience and modernized Compose stack.
+WeMi Switch Control v42.0:
+• Cleaner, Uncluttered Switch Cards: Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV so power states, dimmer levels, and offline indicators are easier to scan at a glance.
+• Diagnostics Kept Right Where You Need Them: On-demand Ping RTT, local response times, and full UPnP/SOAP packet logs remain one tap away inside each switch's expanded drawer and the More tab.

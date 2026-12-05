@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v41.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v42.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `41.0` (`versionCode = 42`)
+- **Version:** `42.0` (`versionCode = 43`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,11 +17,11 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 41.0
-- **Crisp Unified App Icons & Native Theme:** Refreshed the WeMi launcher icon with lossless Ocean Teal artwork and crisp anti-aliased icons across all Android versions and screen densities (API 24+), paired with a clean native app theme and streamlined build/CI polish.
-- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects every switch consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, 3-burst SSDP discovery with non-Belkin filtering, targeted `/24` subnet sweeps for missing switches, instant wall-switch push re-subscription, and automatic reconnect on resume.
-- **Modernized Jetpack Compose UI & Context-Aware TV (`wemi TV`):** Built on Jetpack Compose BOM `2026.06.01` (Material 3 `1.4.0`) with a pure-Kotlin/DEX footprint, live TV remote OK hints across rooms, scenes, and `Sync`, plus zero-cloud JSON and 6-digit PIN Household Config Sync.
-- **Live On-Device Rules, Home Screen Widgets, Chromebook LAN & Privacy-First Diagnostics:** Create, edit, and back up native On-Switch schedules, Sunrise/Sunset timers, Auto-Off delays, and Long Press targets, toggle lights from Home Screen widgets, discover switches on ChromeOS, and export redacted-by-default diagnostics.
+### What's New in Version 42.0
+- **Cleaner, Uncluttered Switch Cards:** Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV so power states, dimmer levels, and offline badges stay clean and scannable—while keeping on-demand Ping RTT diagnostics inside each switch's expanded drawer.
+- **Crisp Unified App Icons & Native Theme:** Lossless Ocean Teal launcher artwork and crisp anti-aliased icons across all Android versions and screen densities (API 24+), paired with a clean native theme.
+- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects every switch consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, 3-burst SSDP discovery, targeted `/24` subnet sweeps, instant wall-switch push re-subscription, and automatic reconnect on resume.
+- **Live On-Device Rules, Zero-Cloud Household Sync, Home Screen Widgets & Context-Aware TV (`wemi TV`):** Create and back up native On-Switch schedules and Long Press rules, share homes via JSON or 6-digit PIN local pairing, toggle lights from Home Screen widgets, and control rooms seamlessly on Android TV and Chromebooks.
 
 ### Key Features
 - **Zero-Cloud Household Sync:** Export/import portable JSON or pair phone-to-TV and phone-to-phone setups over local Wi-Fi with a 6-digit encrypted PIN and identity-safe Merge or Replace.

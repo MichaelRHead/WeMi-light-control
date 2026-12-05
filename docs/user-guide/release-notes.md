@@ -4,16 +4,17 @@
 
 Welcome to the official user-facing **Release Notes** for **WeMi Light Control** (`com.aistudio.wemiswitch.kxpqzr`) on Google Play for Android Phones, Tablets, Chromebooks (ChromeOS), and Android TV.
 
-Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v41.0`**) all the way back to **`v1.0`**.
+Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v42.0`**) all the way back to **`v1.0`**.
 
 For step-by-step instructions on using any feature mentioned below, visit the **[WeMi Light Control User Guide (`USER_GUIDE.md`)](../../USER_GUIDE.md)**.
 
 ---
 
-## Quick Release Summary (`v1.0` → `v41.0`)
+## Quick Release Summary (`v1.0` → `v42.0`)
 
 | Version | Play Store `versionCode` | Release Date | Headline User-Facing Additions |
 | :--- | :---: | :--- | :--- |
+| **[`v42.0`](#version-420-versioncode--43--december-5-2026)** | `43` | Dec 5, 2026 | **Cleaner, Uncluttered Switch Cards**: Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, replacing offline latency tags with a crisp **`Not Detected`** badge while keeping on-demand **`Ping RTT`** and SOAP telemetry inside each switch's expanded drawer |
 | **[`v41.0`](#version-410-versioncode--42--november-29-2026)** | `42` | Nov 29, 2026 | **Crisp Unified App Icons, Native Theme & Build/CI Polish**: Replaced legacy launcher icons and compressed foreground imagery with lossless Ocean Teal artwork and crisp anti-aliased icons across all Android versions and screen densities (`API 24+`), introduced the native `Theme.WeMiLightControl` theme, retired remaining legacy build/resource boilerplate, added automated Android CI checks, and modernized all Compose UI test suites (`junit4.v2`) to zero compiler warnings |
 | **[`v40.0`](#version-400-versioncode--41--november-29-2026)** | `41` | Nov 29, 2026 | **Mesh Wi-Fi Startup & Resume Reconnect Resilience + Modernized Compose & Build Stack**: Reconnects switches reliably at startup and after returning from background on busy 2.4 GHz mesh networks (ARP/SYN-safe timeouts, 3-burst SSDP with non-Belkin filtering, targeted `/24` subnet sweeps for missing switches, lightweight startup fetches, instant GENA recovery) alongside Jetpack Compose BOM `2026.06.01`, Material 3 `1.4.0`, Activity Compose `1.13.0`, Lifecycle `2.10.0`, and Gradle `9.9.3` / AGP `9.5.3` / KSP `2.3.14` |
 | **[`v39.0`](#version-390-versioncode--40--november-29-2026)** | `40` | Nov 29, 2026 | **First Full-Cycle Release on Automated Pure-Kotlin Pipeline**: Built, signed, and delivered end to end via our resilient GitHub Actions Play pipeline with pure-Kotlin/DEX verification, embedded R8 crash-mapping symbols, and full multi-domain verification across Android phones, tablets, Chromebooks, Home Screen widgets, and Android TV |
@@ -57,6 +58,12 @@ For step-by-step instructions on using any feature mentioned below, visit the **
 ---
 
 ## Release-by-Release Highlights (Newest to Oldest)
+
+### Version 42.0 (`versionCode = 43`) — December 5, 2026
+- **Cleaner, Uncluttered Switch Cards Across Every Form Factor**: Removed the per-switch latency badges (`Active • XXms` / `Offline • Timeout` with pulsing dots and signal bars) on phones, tablets, Chromebooks, and Android TV (`wemi TV`), and dropped the average-latency suffix from room group subtitles so switch rows stay calm, scannable, and cleanly aligned on a single line.
+- **Crisp Offline Status Pill & On-Demand Diagnostics**: Replaced the redundant offline latency badge with a unified red **`Not Detected`** pill (shared with Home Screen widget pickers) alongside the red **Disconnected Ring Button**, while preserving live **`Connection: Active (XXms SOAP Round-Trip)`** telemetry and one-tap **`Ping RTT`** inside each switch's expanded drawer and the **More** tab's packet log.
+
+---
 
 ### Version 41.0 (`versionCode = 42`) — November 29, 2026
 - **Crisp Unified App Icons Across Every Android Device (`API 24+`)**: Replaced the legacy compressed launcher foreground artwork and stale older-Android square switch icons with lossless Ocean Teal artwork (`ic_launcher_wemi_artwork.png`) and anti-aliased rounded square and circular icons across all five screen densities (`mdpi` through `xxxhdpi`), so the WeMi launcher icon looks sharp and consistent on both modern adaptive-icon launchers and older Android devices.

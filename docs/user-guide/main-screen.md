@@ -12,7 +12,7 @@ At the top of the screen, the compact single-row **Ocean Teal & Deep Sapphire** 
 
 | Control | Location | What It Does |
 | :--- | :--- | :--- |
-| **`wemi` Wordmark & Version Pill (`v41.0`)** | Top-left | Displays the **`wemi`** logo alongside a subtle version badge (such as **`v41.0`**). Tap the version badge anytime to open the scrollable **Release History** dialog (with an **`Installed`** tag on your current version) to see what's new across releases. |
+| **`wemi` Wordmark & Version Pill (`v42.0`)** | Top-left | Displays the **`wemi`** logo alongside a subtle version badge (such as **`v42.0`**). Tap the version badge anytime to open the scrollable **Release History** dialog (with an **`Installed`** tag on your current version) to see what's new across releases. |
 | **`All Off` Button** | Right cluster | Turns **OFF** every reachable switch and dimmer on your active Wi-Fi Home in a single tap. |
 | **Refresh Icon** | Right cluster | Opens the live **SSDP Network Discovery Scan** sheet and scans your local Wi-Fi for switches (see [Switch Discovery & Network Scanning](switch-discovery.md)). |
 | **`Edit` / `Done` Button** | Right cluster | Switches to **Edit Mode** (switching to the **Devices** tab first if needed) so you can reorder, rename, edit, or delete switches (see [Editing, Renaming, Reordering & Adding Switches](editing-and-managing-devices.md)). |
@@ -41,7 +41,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Reachable & ON** | Lit bezel, glowing bulb or multi-color tree lights, or smoothly spinning fan blades | Emerald circle with white **`I/O`** power symbol | Soft-cyan **`ON`** pill (or **`ON • 75%`** for dimmers) | Glowing **Ocean Teal / Electric Cyan Power Ring (`I/O`)** |
 | **2. Reachable & OFF (Standby)** | High-contrast dark-slate housing with unlit bulbs, stationary blades, or unlit filament | Dark charcoal (`#23272F`) circle with white **`I/O`** power symbol | Crisp gray **`OFF`** pill (or **`OFF • 75%`**) | Dark charcoal **`I/O` Power Ring** — ready to turn ON |
-| **3. Offline / Not Detected** | Faded silhouette with a **dashed red outline** | Red circle with white **broken-link slash** | **`Not Detected`** label + red **`Offline • Timeout`** badge | Red **Disconnected Ring Button** — tap to reconnect |
+| **3. Offline / Not Detected** | Faded silhouette with a **dashed red outline** | Red circle with white **broken-link slash** | Red **`Not Detected`** pill with offline icon | Red **Disconnected Ring Button** — tap to reconnect |
 
 ---
 
@@ -59,20 +59,15 @@ Every switch automatically picks a matching illustration and category badge from
 
 ---
 
-## 4. Reading Switch Names & Connection Health Badges
+## 4. Reading Switch Names & Status Pills
 
 Each switch card places the **full switch name across its own top line**, automatically scaling the text slightly if a name is very long so it stays readable without cutting off mid-word.
 
-Below the name, you'll see live status indicators:
-- **Live Signal & Response-Time Badge** (pulsing dot + 4-bar wireless meter):
-  - **4 Bars — Emerald (`Active • <= 28ms`)**: Fast local Wi-Fi response.
-  - **3 Bars — Teal (`Active • 29–65ms`)**: Normal local Wi-Fi response.
-  - **2 Bars — Amber (`Slow • > 65ms`)**: Busy Wi-Fi or weaker 2.4 GHz signal.
-  - **0 Bars — Red (`Offline • Timeout`)**: Switch did not respond on the local network.
-- **Power State & Details**:
-  - **Switches & Plugs**: Shows the **`ON`** / **`OFF`** pill, the switch's local IP address, and the category badge (`Tree Lights`, `Fan`, `Light`, `Switch`).
-  - **Dimmers**: Shows the **`ON • 75%`** / **`OFF • 75%`** pill, an expand arrow (`v` / `^`), and the category badge.
-  - **Motion Sensors**: Shows **`Motion sensed: <time>`** and the **`Motion`** badge.
+Below the name, each row stays focused on the essentials (detailed round-trip latency and **`Ping RTT`** live inside the expandable drawer):
+- **Switches & Plugs**: Shows the **`ON`** / **`OFF`** pill, the switch's local IP address, and the category badge (`Tree Lights`, `Fan`, `Light`, `Switch`).
+- **Dimmers**: Shows the **`ON • 75%`** / **`OFF • 75%`** pill, an expand arrow (`v` / `^`), and the category badge.
+- **Motion Sensors**: Shows **`Motion sensed: <time>`** and the **`Motion`** badge.
+- **Offline Switches**: Shows a crisp red **`Not Detected`** pill alongside the category badge and the red **Disconnected Ring Button**.
 
 ---
 
