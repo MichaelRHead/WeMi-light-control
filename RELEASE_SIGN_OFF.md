@@ -15,10 +15,10 @@ RELEASE_VERSION: v42.0
 VERSION_CODE: 43
 ROUND_NUMBER: 1
 RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: discovery_and_grouping
+CURRENT_TURN: telemetry_and_debugging
 CANDIDATE_BASE_SHA: fd74c80
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (fd74c80 @ 2026-12-05 09:26 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (baa2a22 @ 2026-12-05 09:30 PST)
 SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
 SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
 SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
@@ -39,7 +39,7 @@ PROMOTED_AT: NONE
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `fd74c80` | `2026-12-05 09:26 PST` | Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, added a shared offline Not Detected pill, bumped to v42.0 build 43, regenerated Play Store screenshots, and synced UX specs and release notes. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `baa2a22` | `2026-12-05 09:30 PST` | Audited v42.0 build 43 across SSDP and unicast discovery, mesh reconnect, 3-tier identity, soft-AP shielding, room grouping, Household Config Sync, and Step 2 hardware rules with zero regressions, and synced discovery specs and skill. |
 | **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
 | **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
@@ -184,4 +184,5 @@ PROMOTED_AT: NONE
 | 2026-11-29 18:46 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `bb66623` | All six Round 1 domain reviews signed off cleanly for v41.0 build 42 with release notes, Play Store assets, pure-Kotlin build checks, and all 166 Kotlin and 41 Python tests verified for Play Store upload. |
 | 2026-11-29 18:55 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `9b4b796` | Promoted Play build 42 release 41.0 from internal to alpha via GitHub Actions run 46343788640. |
 | 2026-12-05 09:26 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `fd74c80` | Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, added a shared offline Not Detected pill, bumped to v42.0 build 43, regenerated Play Store screenshots, and synced UX specs and release notes. |
+| 2026-12-05 09:30 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `baa2a22` | Audited v42.0 build 43 across SSDP and unicast discovery, mesh reconnect, 3-tier identity, soft-AP shielding, room grouping, Household Config Sync, and Step 2 hardware rules with zero regressions, and synced discovery specs and skill. |
 <!-- AUDIT_LOG_END -->
