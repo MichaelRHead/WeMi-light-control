@@ -96,17 +96,18 @@ Before committing or pushing your integrated changes:
    - Whenever any `.agents/skills/<skill-name>/SKILL.md` is added or updated in the repository, also call `save_skill(overwrite = true, skill_dir = "/home/antigravity/MichaelRHead/WeMi-light-control/.agents/skills/<skill-name>")` so the persistent skill registry stays in lockstep with GitHub.
 
 ### Step 5: Mandatory Pre-Push Verification, Agent Commit Attribution & Atomic Push
-1. If any Kotlin source, resource, or test files were modified, run the mandatory build & test gate:
+1. If any Kotlin source, resource, or test files were modified, run the mandatory build, hygiene & test gate:
    ```bash
-   sh gradlew testDebugUnitTest --rerun-tasks lintDebug assembleDebug
+   ./gradlew testDebugUnitTest --rerun lintDebug assembleDebug
+   PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/check_repo_hygiene.py
    ```
 2. Stage, commit **with a concise, human-readable plain-English message and mandatory trailer attribution** per [`agent-commit-attribution`](../agent-commit-attribution/SKILL.md) (plain-English `<= 72`-char Conventional Commits subject with no `[...Agent]` tag; short reflowable plain-text body explaining what changed and why without symbol dumps, semicolon chains, nested parentheses, or raw `**bold**`/`` `backticks` ``; brief `Verified:` trailer `<= 120` chars; and mandatory `Agent: <Canonical Agent Name> (<role_id>)` trailer), and push atomically:
    ```bash
    git add -A
-   bash .agents/skills/agent-commit-attribution/scripts/commit_as_agent.sh \
+   ./.agents/skills/agent-commit-attribution/scripts/commit_as_agent.sh \
      <your_role_id> \
      "<type>(<scope>): <plain-English summary <= 72 chars>" \
      "- Explain what changed and why in plain English." \
-     --verified "<brief checks, e.g. 134/134 tests passing, lint clean>"
+     --verified "<brief checks, e.g. 166/166 Kotlin tests, 48/48 Python tests, lint & hygiene clean>"
    git pull --rebase origin main && git push origin main
    ```

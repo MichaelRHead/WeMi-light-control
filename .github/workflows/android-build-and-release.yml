@@ -85,13 +85,23 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Cache Gradle packages and wrapper
+      - name: Compute dependency cache key (ignoring versionCode/versionName)
+        id: deps_key
+        run: |
+          KEY="$( {
+            cat gradle/wrapper/gradle-wrapper.properties gradle/libs.versions.toml settings.gradle.kts build.gradle.kts
+            grep -vE '^\s*(versionCode|versionName)\s*=' app/build.gradle.kts || true
+          } | sha256sum | awk '{print substr($1, 1, 16)}' )"
+          echo "hash=${KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Gradle packages, wrapper, and Robolectric jars
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'build.gradle.kts', 'app/build.gradle.kts') }}
+            ~/.m2/repository/org/robolectric
+          key: gradle-android-${{ runner.os }}-${{ steps.deps_key.outputs.hash }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
 
@@ -106,15 +116,18 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Run Python script unit tests
-        run: python3 -W default -m unittest discover -s scripts -p "test_*.py" -v
+      - name: Run Python script unit tests, Play asset validation, and repo hygiene checks
+        run: |
+          python3 -W default -m unittest discover -s scripts -p "test_*.py" -v
+          python3 -W default scripts/sync_play_assets.py validate-local
+          python3 -W default scripts/check_repo_hygiene.py
 
       - name: Run Android unit/E2E tests and Lint
         if: inputs.run_tests != false
-        run: sh gradlew testDebugUnitTest --rerun-tasks lintDebug
+        run: ./gradlew testDebugUnitTest --rerun lintDebug
 
       - name: Build debug APK (for direct device testing)
-        run: sh gradlew assembleDebug
+        run: ./gradlew assembleDebug
 
       - name: Materialize release upload keystore
         id: keystore
@@ -140,7 +153,7 @@ jobs:
             echo "::error::Missing UPLOAD_STORE_PASSWORD or UPLOAD_KEY_PASSWORD repository secret."
             exit 1
           fi
-          sh gradlew bundleRelease
+          ./gradlew bundleRelease
 
       - name: Verify release App Bundle signature and pure Kotlin/DEX footprint
         run: |
@@ -166,14 +179,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
-      - name: Upload signed release App Bundle artifact
+      - name: Upload signed release App Bundle & R8 mapping artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: wemi-release-aab
           path: |
             app/build/outputs/bundle/release/app-release.aab
             app/build/outputs/mapping/release/mapping.txt
-          retention-days: 14
+          retention-days: 90
 
       - name: Install hash-locked Google Auth client
         if: inputs.action == 'upload-to-play'

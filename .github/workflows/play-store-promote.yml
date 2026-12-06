@@ -1,16 +1,17 @@
 name: Promote Play Store Release
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - "Build & Release Android App"
+    types:
+      - completed
     branches:
       - main
-    paths:
-      - "app/build.gradle.kts"
-      - "RELEASE_SIGN_OFF.md"
   workflow_dispatch:
     inputs:
       mode:
-        description: "Operation: list-tracks, release-status, diff-assets (read-only), sync-assets, auto-promote (Stage 8), or promote"
+        description: "Operation: list-tracks, release-status, diff-assets, sync-assets, wait-and-sync-assets, auto-promote (Stage 8), or promote"
         required: true
         type: choice
         default: list-tracks
@@ -19,6 +20,7 @@ on:
           - release-status
           - diff-assets
           - sync-assets
+          - wait-and-sync-assets
           - auto-promote
           - promote
       from_track:
@@ -32,12 +34,12 @@ on:
         type: string
         default: alpha
       version_code:
-        description: "Optional versionCode to promote (promote mode only; blank = latest release on from_track)"
+        description: "Optional versionCode (blank = latest release on track)"
         required: false
         type: string
         default: ""
       release_status:
-        description: "Target release status (completed submits/rolls out; draft stages in Play Console)"
+        description: "Target release status (completed rolls out; draft stages in Play Console)"
         required: false
         type: choice
         default: completed
@@ -75,15 +77,30 @@ on:
         type: boolean
         default: false
       update_sign_off:
-        description: "Record Stage 8 promotion in RELEASE_SIGN_OFF.md after promoting"
+        description: "Record Stage 8 promotion in RELEASE_SIGN_OFF.md and create Git tag/Release after promoting"
         required: false
         type: boolean
         default: true
       sync_store_assets:
-        description: "Also sync play_store_assets/ in the same run (default false: run sync-assets after Closed testing rollout completes)"
+        description: "Inline asset sync in the same Play review window (default false: wait for publish via post-rollout-sync instead)"
         required: false
         type: boolean
         default: false
+      wait_and_sync_assets:
+        description: "After promoting, wait in CI for Play publish then run decoupled sync-assets + diff-assets (default true)"
+        required: false
+        type: boolean
+        default: true
+      poll_attempts:
+        description: "Optional poll attempts for release-status / wait-and-sync-assets (blank = 1 for release-status, 35 for wait-and-sync-assets)"
+        required: false
+        type: string
+        default: ""
+      poll_interval_sec:
+        description: "Optional seconds between polls for release-status / wait-and-sync-assets (blank = 30 for release-status, 120 for wait-and-sync-assets)"
+        required: false
+        type: string
+        default: ""
       asset_image_types:
         description: "Optional comma-separated Play image types for diff-assets / sync-assets (blank = all 7)"
         required: false
@@ -100,7 +117,9 @@ concurrency:
 jobs:
   play-store:
     name: Google Play Track & Asset Operation
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     permissions:
       contents: read
     outputs:
@@ -116,6 +135,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Set up Python
@@ -150,7 +170,6 @@ jobs:
         env:
           KEY_FILE: ${{ steps.creds.outputs.key_file }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_BEFORE: ${{ github.event.before }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_FROM_TRACK: ${{ inputs.from_track }}
           INPUT_TO_TRACK: ${{ inputs.to_track }}
@@ -162,8 +181,15 @@ jobs:
           INPUT_CHANGES_NOT_SENT_FOR_REVIEW: ${{ inputs.changes_not_sent_for_review }}
           INPUT_ALLOW_SAME_VERSION: ${{ inputs.allow_same_version }}
           INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
+          INPUT_POLL_ATTEMPTS: ${{ inputs.poll_attempts }}
+          INPUT_POLL_INTERVAL_SEC: ${{ inputs.poll_interval_sec }}
         run: |
-          if [ "$EVENT_NAME" = "push" ]; then
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            if [ -z "$KEY_FILE" ]; then
+              echo "promoted=false" >> "$GITHUB_OUTPUT"
+              echo "Skipping workflow_run auto-promote: PLAY_SERVICE_ACCOUNT_JSON secret not set."
+              exit 0
+            fi
             MODE="auto-promote"
             FROM_TRACK="internal"
             TO_TRACK="alpha"
@@ -194,11 +220,74 @@ jobs:
               --github-output "$GITHUB_OUTPUT"
               release-status
               --track "$TO_TRACK"
+              --poll-attempts "${INPUT_POLL_ATTEMPTS:-1}"
+              --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-30}"
             )
             if [ -n "$INPUT_VERSION_CODE" ]; then
               args+=(--version-code "$INPUT_VERSION_CODE")
             fi
             python3 scripts/promote_play_release.py "${args[@]}"
+          elif [ "$MODE" = "wait-and-sync-assets" ]; then
+            echo "promoted=false" >> "$GITHUB_OUTPUT"
+            STATUS_OUT="$(mktemp "${RUNNER_TEMP}/play-status-XXXXXX.out")"
+            SYNC_OUT="$(mktemp "${RUNNER_TEMP}/play-sync-XXXXXX.out")"
+            trap 'rm -f "$STATUS_OUT" "$SYNC_OUT"' EXIT
+
+            status_args=(
+              --credentials "$KEY_FILE"
+              --github-output "$STATUS_OUT"
+              release-status
+              --track "$TO_TRACK"
+              --poll-attempts "${INPUT_POLL_ATTEMPTS:-35}"
+              --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-120}"
+              --fail-on-not-approved
+              --fail-on-timeout
+            )
+            if [ -n "$INPUT_VERSION_CODE" ]; then
+              status_args+=(--version-code "$INPUT_VERSION_CODE")
+            fi
+            python3 scripts/promote_play_release.py "${status_args[@]}"
+            IS_PUBLISHED="$(awk -F= '$1=="is_published"{print $2}' "$STATUS_OUT" | tail -n 1)"
+            if [ "$IS_PUBLISHED" != "true" ]; then
+              echo "::warning::Track '${TO_TRACK}' reached terminal non-published state; skipping Play Store asset sync."
+              exit 0
+            fi
+
+            sync_args=(
+              --credentials "$KEY_FILE"
+              --github-output "$SYNC_OUT"
+              sync-assets
+              --language "$NOTES_LANG"
+            )
+            if [ -n "$ASSET_TYPES" ]; then
+              sync_args+=(--image-types "$ASSET_TYPES")
+            fi
+            if [ "$CHANGES_NOT_SENT" = "true" ]; then
+              sync_args+=(--changes-not-sent-for-review)
+            fi
+            python3 scripts/sync_play_assets.py "${sync_args[@]}"
+
+            ASSETS_SYNCED="$(awk -F= '$1=="assets_synced"{print $2}' "$SYNC_OUT" | tail -n 1)"
+            if [ "$ASSETS_SYNCED" = "true" ]; then
+              diff_args=(--credentials "$KEY_FILE" diff-assets --language "$NOTES_LANG")
+              if [ -n "$ASSET_TYPES" ]; then
+                diff_args+=(--image-types "$ASSET_TYPES")
+              fi
+              python3 scripts/sync_play_assets.py "${diff_args[@]}"
+
+              post_args=(
+                --credentials "$KEY_FILE"
+                release-status
+                --track "$TO_TRACK"
+                --poll-attempts 15
+                --poll-interval-sec 60
+                --fail-on-not-approved
+              )
+              if [ -n "$INPUT_VERSION_CODE" ]; then
+                post_args+=(--version-code "$INPUT_VERSION_CODE")
+              fi
+              python3 scripts/promote_play_release.py "${post_args[@]}"
+            fi
           elif [ "$MODE" = "diff-assets" ] || [ "$MODE" = "sync-assets" ]; then
             echo "promoted=false" >> "$GITHUB_OUTPUT"
             args=(
@@ -216,26 +305,6 @@ jobs:
             python3 scripts/sync_play_assets.py "${args[@]}"
           elif [ "$MODE" = "auto-promote" ]; then
             CURR_VC="$(python3 -c 'import pathlib, sys; sys.path.insert(0, "scripts"); import promote_play_release as m; v = m.parse_gradle_version_code(pathlib.Path("app/build.gradle.kts").read_text(encoding="utf-8")); print("" if v is None else v)')"
-            PREV_VC=""
-            if [ "$EVENT_NAME" = "push" ]; then
-              BEFORE_REF="$EVENT_BEFORE"
-              if [ -z "$BEFORE_REF" ] || [ "$BEFORE_REF" = "0000000000000000000000000000000000000000" ]; then
-                BEFORE_REF="HEAD~1"
-              fi
-              SIGN_OFF_CHANGED="false"
-              if git diff --name-only "$BEFORE_REF" HEAD -- RELEASE_SIGN_OFF.md 2>/dev/null | grep -qx "RELEASE_SIGN_OFF.md"; then
-                SIGN_OFF_CHANGED="true"
-              fi
-              if PREV_GRADLE="$(git show "${BEFORE_REF}:app/build.gradle.kts" 2>/dev/null)"; then
-                RAW_PREV_VC="$(printf '%s' "$PREV_GRADLE" | python3 -c 'import sys; sys.path.insert(0, "scripts"); import promote_play_release as m; v = m.parse_gradle_version_code(sys.stdin.read()); print("" if v is None else v)')"
-                if [ -n "$RAW_PREV_VC" ]; then
-                  if [ "$SIGN_OFF_CHANGED" != "true" ] || { [ -n "$CURR_VC" ] && [ "$RAW_PREV_VC" -lt "$CURR_VC" ]; }; then
-                    PREV_VC="$RAW_PREV_VC"
-                  fi
-                fi
-              fi
-            fi
-
             args=(
               --credentials "$KEY_FILE"
               --github-output "$GITHUB_OUTPUT"
@@ -248,9 +317,6 @@ jobs:
             )
             if [ -n "$CURR_VC" ]; then
               args+=(--current-version-code "$CURR_VC")
-            fi
-            if [ -n "$PREV_VC" ]; then
-              args+=(--previous-version-code "$PREV_VC")
             fi
             if [ "$CHANGES_NOT_SENT" = "true" ]; then
               args+=(--changes-not-sent-for-review)
@@ -282,8 +348,8 @@ jobs:
             python3 scripts/promote_play_release.py "${args[@]}"
           fi
 
-      - name: Sync Play Store listing and graphic assets (opt-in inline; default is post-rollout mode=sync-assets)
-        if: steps.play.outputs.promoted == 'true' && github.event_name != 'push' && inputs.sync_store_assets == true
+      - name: Sync Play Store listing and graphic assets (opt-in inline override only)
+        if: steps.play.outputs.promoted == 'true' && github.event_name != 'workflow_run' && inputs.sync_store_assets == true
         env:
           KEY_FILE: ${{ steps.creds.outputs.key_file }}
           INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
@@ -312,16 +378,18 @@ jobs:
         run: rm -f "$KEY_FILE"
 
   record-sign-off:
-    name: Record Stage 8 Promotion in RELEASE_SIGN_OFF.md
+    name: Record Stage 8 Promotion & Tag Release
     needs: play-store
-    if: needs.play-store.outputs.promoted == 'true' && (github.event_name == 'push' || inputs.update_sign_off == true)
+    if: needs.play-store.outputs.promoted == 'true' && (github.event_name == 'workflow_run' || inputs.update_sign_off == true)
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Record Stage 8 promotion in RELEASE_SIGN_OFF.md
@@ -340,9 +408,180 @@ jobs:
           if [ -n "${PROMOTED_NAME}" ]; then
             NAME_SUFFIX=" release ${PROMOTED_NAME}"
           fi
-          bash scripts/advance_release_turn.sh promote \
+          ./scripts/advance_release_turn.sh promote \
             "Promoted Play build ${PROMOTED_VC}${NAME_SUFFIX} from ${FROM_TRACK} to ${TO_TRACK} via GitHub Actions run ${RUN_ID}." \
             --version-code "${PROMOTED_VC}" \
             --from-track "${FROM_TRACK}" \
             --track "${TO_TRACK}" \
             --verified "Play API promotion succeeded; build ${PROMOTED_VC} live on ${TO_TRACK}"
+
+      - name: Create Git tag and GitHub Release (with R8 mapping.txt when available)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROMOTED_VC: ${{ needs.play-store.outputs.version_code }}
+          TO_TRACK: ${{ needs.play-store.outputs.to_track }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          REL_VER="$(python3 -c 'import pathlib, sys; sys.path.insert(0, "scripts"); import promote_play_release as m; s = m.read_release_sign_off_state(pathlib.Path("RELEASE_SIGN_OFF.md")); print(s.get("RELEASE_VERSION", ""))')"
+          TARGET_SHA="$(python3 -c 'import pathlib, sys; sys.path.insert(0, "scripts"); import promote_play_release as m; s = m.read_release_sign_off_state(pathlib.Path("RELEASE_SIGN_OFF.md")); sha = s.get("FINAL_RELEASE_SHA", ""); print("" if sha in ("", "NONE") else sha)')"
+          if [ -z "$REL_VER" ]; then
+            RAW_VER="$(python3 -c 'import pathlib, sys; sys.path.insert(0, "scripts"); import promote_play_release as m; v = m.parse_gradle_version_name(pathlib.Path("app/build.gradle.kts").read_text(encoding="utf-8")); print(v or "")')"
+            REL_VER="${RAW_VER:+v${RAW_VER}}"
+          fi
+          if [ -z "$REL_VER" ]; then
+            echo "::warning::Could not determine release version for Git tag; skipping tag/release creation."
+            exit 0
+          fi
+          if [ -z "$TARGET_SHA" ] || ! git cat-file -e "${TARGET_SHA}^{commit}" 2>/dev/null; then
+            TARGET_SHA="$(git rev-parse HEAD)"
+          fi
+
+          git fetch --tags origin --quiet 2>/dev/null || true
+          if ! git rev-parse --verify "refs/tags/${REL_VER}" >/dev/null 2>&1; then
+            git tag -a "${REL_VER}" "${TARGET_SHA}" -m "WeMi Light Control ${REL_VER} (versionCode ${PROMOTED_VC}, promoted to ${TO_TRACK})"
+            git push origin "${REL_VER}"
+          fi
+
+          if ! gh release view "${REL_VER}" >/dev/null 2>&1; then
+            TMP_ART_DIR="$(mktemp -d "${RUNNER_TEMP}/wemi-release-assets-XXXXXX")"
+            trap 'rm -rf "$TMP_ART_DIR"' EXIT
+            RELEASE_FILES=()
+            if [ -n "$TRIGGER_RUN_ID" ]; then
+              if gh run download "$TRIGGER_RUN_ID" -n wemi-release-aab -p "*mapping.txt*" -D "$TMP_ART_DIR" 2>/dev/null; then
+                MAP_FILE="$(find "$TMP_ART_DIR" -name "mapping.txt" -type f | head -n 1 || true)"
+                if [ -n "$MAP_FILE" ]; then
+                  RENAMED_MAP="${TMP_ART_DIR}/wemi-${REL_VER}-vc${PROMOTED_VC}-mapping.txt.gz"
+                  gzip -9 -c "$MAP_FILE" > "$RENAMED_MAP"
+                  RELEASE_FILES+=("$RENAMED_MAP")
+                fi
+              fi
+            fi
+            gh release create "${REL_VER}" "${RELEASE_FILES[@]}" \
+              --title "WeMi Light Control ${REL_VER} (Build ${PROMOTED_VC})" \
+              --notes-file play_store_assets/RELEASE_NOTES.txt \
+              --verify-tag
+          fi
+
+  post-rollout-sync:
+    name: Wait for Play Publish & Sync Store Assets
+    needs:
+      - play-store
+      - record-sign-off
+    if: always() && needs.play-store.outputs.promoted == 'true' && needs.record-sign-off.result != 'failure' && (github.event_name == 'workflow_run' || (inputs.wait_and_sync_assets == true && inputs.sync_store_assets != true))
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      PYTHONWARNINGS: default
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-locked Google Auth client
+        run: python -m pip install --quiet --require-hashes -r scripts/requirements-play.txt
+
+      - name: Materialize Play service account credentials
+        id: creds
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Missing repository secret PLAY_SERVICE_ACCOUNT_JSON."
+            exit 1
+          fi
+          key_file="$(mktemp "${RUNNER_TEMP}/play-sa-XXXXXX.json")"
+          chmod 600 "$key_file"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$key_file"
+          echo "key_file=$key_file" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for promoted track release to publish on Google Play
+        id: wait_rollout
+        env:
+          KEY_FILE: ${{ steps.creds.outputs.key_file }}
+          TO_TRACK: ${{ needs.play-store.outputs.to_track }}
+          PROMOTED_VC: ${{ needs.play-store.outputs.version_code }}
+          INPUT_POLL_ATTEMPTS: ${{ inputs.poll_attempts }}
+          INPUT_POLL_INTERVAL_SEC: ${{ inputs.poll_interval_sec }}
+        run: |
+          args=(
+            --credentials "$KEY_FILE"
+            --github-output "$GITHUB_OUTPUT"
+            release-status
+            --track "$TO_TRACK"
+            --poll-attempts "${INPUT_POLL_ATTEMPTS:-35}"
+            --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-120}"
+            --fail-on-not-approved
+            --fail-on-timeout
+          )
+          if [ -n "$PROMOTED_VC" ]; then
+            args+=(--version-code "$PROMOTED_VC")
+          fi
+          python3 scripts/promote_play_release.py "${args[@]}"
+
+      - name: Sync changed Play Store listing and graphic assets after rollout
+        id: sync_assets
+        if: steps.wait_rollout.outputs.is_published == 'true'
+        env:
+          KEY_FILE: ${{ steps.creds.outputs.key_file }}
+          INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
+          INPUT_CHANGES_NOT_SENT_FOR_REVIEW: ${{ inputs.changes_not_sent_for_review }}
+          INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
+        run: |
+          LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          args=(
+            --credentials "$KEY_FILE"
+            --github-output "$GITHUB_OUTPUT"
+            sync-assets
+            --language "$LANG"
+          )
+          if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
+            args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
+          fi
+          if [ "$INPUT_CHANGES_NOT_SENT_FOR_REVIEW" = "true" ]; then
+            args+=(--changes-not-sent-for-review)
+          fi
+          python3 scripts/sync_play_assets.py "${args[@]}"
+
+      - name: Verify synced Play Store assets and post-sync publish status
+        if: steps.sync_assets.outputs.assets_synced == 'true'
+        env:
+          KEY_FILE: ${{ steps.creds.outputs.key_file }}
+          TO_TRACK: ${{ needs.play-store.outputs.to_track }}
+          PROMOTED_VC: ${{ needs.play-store.outputs.version_code }}
+          INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
+          INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
+        run: |
+          LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          diff_args=(--credentials "$KEY_FILE" diff-assets --language "$LANG")
+          if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
+            diff_args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
+          fi
+          python3 scripts/sync_play_assets.py "${diff_args[@]}"
+
+          post_args=(
+            --credentials "$KEY_FILE"
+            release-status
+            --track "$TO_TRACK"
+            --poll-attempts 15
+            --poll-interval-sec 60
+            --fail-on-not-approved
+          )
+          if [ -n "$PROMOTED_VC" ]; then
+            post_args+=(--version-code "$PROMOTED_VC")
+          fi
+          python3 scripts/promote_play_release.py "${post_args[@]}"
+
+      - name: Clean up temporary credentials
+        if: always() && steps.creds.outputs.key_file != ''
+        env:
+          KEY_FILE: ${{ steps.creds.outputs.key_file }}
+        run: rm -f "$KEY_FILE"

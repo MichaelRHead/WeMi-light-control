@@ -7,11 +7,12 @@
 # (Stages 1-7 review ring + Stage 8 automated Closed testing promotion).
 #
 # Usage:
-#   bash scripts/advance_release_turn.sh initiate "<summary>" [--verified "<checks>"] [--no-push]
-#   bash scripts/advance_release_turn.sh sign_off <role> "<summary>" [--verified "<checks>"] [--no-push]
-#   bash scripts/advance_release_turn.sh conclude "<summary>" [--verified "<checks>"] [--no-push]
-#   bash scripts/advance_release_turn.sh promote "<summary>" [--version-code "<vc>"] [--from-track "<track>"] [--track "<track>"] [--verified "<checks>"] [--no-push]
-#   bash scripts/advance_release_turn.sh request_rereview <from_role> <target_role> "<reason>" [--no-push]
+#   ./scripts/advance_release_turn.sh initiate "<summary>" [--verified "<checks>"] [--no-push] [--allow-dirty]
+#   ./scripts/advance_release_turn.sh sign_off <role> "<summary>" [--verified "<checks>"] [--parallel] [--no-push] [--allow-dirty]
+#   ./scripts/advance_release_turn.sh record_parallel_reviews --reviews-file <json|-> [--verified "<checks>"] [--no-push] [--allow-dirty]
+#   ./scripts/advance_release_turn.sh conclude "<summary>" [--verified "<checks>"] [--no-push] [--allow-dirty]
+#   ./scripts/advance_release_turn.sh promote "<summary>" [--version-code "<vc>"] [--from-track "<track>"] [--track "<track>"] [--verified "<checks>"] [--no-push] [--allow-dirty]
+#   ./scripts/advance_release_turn.sh request_rereview <from_role> <target_role> "<reason>" [--no-push] [--allow-dirty]
 # ==============================================================================
 set -euo pipefail
 
@@ -21,15 +22,19 @@ cd "${REPO_ROOT}"
 ACTION="${1:-}"
 if [[ -z "${ACTION}" ]]; then
   echo "Usage:" >&2
-  echo "  $0 initiate \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
-  echo "  $0 sign_off <ux_and_cuj|discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance> \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
-  echo "  $0 conclude \"<summary>\" [--verified \"<checks>\"] [--no-push]" >&2
-  echo "  $0 promote \"<summary>\" [--version-code \"<vc>\"] [--from-track \"<track>\"] [--track \"<track>\"] [--verified \"<checks>\"] [--no-push]" >&2
-  echo "  $0 request_rereview <from_role> <target_role> \"<reason>\" [--no-push]" >&2
+  echo "  $0 initiate \"<summary>\" [--verified \"<checks>\"] [--no-push] [--allow-dirty]" >&2
+  echo "  $0 sign_off <ux_and_cuj|discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance> \"<summary>\" [--verified \"<checks>\"] [--parallel] [--no-push] [--allow-dirty]" >&2
+  echo "  $0 record_parallel_reviews --reviews-file <json|-> [--verified \"<checks>\"] [--no-push] [--allow-dirty]" >&2
+  echo "  $0 conclude \"<summary>\" [--verified \"<checks>\"] [--no-push] [--allow-dirty]" >&2
+  echo "  $0 promote \"<summary>\" [--version-code \"<vc>\"] [--from-track \"<track>\"] [--track \"<track>\"] [--verified \"<checks>\"] [--no-push] [--allow-dirty]" >&2
+  echo "  $0 request_rereview <from_role> <target_role> \"<reason>\" [--no-push] [--allow-dirty]" >&2
   exit 2
 fi
 
 NO_PUSH="false"
+ALLOW_DIRTY="false"
+PARALLEL_MODE="false"
+REVIEWS_FILE_ARG=""
 VERIFIED_ARG=""
 PROMO_VC_ARG=""
 PROMO_FROM_TRACK_ARG=""
@@ -40,6 +45,22 @@ while (( $# > 0 )); do
     --no-push)
       NO_PUSH="true"
       shift
+      ;;
+    --allow-dirty)
+      ALLOW_DIRTY="true"
+      shift
+      ;;
+    --parallel)
+      PARALLEL_MODE="true"
+      shift
+      ;;
+    --reviews-file)
+      if (( $# < 2 )); then
+        echo "[ERROR] --reviews-file requires a path or '-'." >&2
+        exit 2
+      fi
+      REVIEWS_FILE_ARG="$2"
+      shift 2
       ;;
     -v|--verified)
       if (( $# < 2 )); then
@@ -82,8 +103,31 @@ done
 
 ACTION="${CLEAN_ARGS[0]:-}"
 
+# Guard against rebasing/pushing over unrelated dirty working-tree changes
+if [[ "${NO_PUSH}" != "true" && "${ALLOW_DIRTY}" != "true" ]]; then
+  DIRTY_FILES="$(git status --porcelain --untracked-files=no | awk '{print $2}' | grep -vx 'RELEASE_SIGN_OFF.md' || true)"
+  if [[ -n "${DIRTY_FILES}" ]]; then
+    echo "[ERROR] Working tree has uncommitted changes outside RELEASE_SIGN_OFF.md:" >&2
+    printf '  %s\n' ${DIRTY_FILES} >&2
+    echo "Commit or stash those changes first (or pass --allow-dirty / --no-push)." >&2
+    exit 1
+  fi
+fi
+
+# Capture stdin reviews JSON into a temp file before invoking Python heredoc
+TMP_REVIEWS_STDIN=""
+if [[ "${REVIEWS_FILE_ARG}" == "-" ]]; then
+  TMP_REVIEWS_STDIN="$(mktemp)"
+  cat > "${TMP_REVIEWS_STDIN}"
+  REVIEWS_FILE_ARG="${TMP_REVIEWS_STDIN}"
+fi
+TMP_COMMIT_INFO=""
+trap 'rm -f "${TMP_REVIEWS_STDIN}" "${TMP_COMMIT_INFO}"' EXIT
+
 # Pull latest origin/main before mutating RELEASE_SIGN_OFF.md
-git fetch origin main --quiet 2>/dev/null || true
+if [[ "${NO_PUSH}" != "true" ]]; then
+  git fetch origin main --quiet 2>/dev/null || true
+fi
 
 PST_NOW="$(TZ=America/Los_Angeles date "+%Y-%m-%d %H:%M %Z")"
 HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || true)"
@@ -92,7 +136,8 @@ if [[ -z "${HEAD_SHA}" ]]; then
   exit 1
 fi
 
-python3 - "${ACTION}" "${PST_NOW}" "${HEAD_SHA}" "${PROMO_VC_ARG}" "${PROMO_FROM_TRACK_ARG}" "${PROMO_TRACK_ARG}" "${CLEAN_ARGS[@]}" <<'PYEOF'
+python3 - "${ACTION}" "${PST_NOW}" "${HEAD_SHA}" "${PROMO_VC_ARG}" "${PROMO_FROM_TRACK_ARG}" "${PROMO_TRACK_ARG}" "${PARALLEL_MODE}" "${REVIEWS_FILE_ARG}" "${CLEAN_ARGS[@]}" <<'PYEOF'
+import json
 import re
 import sys
 from pathlib import Path
@@ -103,13 +148,17 @@ head_sha = sys.argv[3]
 promo_vc_arg = sys.argv[4].strip()
 promo_from_track_arg = sys.argv[5].strip()
 promo_track_arg = sys.argv[6].strip()
-raw_args = list(sys.argv[7:])
+parallel_mode = sys.argv[7] == "true"
+reviews_file_arg = sys.argv[8].strip()
+raw_args = list(sys.argv[9:])
 
 gradle_text = Path("app/build.gradle.kts").read_text(encoding="utf-8")
 ver_code_match = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
 ver_name_match = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
-gradle_ver_code = ver_code_match.group(1) if ver_code_match else "41"
-gradle_ver_name = f"v{ver_name_match.group(1)}" if ver_name_match else "v40.0"
+if not ver_code_match or not ver_name_match:
+    sys.exit("Unable to parse versionCode and versionName from app/build.gradle.kts.")
+gradle_ver_code = ver_code_match.group(1)
+gradle_ver_name = f"v{ver_name_match.group(1)}"
 
 sign_off_path = Path("RELEASE_SIGN_OFF.md")
 text = sign_off_path.read_text(encoding="utf-8")
@@ -227,12 +276,99 @@ elif action == "sign_off":
     if role not in transitions:
         sys.exit(f"Unknown role: {role}")
 
+    current_status = get_state("RELEASE_STATUS", "")
+    current_turn = get_state("CURRENT_TURN", "")
+    if current_status != "IN_REVIEW":
+        sys.exit(
+            f"Cannot sign off '{role}' while RELEASE_STATUS='{current_status or 'MISSING'}' "
+            "(expected 'IN_REVIEW')."
+        )
+    if not parallel_mode and current_turn != role:
+        sys.exit(
+            f"Out-of-order sign_off for '{role}': CURRENT_TURN is '{current_turn or 'MISSING'}' "
+            "(wait for your turn or pass --parallel during coordinated swarm/subagent reviews)."
+        )
+
     state_key, stage_label, next_turn, next_status = transitions[role]
     text = set_state(text, state_key, f"SIGNED_OFF ({head_sha} @ {pst_now})")
+    text = update_table_row(text, stage_label, "SIGNED_OFF", head_sha, pst_now, summary)
+
+    review_order = (
+        ("ux_and_cuj", "SIGN_OFF_UX_AND_CUJ"),
+        ("discovery_and_grouping", "SIGN_OFF_DISCOVERY_AND_GROUPING"),
+        ("telemetry_and_debugging", "SIGN_OFF_TELEMETRY_AND_DEBUGGING"),
+        ("security_and_privacy", "SIGN_OFF_SECURITY_AND_PRIVACY"),
+        ("code_quality_and_testing", "SIGN_OFF_CODE_QUALITY_AND_TESTING"),
+        ("license_governance", "SIGN_OFF_LICENSE_GOVERNANCE"),
+    )
+    if parallel_mode:
+        pending_roles = [r for r, k in review_order if not get_state(k, "").startswith("SIGNED_OFF")]
+        if not pending_roles:
+            next_status = "AWAITING_FINAL_CONCLUSION"
+            next_turn = "ux_and_cuj"
+        else:
+            next_status = "IN_REVIEW"
+            next_turn = pending_roles[0]
+
     text = set_state(text, "RELEASE_STATUS", next_status)
     text = set_state(text, "CURRENT_TURN", next_turn)
-    text = update_table_row(text, stage_label, "SIGNED_OFF", head_sha, pst_now, summary)
     text = append_audit_row(text, round_num, role, "SIGNED_OFF", next_turn, head_sha, summary)
+
+elif action == "record_parallel_reviews":
+    if not reviews_file_arg:
+        sys.exit("Usage: advance_release_turn.sh record_parallel_reviews --reviews-file <json|->")
+    current_status = get_state("RELEASE_STATUS", "")
+    if current_status != "IN_REVIEW":
+        sys.exit(
+            f"Cannot record parallel reviews while RELEASE_STATUS='{current_status or 'MISSING'}' "
+            "(expected 'IN_REVIEW')."
+        )
+    raw_reviews = json.loads(Path(reviews_file_arg).read_text(encoding="utf-8"))
+    if not isinstance(raw_reviews, dict) or not raw_reviews:
+        sys.exit("Reviews JSON must be a non-empty object mapping specialist role_id -> summary.")
+
+    specialist_order = (
+        ("discovery_and_grouping", "SIGN_OFF_DISCOVERY_AND_GROUPING", "2 (Review 1)"),
+        ("telemetry_and_debugging", "SIGN_OFF_TELEMETRY_AND_DEBUGGING", "3 (Review 2)"),
+        ("security_and_privacy", "SIGN_OFF_SECURITY_AND_PRIVACY", "4 (Review 3)"),
+        ("code_quality_and_testing", "SIGN_OFF_CODE_QUALITY_AND_TESTING", "5 (Review 4)"),
+        ("license_governance", "SIGN_OFF_LICENSE_GOVERNANCE", "6 (Review 5)"),
+    )
+    valid_specialists = {r: (k, label) for r, k, label in specialist_order}
+    unknown_roles = sorted(set(raw_reviews.keys()) - set(valid_specialists.keys()))
+    if unknown_roles:
+        sys.exit(f"Invalid role(s) in reviews JSON: {', '.join(unknown_roles)}")
+
+    ordered_updates = [(r, str(raw_reviews[r]).strip()) for r, _, _ in specialist_order if r in raw_reviews]
+    if any(not s for _, s in ordered_updates):
+        sys.exit("Every specialist review summary in reviews JSON must be non-empty.")
+
+    for r, summary_text in ordered_updates:
+        state_key, stage_label = valid_specialists[r]
+        text = set_state(text, state_key, f"SIGNED_OFF ({head_sha} @ {pst_now})")
+        text = update_table_row(text, stage_label, "SIGNED_OFF", head_sha, pst_now, summary_text)
+
+    all_review_keys = (
+        ("ux_and_cuj", "SIGN_OFF_UX_AND_CUJ"),
+        ("discovery_and_grouping", "SIGN_OFF_DISCOVERY_AND_GROUPING"),
+        ("telemetry_and_debugging", "SIGN_OFF_TELEMETRY_AND_DEBUGGING"),
+        ("security_and_privacy", "SIGN_OFF_SECURITY_AND_PRIVACY"),
+        ("code_quality_and_testing", "SIGN_OFF_CODE_QUALITY_AND_TESTING"),
+        ("license_governance", "SIGN_OFF_LICENSE_GOVERNANCE"),
+    )
+    pending_roles = [r for r, k in all_review_keys if not get_state(k, "").startswith("SIGNED_OFF")]
+    if not pending_roles:
+        next_status = "AWAITING_FINAL_CONCLUSION"
+        next_turn = "ux_and_cuj"
+    else:
+        next_status = "IN_REVIEW"
+        next_turn = pending_roles[0]
+
+    text = set_state(text, "RELEASE_STATUS", next_status)
+    text = set_state(text, "CURRENT_TURN", next_turn)
+    for idx, (r, summary_text) in enumerate(ordered_updates):
+        row_next = next_turn if idx == len(ordered_updates) - 1 else ordered_updates[idx + 1][0]
+        text = append_audit_row(text, round_num, r, "SIGNED_OFF", row_next, head_sha, summary_text)
 
 elif action == "conclude":
     required_sign_offs = (
@@ -356,7 +492,6 @@ if [[ "${NO_PUSH}" == "true" ]]; then
 fi
 
 TMP_COMMIT_INFO="$(mktemp)"
-trap 'rm -f "${TMP_COMMIT_INFO}"' EXIT
 
 python3 - "${VERIFIED_ARG}" "${TMP_COMMIT_INFO}" "${PROMO_VC_ARG}" "${PROMO_FROM_TRACK_ARG}" "${PROMO_TRACK_ARG}" "${CLEAN_ARGS[@]}" <<'PYEOF'
 import json
@@ -386,8 +521,8 @@ def state_val(key, default=""):
     return m.group(1).strip() if m else default
 
 
-rel_ver = state_val("RELEASE_VERSION", "v40.0")
-ver_code = state_val("VERSION_CODE", "41")
+rel_ver = state_val("RELEASE_VERSION", "unknown")
+ver_code = state_val("VERSION_CODE", "0")
 round_num = state_val("ROUND_NUMBER", "1")
 
 ROLE_META = {
@@ -507,6 +642,15 @@ elif action == "sign_off":
     lead = f"Completed {meta['stage']} for {rel_ver} (versionCode {ver_code}). Handing off to {meta['next']}."
     bullets = make_bullets(raw_summary, meta["default_bullet"])
     verified = extract_verified(raw_summary)
+elif action == "record_parallel_reviews":
+    acting_role = "ux_and_cuj"
+    subject = f"chore(release): record {rel_ver} parallel specialist reviews"
+    lead = f"Completed parallel specialist audits for {rel_ver} (versionCode {ver_code}) across discovery, telemetry, security, quality, and governance."
+    bullets = [
+        "- Recorded all Stage 2-6 specialist sign-offs in one coordinated pass.",
+        "- Full audit details are recorded in RELEASE_SIGN_OFF.md.",
+    ]
+    verified = verified_arg[:120]
 elif action == "conclude":
     acting_role = "ux_and_cuj"
     raw_summary = args[1] if len(args) > 1 else ""

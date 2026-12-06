@@ -940,6 +940,173 @@ class PromotePlayReleaseTests(unittest.TestCase):
             self.assertEqual(result["version_code"], "38")
             self.assertEqual(poll_sleeps, [20.0])
 
+    def test_release_status_recovers_from_transient_503_and_sets_is_published(self) -> None:
+        sleeps: list[float] = []
+        session = FakeSession(
+            [
+                ("GET", "/tracks/alpha/releases", FakeResponse(503, {"error": {"message": "Unavailable"}})),
+                (
+                    "GET",
+                    "/tracks/alpha/releases",
+                    FakeResponse(
+                        200,
+                        {
+                            "releases": [
+                                {
+                                    "track": "alpha",
+                                    "releaseName": "42.0",
+                                    "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+                                    "activeArtifacts": [{"versionCode": "43"}],
+                                }
+                            ]
+                        },
+                    ),
+                ),
+                (
+                    "GET",
+                    "/tracks/alpha/releases",
+                    FakeResponse(
+                        200,
+                        {
+                            "releases": [
+                                {
+                                    "track": "alpha",
+                                    "releaseName": "42.0",
+                                    "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_PUBLISHED",
+                                    "activeArtifacts": [{"versionCode": "43"}],
+                                }
+                            ]
+                        },
+                    ),
+                ),
+            ]
+        )
+        client = mod.PlayPublisherClient(
+            "com.aistudio.wemiswitch.kxpqzr",
+            session=session,
+            max_transient_retries=0,
+        )
+        result = mod.run_release_status(
+            client,
+            track="alpha",
+            version_code="43",
+            poll_attempts=4,
+            poll_interval_sec=60.0,
+            sleep_fn=sleeps.append,
+        )
+        self.assertTrue(result["is_terminal"])
+        self.assertTrue(result["is_published"])
+        self.assertEqual(result["lifecycle_state"], "RELEASE_LIFECYCLE_STATE_PUBLISHED")
+        self.assertEqual(sleeps, [60.0, 60.0])
+
+    def test_release_status_cli_fail_guards_and_github_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            key_file = Path(tmpdir) / "sa.json"
+            synthetic_pem = (
+                "-----BEGIN " + "PRIVATE KEY-----\n"
+                "SYNTHETIC_UNIT_TEST_VALUE\n"
+                "-----END " + "PRIVATE KEY-----\n"
+            )
+            key_file.write_text(
+                json.dumps(
+                    {
+                        "type": "service_account",
+                        "client_email": "bot@example.iam.gserviceaccount.com",
+                        "private_key": synthetic_pem,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_file = Path(tmpdir) / "gh_output.txt"
+            rejected_session = FakeSession(
+                [
+                    (
+                        "GET",
+                        "/tracks/alpha/releases",
+                        FakeResponse(
+                            200,
+                            {
+                                "releases": [
+                                    {
+                                        "track": "alpha",
+                                        "releaseName": "42.0",
+                                        "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_NOT_APPROVED",
+                                        "activeArtifacts": [{"versionCode": "43"}],
+                                    }
+                                ]
+                            },
+                        ),
+                    )
+                ]
+            )
+            stderr_buf = io.StringIO()
+            with (
+                mock.patch.object(mod, "build_authorized_session", return_value=rejected_session),
+                redirect_stderr(stderr_buf),
+            ):
+                rc = mod.main(
+                    [
+                        "--credentials",
+                        str(key_file),
+                        "--github-output",
+                        str(out_file),
+                        "release-status",
+                        "--track",
+                        "alpha",
+                        "--version-code",
+                        "43",
+                        "--fail-on-not-approved",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertIn("RELEASE_LIFECYCLE_STATE_NOT_APPROVED", stderr_buf.getvalue())
+            out_text = out_file.read_text(encoding="utf-8")
+            self.assertIn("is_terminal=true", out_text)
+            self.assertIn("is_published=false", out_text)
+
+            pending_session = FakeSession(
+                [
+                    (
+                        "GET",
+                        "/tracks/alpha/releases",
+                        FakeResponse(
+                            200,
+                            {
+                                "releases": [
+                                    {
+                                        "track": "alpha",
+                                        "releaseName": "42.0",
+                                        "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+                                        "activeArtifacts": [{"versionCode": "43"}],
+                                    }
+                                ]
+                            },
+                        ),
+                    )
+                ]
+            )
+            stderr_timeout = io.StringIO()
+            with (
+                mock.patch.object(mod, "build_authorized_session", return_value=pending_session),
+                redirect_stderr(stderr_timeout),
+            ):
+                rc_timeout = mod.main(
+                    [
+                        "--credentials",
+                        str(key_file),
+                        "release-status",
+                        "--track",
+                        "alpha",
+                        "--version-code",
+                        "43",
+                        "--poll-attempts",
+                        "1",
+                        "--fail-on-timeout",
+                    ]
+                )
+            self.assertEqual(rc_timeout, 1)
+            self.assertIn("did not reach a terminal lifecycle state", stderr_timeout.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

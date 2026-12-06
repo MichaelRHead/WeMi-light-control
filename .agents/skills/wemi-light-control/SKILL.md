@@ -14,15 +14,12 @@ For detailed UPnP/SSDP/SOAP/GENA/`rules1`/`timesync1` wire formats, device model
 ## 1. Build, Test & Environment
 
 - **Toolchain**: Gradle `9.9.3`, AGP `9.5.3`, Kotlin `2.2.10`, KSP `2.3.14`, Compose BOM `2026.06.01`, `activity-compose` `1.13.0`, Lifecycle `2.10.0`, Room `2.8.5` (`version = 7`, `MIGRATION_5_6`, `MIGRATION_6_7`), Robolectric `4.18.1`, `compileSdk = 36.1`, `minSdk = 24`.
-- **Unit, Protocol, Hardware-Rules, Household-Sync, Security, Startup-Reconnect, Widget, Telemetry, Governance, ChromeOS ARCVM & E2E Compose UI Tests (`166` across `32` suites + Lint)**:
+- **Unit, Protocol, Hardware-Rules, Household-Sync, Security, Startup-Reconnect, Widget, Telemetry, Governance, ChromeOS ARCVM & E2E Compose UI Tests (`166` across `32` suites + Lint + Hygiene)**:
   ```bash
-  sh gradlew testDebugUnitTest --rerun-tasks lintDebug
+  ./gradlew testDebugUnitTest --rerun lintDebug assembleDebug
+  PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/check_repo_hygiene.py
   ```
-- **Debug APK Build**:
-  ```bash
-  sh gradlew assembleDebug
-  ```
-- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, `versionName = "42.0"`, `versionCode = 43`; read-only CI on pushes/PRs via [`.github/workflows/android-ci.yml`](../../../.github/workflows/android-ci.yml)).
+- **Package / Namespace**: `org.suppressingfire.wemi` (`applicationId = "com.aistudio.wemiswitch.kxpqzr"`, live version in `app/build.gradle.kts`; read-only CI on pushes/PRs via [`.github/workflows/android-ci.yml`](../../../.github/workflows/android-ci.yml)).
 
 ---
 

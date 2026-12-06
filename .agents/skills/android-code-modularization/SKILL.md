@@ -96,10 +96,10 @@ When modularizing an existing Android codebase (`v42.0` / `versionCode = 43` bas
 1. **Preserve Package & Public Signatures First**:
    - Keep extracted top-level functions or internal delegates in the same package (or provide typealiases / delegating methods) so existing callers, Compose previews, and tests compile without churn.
 2. **Verify Line Counts & Responsibility Boundaries**:
-   - Run `wc -l $(find app/src -name "*.kt" | sort)` before and after refactoring to confirm `100%` of `.kt` files remain `< 500` lines without mixed responsibilities.
+   - Line budgets (`< 500` lines across all `.kt` files) and `100755` script modes are enforced automatically by `ExampleUnitTest.kt`, `scripts/check_repo_hygiene.py`, and `.github/workflows/android-ci.yml`.
 3. **Audit Synchronous vs. Asynchronous UI State Transitions**:
    - Verify that extracting or reorganizing ViewModel / Repository methods never moves synchronous UI state updates (`_show*Dialog`, `_editing*`) behind suspending network I/O.
-4. **Mandatory Non-Cached Build & Test Gate (`--rerun`)**:
-   - Run `sh gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin testDebugUnitTest --rerun lintDebug assembleDebug` after every modularization stage and after syncing remote commits (also enforced automatically on code pushes and PRs by `.github/workflows/android-ci.yml`), and inspect `app/build/test-results/testDebugUnitTest/TEST-*.xml` to verify `100%` pass rate (`166/166` tests across `32` suites), `0` production and `0` test Kotlin/Compose compiler warnings, `0` lint errors, `0` `.so`/`.ttf`/`.otf` APK binaries, and sub-second loopback E2E test durations before committing.
+4. **Mandatory Non-Cached Build, Hygiene & Test Gate (`--rerun`)**:
+   - Run `./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin testDebugUnitTest --rerun lintDebug assembleDebug` and `PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/check_repo_hygiene.py` after refactoring and after syncing remote commits (also enforced automatically on pushes and PRs by `.github/workflows/android-ci.yml`), verifying `100%` pass rate, `0` production and `0` test Kotlin/Compose compiler warnings, `0` lint errors, `0` `.so`/`.ttf`/`.otf` APK binaries, and sub-second loopback E2E test durations before committing.
 
 

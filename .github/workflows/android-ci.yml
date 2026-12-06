@@ -1,19 +1,10 @@
-name: Android CI (Tests & Lint)
+name: Android CI (Tests, Hygiene & Lint)
 
 on:
   pull_request:
   push:
     branches:
       - main
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle.properties"
-      - "scripts/*.py"
-      - "scripts/requirements-play.txt"
-      - ".github/workflows/android-ci.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,8 +15,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  hygiene-and-python:
+    name: Repo Hygiene, Links, Assets & Python Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run_android: ${{ steps.scope.outputs.run_android }}
+    env:
+      PYTHONWARNINGS: default
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Determine whether Android build/test job is needed
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_REF="$EVENT_BEFORE"
+          if [ -z "$BASE_REF" ] || [ "$BASE_REF" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE_REF}^{commit}" 2>/dev/null; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "$BASE_REF" HEAD)"
+          if printf '%s\n' "$CHANGED" | grep -qE '^(app/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew$|scripts/[^/]+\.py$|scripts/requirements-play\.txt$|\.github/workflows/android-ci\.yml$|\.github/workflows/android-build-and-release\.yml$)'; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Python Play & hygiene test suites
+        run: python3 -W default -m unittest discover -s scripts -p "test_*.py" -v
+
+      - name: Validate local Play Store listing & graphics
+        run: python3 -W default scripts/sync_play_assets.py validate-local
+
+      - name: Run repository hygiene checks (Kotlin line budget, links, shell syntax, script modes & commits)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        run: |
+          COMMIT_RANGE=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_REF" ]; then
+            git fetch origin "$PR_BASE_REF" --quiet 2>/dev/null || true
+            if git rev-parse --verify "origin/${PR_BASE_REF}" >/dev/null 2>&1; then
+              COMMIT_RANGE="origin/${PR_BASE_REF}..HEAD"
+            fi
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$EVENT_BEFORE" ] && [ "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            if git cat-file -e "${EVENT_BEFORE}^{commit}" 2>/dev/null; then
+              COMMIT_RANGE="${EVENT_BEFORE}..HEAD"
+            fi
+          fi
+          if [ -n "$COMMIT_RANGE" ]; then
+            python3 -W default scripts/check_repo_hygiene.py --check-commits "$COMMIT_RANGE"
+          else
+            python3 -W default scripts/check_repo_hygiene.py
+          fi
+
   test-and-lint:
-    name: Run Kotlin, Python & Lint Checks
+    name: Run Kotlin Tests, Lint & Debug APK Build
+    needs: hygiene-and-python
+    if: needs.hygiene-and-python.outputs.run_android == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,20 +108,25 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Cache Gradle packages and wrapper
+      - name: Compute dependency cache key (ignoring versionCode/versionName)
+        id: deps_key
+        run: |
+          KEY="$( {
+            cat gradle/wrapper/gradle-wrapper.properties gradle/libs.versions.toml settings.gradle.kts build.gradle.kts
+            grep -vE '^\s*(versionCode|versionName)\s*=' app/build.gradle.kts || true
+          } | sha256sum | awk '{print substr($1, 1, 16)}' )"
+          echo "hash=${KEY}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Gradle packages, wrapper, and Robolectric jars
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-android-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'build.gradle.kts', 'app/build.gradle.kts') }}
+            ~/.m2/repository/org/robolectric
+          key: gradle-android-${{ runner.os }}-${{ steps.deps_key.outputs.hash }}
           restore-keys: |
             gradle-android-${{ runner.os }}-
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
 
       - name: Ensure Android SDK licenses are accepted
         run: |
@@ -63,10 +134,5 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           fi
 
-      - name: Run Python Play automation tests and asset validation
-        run: |
-          python3 -W default -m unittest discover -s scripts -p "test_*.py" -v
-          python3 -W default scripts/sync_play_assets.py validate-local
-
       - name: Run Android unit/E2E tests, Lint, and debug APK build
-        run: sh gradlew testDebugUnitTest --rerun lintDebug assembleDebug
+        run: ./gradlew testDebugUnitTest --rerun lintDebug assembleDebug

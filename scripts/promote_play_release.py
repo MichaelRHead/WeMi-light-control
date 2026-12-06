@@ -702,7 +702,17 @@ def run_release_status(
     lifecycle_state = ""
 
     for attempt in range(1, attempts + 1):
-        releases = client.list_track_releases(track)
+        try:
+            releases = client.list_track_releases(track)
+        except PlayApiError as exc:
+            if exc.status_code in TRANSIENT_HTTP_STATUS_CODES and attempt < attempts:
+                print(
+                    f"Attempt {attempt}/{attempts}: transient Google Play HTTP {exc.status_code} "
+                    f"while checking track '{track}' lifecycle; retrying in {poll_interval_sec:g}s..."
+                )
+                sleep_fn(poll_interval_sec)
+                continue
+            raise
         matched = select_release_summary(releases, requested_version_code=version_code)
         lifecycle_state = str((matched or {}).get("releaseLifecycleState") or "")
         if lifecycle_state in TERMINAL_LIFECYCLE_STATES:
@@ -725,6 +735,7 @@ def run_release_status(
         "release_name": str((matched or {}).get("releaseName") or ""),
         "lifecycle_state": lifecycle_state,
         "is_terminal": lifecycle_state in TERMINAL_LIFECYCLE_STATES,
+        "is_published": lifecycle_state == "RELEASE_LIFECYCLE_STATE_PUBLISHED",
         "releases": releases,
     }
 
@@ -1030,6 +1041,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     status_parser.add_argument("--version-code", default="")
     status_parser.add_argument("--poll-attempts", type=int, default=1)
     status_parser.add_argument("--poll-interval-sec", type=float, default=30.0)
+    status_parser.add_argument(
+        "--fail-on-not-approved",
+        action="store_true",
+        help="Exit non-zero if Google Play reports RELEASE_LIFECYCLE_STATE_NOT_APPROVED.",
+    )
+    status_parser.add_argument(
+        "--fail-on-timeout",
+        action="store_true",
+        help="Exit non-zero if the release has not reached a terminal lifecycle state after all poll attempts.",
+    )
 
     promote_parser = subparsers.add_parser(
         "promote",
@@ -1155,8 +1176,22 @@ def main(argv: list[str] | None = None) -> int:
                     "release_name": status_result["release_name"],
                     "lifecycle_state": status_result["lifecycle_state"],
                     "is_terminal": "true" if status_result["is_terminal"] else "false",
+                    "is_published": "true" if status_result["is_published"] else "false",
                 },
             )
+            if (
+                getattr(args, "fail_on_not_approved", False)
+                and status_result["lifecycle_state"] == "RELEASE_LIFECYCLE_STATE_NOT_APPROVED"
+            ):
+                raise ValueError(
+                    f"Google Play rejected release versionCode={status_result['version_code'] or 'latest'} "
+                    f"on track '{status_result['track']}' (RELEASE_LIFECYCLE_STATE_NOT_APPROVED)."
+                )
+            if getattr(args, "fail_on_timeout", False) and not status_result["is_terminal"]:
+                raise ValueError(
+                    f"Track '{status_result['track']}' versionCode={status_result['version_code'] or 'latest'} "
+                    f"did not reach a terminal lifecycle state (last state: {status_result['lifecycle_state'] or 'UNKNOWN'})."
+                )
             return 0
 
         if args.command == "auto-promote":

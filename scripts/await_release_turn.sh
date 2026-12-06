@@ -35,8 +35,8 @@ case "${ROLE}" in
   ux_and_cuj|discovery_and_grouping|telemetry_and_debugging|security_and_privacy|code_quality_and_testing|license_governance)
     ;;
   app_promoter)
-    echo "[RELEASE COORDINATOR] Role 'app_promoter' (Stage 8) is event-driven via .github/workflows/play-store-promote.yml on push to app/build.gradle.kts or RELEASE_SIGN_OFF.md."
-    echo "[QUOTA GUARD] DO NOT RE-ARM await_release_turn.sh for app_promoter. Promotion runs automatically in GitHub Actions at zero LLM quota cost."
+    echo "[RELEASE COORDINATOR] Role 'app_promoter' (Stage 8) is event-driven via .github/workflows/play-store-promote.yml (workflow_run after android-build-and-release.yml)."
+    echo "[QUOTA GUARD] DO NOT RE-ARM await_release_turn.sh for app_promoter. Promotion and post-rollout asset sync run automatically in GitHub Actions at zero LLM quota cost."
     exit 0
     ;;
   *)

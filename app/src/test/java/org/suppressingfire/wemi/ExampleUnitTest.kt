@@ -289,38 +289,45 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `verify non-executable script modes and DeviceDescriptorFetcher placeholder serial guard`() {
+    fun `verify executable script modes modularity budget and DeviceDescriptorFetcher placeholder serial guard`() {
         val repoRoot = listOf(java.io.File("."), java.io.File(".."))
             .map { it.canonicalFile }
             .firstOrNull { java.io.File(it, "gradlew").isFile }
         assertNotNull("Expected repository root containing gradlew", repoRoot)
 
-        val requiredScripts = listOf(
-            "gradlew", "scripts/advance_release_turn.sh", "scripts/await_release_turn.sh",
-            "scripts/setup_dev_env.sh", "scripts/promote_play_release.py", "scripts/sync_play_assets.py",
-            "scripts/test_promote_play_release.py", "scripts/test_sync_play_assets.py",
-            ".agents/skills/agent-commit-attribution/scripts/commit_as_agent.sh",
-            ".agents/skills/agent-commit-attribution/scripts/validate_commit_msg.sh"
-        )
-        val hasGit = java.io.File(repoRoot!!, ".git").exists()
-        val checkNonExec = hasGit && !System.getProperty("os.name").orEmpty().lowercase().contains("win")
-        for (relPath in requiredScripts) {
-            val f = java.io.File(repoRoot, relPath)
+        val root = repoRoot!!
+        val discoveredScripts = buildList {
+            add("gradlew")
+            java.io.File(root, "scripts").listFiles().orEmpty()
+                .filter { it.isFile && (it.extension == "sh" || it.extension == "py") }
+                .sortedBy { it.name }.forEach { add("scripts/${it.name}") }
+            java.io.File(root, ".agents/skills/agent-commit-attribution/scripts").listFiles().orEmpty()
+                .filter { it.isFile && it.extension == "sh" }
+                .sortedBy { it.name }.forEach { add(".agents/skills/agent-commit-attribution/scripts/${it.name}") }
+        }
+        assertTrue("Expected at least 10 repository scripts", discoveredScripts.size >= 10)
+        val hasGit = java.io.File(root, ".git").exists()
+        val checkExec = hasGit && !System.getProperty("os.name").orEmpty().lowercase().contains("win")
+        for (relPath in discoveredScripts) {
+            val f = java.io.File(root, relPath)
             assertTrue("Expected script to exist: $relPath", f.isFile)
-            if (checkNonExec) {
-                assertFalse("Expected 100644 non-executable mode (use sh/bash/python3): $relPath", f.canExecute())
-            }
+            if (checkExec) assertTrue("Expected 100755 executable mode: $relPath", f.canExecute())
         }
         if (hasGit) {
-            val proc = ProcessBuilder(listOf("git", "ls-files", "-s") + requiredScripts)
-                .directory(repoRoot).redirectErrorStream(true).start()
+            val proc = ProcessBuilder(listOf("git", "ls-files", "-s") + discoveredScripts)
+                .directory(root).redirectErrorStream(true).start()
             val indexOut = proc.inputStream.bufferedReader().readText()
             if (proc.waitFor() == 0 && indexOut.isNotBlank()) {
                 indexOut.lines().filter { it.isNotBlank() }.forEach { line ->
-                    assertTrue("Expected git mode 100644 (use sh/bash/python3): $line", line.startsWith("100644 "))
+                    assertTrue("Expected git mode 100755: $line", line.startsWith("100755 "))
                 }
             }
         }
+        val oversizedKt = java.io.File(root, "app/src").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .map { it.relativeTo(root).path to it.readLines().size }
+            .filter { it.second >= 500 }.toList()
+        assertTrue("All Kotlin files must stay < 500 lines, found: $oversizedKt", oversizedKt.isEmpty())
 
         // Verify DeviceDescriptorFetcher skips "UNKNOWN" in GetMetaInfo and preserves real /setup.xml serialNumber
         java.net.ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1")).use { server ->

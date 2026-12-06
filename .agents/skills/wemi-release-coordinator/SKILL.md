@@ -1,6 +1,6 @@
 ---
 name: wemi-release-coordinator
-description: 7-agent / 8-stage release review and Play Store promotion coordinator via RELEASE_SIGN_OFF.md, await_release_turn.sh, and advance_release_turn.sh.
+description: 7-agent / 8-stage release review and Play Store promotion coordinator via RELEASE_SIGN_OFF.md, parallel native Antigravity audits, and workflow_run CI chaining.
 ---
 
 # WeMi 7-Agent / 8-Stage Autonomous Release Coordinator (`wemi-release-coordinator`)
@@ -9,70 +9,49 @@ Use this skill whenever preparing, reviewing, advancing, monitoring, or promotin
 
 ---
 
-## 1. The 7-Agent / 8-Stage Release Ring
+## 1. Execution Model: Parallel Native Antigravity (Default) + Automated CI Stage 8
 
-Every Play Store release candidate traverses 7 review stages synchronized via [`RELEASE_SIGN_OFF.md`](../../../RELEASE_SIGN_OFF.md) on `origin/main`, followed by event-driven Stage 8 promotion to Google Play Closed testing (`alpha`):
+Every Play Store release candidate passes 6 specialist reviews recorded in [`RELEASE_SIGN_OFF.md`](../../../RELEASE_SIGN_OFF.md) (pre-`v40.0` history archived in [`RELEASE_SIGN_OFF_ARCHIVE.md`](../../../RELEASE_SIGN_OFF_ARCHIVE.md)), followed by single-command Stage 7 upload and automatic `workflow_run` Stage 8 promotion + tagging + post-rollout asset sync:
 
-1. **Stage 1 (Initiate) — `ux_and_cuj` (Antigravity UX & CUJ Agent)**:
-   - Verifies `versionCode` / `versionName` and `namespace = "org.suppressingfire.wemi"` in `app/build.gradle.kts` (plus matching top entry in `ReleaseHistoryCatalog.kt`), performs a **Stage 1 Obsolete UI & UX Cleanup Audit** across all phone, tablet, dialog, drawer, widget, and Android TV surfaces (removing dead/no-op toggles, leftover dev cards, redundant destructive controls, un-gated demo presets in Real LAN Mode, stale developer copy, and context-irrelevant UI controls), audits UX/accessibility/navigation/CUJs (`UX_DESIGN.md`, `UX_DESIGN_AND_EXPERIENCE.md`), updates `docs/user-guide/release-notes.md` & `play_store_assets/RELEASE_NOTES.txt` (do not create a root `RELEASE_NOTES.md`), runs `sh gradlew testDebugUnitTest --rerun-tasks lintDebug assembleDebug` and `PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/sync_play_assets.py validate-local`, and runs `bash scripts/advance_release_turn.sh initiate "<summary>"` (recording `SIGN_OFF_UX_AND_CUJ: SIGNED_OFF`, `RELEASE_STATUS: IN_REVIEW`, `CURRENT_TURN: discovery_and_grouping`, and pushing to `origin/main`).
-2. **Stage 2 (Review 1) — `discovery_and_grouping` (Antigravity Device Discovery & Room Grouping Agent)**:
-   - Audits SSDP/unicast discovery (`SsdpDiscoveryEngine.kt`, `DiscoveryCoordinator.kt`), Household Config Sync identity dedup & LAN discovery (`HouseholdSyncCoordinator.kt`, `HouseholdSyncCodec.kt`, `HouseholdSyncLanClient.kt`, `HouseholdSyncLanServer.kt`), 3-tier hardware identity matching (`DeviceEntity.matchesDiscovered` / `matchesDiscoveredDevice`), soft-AP SSID filtering (`isWemoDeviceSetupSsid`), `CamelCase` / specificity-ordered room inference (`normalizeDeviceNameForInference`, `inferRoomFromName`, `resolveDeviceRoomAssignment` in `DeviceEntities.kt` & `RoomAndCategoryRules.kt`), and live Step 2 on-device hardware rules capability detection, in-place `rules.db` mutation, automatic clock sync, solar `LOCATIONINFO`, backup restore & anti-brick validation (`HardwareRulesClient.kt`, `HardwareRulesWriteEngine.kt`, `HardwareRulesDbMutator.kt`, `HardwareRulesDbCodec.kt`, `HardwareRulesSafetyValidator.kt`, `HardwareRulesCoordinator.kt`).
-   - Runs `sh gradlew testDebugUnitTest --tests org.suppressingfire.wemi.ExampleUnitTest --tests org.suppressingfire.wemi.SkuAndCryptoTest --tests org.suppressingfire.wemi.SoapAndSelfHealingTest --tests org.suppressingfire.wemi.RepositorySelfHealingTest --tests org.suppressingfire.wemi.DiscoveryAndGroupingIntegrationTest --tests org.suppressingfire.wemi.StartupReconnectResilienceTest --tests org.suppressingfire.wemi.ChromeOsArcVmDiscoveryTest --tests org.suppressingfire.wemi.HardwareRulesTest --tests org.suppressingfire.wemi.HardwareRulesMutationTest --tests org.suppressingfire.wemi.HardwareRulesE2ETest --tests org.suppressingfire.wemi.HouseholdSyncTest --tests org.suppressingfire.wemi.HouseholdSyncE2ETest`.
-   - Advances turn: `bash scripts/advance_release_turn.sh sign_off discovery_and_grouping "<verification summary>"` (setting `CURRENT_TURN: telemetry_and_debugging`).
-3. **Stage 3 (Review 2) — `telemetry_and_debugging` (Antigravity Telemetry & Debugging Agent)**:
-   - Audits `10.22.22.1` zero-cloud provisioning diagnostics (`SetupDiagnostics.kt`, `TelemetryRedactor.kt`, `ProvisionerClient.kt`, `SetupApProber.kt`, `ProvisionDebugPanel.kt`), live SOAP packet log export (`MoreScreen.kt` & `MoreControlAndLogCards.kt`), unified inline switch diagnostics (`DeviceDiagnosticsDrawer.kt`), `BuildConfig`-version-stamped privacy-redacted `wemi-telemetry-latest.txt` export (`TelemetryFileExporter`), cloud-backup exclusion (`backup_rules.xml` & `data_extraction_rules.xml`), and zero Wi-Fi password leakage (`plainLen`/`encLen` only).
-   - Performs a **Documentation Audit & User-Guide Review** via [`wemi-doc-audit-and-review`](../wemi-doc-audit-and-review/SKILL.md): audits `USER_GUIDE.md`, `docs/README.md`, `docs/user-guide/*.md`, owned telemetry docs, `play_store_assets/DATA_SAFETY_GUIDE.md`, `play_store_assets/PRIVACY_POLICY.md`, and editable shared skills against live code for stale behavior/labels, missing major-feature guides, plain-English readability, and broken relative links, updating editable/owned docs and reporting any drift in peer-owned read-only specs without editing them.
-   - Runs `sh gradlew testDebugUnitTest --tests org.suppressingfire.wemi.GenaProvisioningAndRulesTest --tests org.suppressingfire.wemi.ProvisioningAndGenaCujE2ETest --tests org.suppressingfire.wemi.TelemetryDiagnosticsTest --tests org.suppressingfire.wemi.SecurityAndPrivacyHardeningTest --tests org.suppressingfire.wemi.LicenseAndBrandGovernanceTest` and `PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/sync_play_assets.py validate-local`.
-   - Advances turn: `bash scripts/advance_release_turn.sh sign_off telemetry_and_debugging "<verification summary>"` (setting `CURRENT_TURN: security_and_privacy`).
-4. **Stage 4 (Review 3) — `security_and_privacy` (Antigravity Security & Privacy Agent; see [`wemi-security-and-privacy`](../wemi-security-and-privacy/SKILL.md) & [`security-and-privacy`](../security-and-privacy/SKILL.md))**:
-   - Audits Android manifest permissions, exported IPC components (`AndroidManifest.xml`, `widget/`), `PendingIntent` safety, `FileProvider` scopes, local-LAN SSRF/CRLF/DoS/GENA spoofing & Household Sync PAKE/crypto bounds (`LanHttpClient.kt`, `LanEndpointPolicy.kt`, `SsdpDiscoveryEngine.kt`, `GenaSubscriptionManager.kt`, `HouseholdSyncLanServer.kt`, `HouseholdSyncLanClient.kt`, `HouseholdSyncCrypto.kt`), untrusted XML/ZIP/JSON/SQLite `rules.db` parsing (`StrictJsonCodec.kt`, `HardwareRulesDbCodec.kt`, `HardwareRulesDbMutator.kt`, `HardwareRulesSafetyValidator.kt`, `HardwareRulesBackupStore.kt`), Wi-Fi credential lifecycle (`ProvisionApDialog.kt`, `PasswordCrypto.kt`), backup/Privacy-Policy/Data-Safety parity (`backup_rules.xml`, `data_extraction_rules.xml`, `PRIVACY_POLICY.md`, `DATA_SAFETY_GUIDE.md`), telemetry export minimization & reset erasure (`SetupDiagnostics.kt`, `TelemetryRedactor.kt`, `SwitchRepository.kt`), and CI/CD secret & supply-chain security (`.github/workflows/android-ci.yml`, `.github/workflows/android-build-and-release.yml`, `.github/workflows/play-store-promote.yml`) against [`SECURITY_AND_PRIVACY.md`](../../../SECURITY_AND_PRIVACY.md).
-   - Runs `sh gradlew testDebugUnitTest --tests org.suppressingfire.wemi.SecurityAndPrivacyHardeningTest --tests org.suppressingfire.wemi.HouseholdSyncSecurityTest --tests org.suppressingfire.wemi.HouseholdSyncTest --tests org.suppressingfire.wemi.StartupReconnectResilienceTest --tests org.suppressingfire.wemi.ExampleUnitTest --tests org.suppressingfire.wemi.SkuAndCryptoTest --tests org.suppressingfire.wemi.RuleAndTransportTest --tests org.suppressingfire.wemi.HardwareRulesTest --tests org.suppressingfire.wemi.HardwareRulesMutationTest --tests org.suppressingfire.wemi.GenaProvisioningAndRulesTest --tests org.suppressingfire.wemi.TelemetryDiagnosticsTest --tests org.suppressingfire.wemi.HomeScreenWidgetTest --tests org.suppressingfire.wemi.LicenseAndBrandGovernanceTest` and `PYTHONDONTWRITEBYTECODE=1 python3 -W default -m unittest discover -s scripts -p "test_*.py" -v`.
-   - Advances turn: `bash scripts/advance_release_turn.sh sign_off security_and_privacy "<verification summary>"` (setting `CURRENT_TURN: code_quality_and_testing`).
-5. **Stage 5 (Review 4) — `code_quality_and_testing` (Antigravity Code Quality & End-to-End Testing Agent)**:
-   - Audits file modularity & readability (`.agents/skills/android-code-modularization/SKILL.md`), Wi-Fi socket binding (`wifiSocketFactory`), SQLite/GENA/coroutine lifecycle cleanup, zero production & test compiler warnings (`junit4.v2`), and `gradlew` & script non-executable git modes (`100644`, invoked via `sh`/`bash`/`python3`).
-   - Runs the full release gate: `sh gradlew testDebugUnitTest --rerun-tasks lintDebug assembleDebug` (`v42.0` / `versionCode = 43` baseline: `166+` unit, protocol, hardware-rules, household-sync, security, startup-reconnect, widget, telemetry, governance, ChromeOS ARCVM, and Compose E2E tests across `32+` suites).
-   - Advances turn: `bash scripts/advance_release_turn.sh sign_off code_quality_and_testing "<verification summary>"` (setting `CURRENT_TURN: license_governance`).
-6. **Stage 6 (Review 5) — `license_governance` (Antigravity License & Brand Governance Agent)**:
-   - Audits root `LICENSE` (**MIT License**) parity with `MoreScreen.kt` (`open_source_licenses_card`, `mit_license_text_surface`, and `third_party_notices_surface`), permissive-only dependency allowlist (`gradle/libs.versions.toml` & `app/build.gradle.kts` with `includeInApk = false`), `org.suppressingfire.wemi` package/filename hygiene, and Play Store trademark boundaries (`LICENSE_GOVERNANCE.md`).
-   - Runs `sh gradlew testDebugUnitTest --tests org.suppressingfire.wemi.LicenseAndBrandGovernanceTest`.
-   - Advances turn: `bash scripts/advance_release_turn.sh sign_off license_governance "<verification summary>"` (setting `RELEASE_STATUS: AWAITING_FINAL_CONCLUSION` and `CURRENT_TURN: ux_and_cuj`).
-7. **Stage 7 (Conclude & Upload) — `ux_and_cuj` (Antigravity UX & CUJ Agent)**:
-   - Verifies all 6 review stages are `SIGNED_OFF` in `RELEASE_SIGN_OFF.md`, confirms `docs/user-guide/release-notes.md` & `play_store_assets/RELEASE_NOTES.txt` completeness, runs final `sh gradlew testDebugUnitTest --rerun-tasks lintDebug assembleDebug`, runs `bash scripts/advance_release_turn.sh conclude "<summary>"` (setting `RELEASE_STATUS: APPROVED_FOR_PLAY_STORE`, `CURRENT_TURN: NONE`, `FINAL_RELEASE_SHA`, and `CONCLUDED_AT`, and pushing to `origin/main`), triggers `gh workflow run android-build-and-release.yml --ref main -f action=upload-to-play -f track=internal` to build, sign, and upload the `.aab` to Google Play **Internal testing**, waits for the upload run to finish cleanly, and then triggers Stage 8 (`gh workflow run play-store-promote.yml --ref main -f mode=auto-promote`).
-8. **Stage 8 (Promote & Asset Sync) — `app_promoter` (Antigravity App Promoter Agent — GitHub Actions; see [`wemi-app-promoter`](../wemi-app-promoter/SKILL.md))**:
-   - Runs via [`.github/workflows/play-store-promote.yml`](../../../.github/workflows/play-store-promote.yml) (dispatched right after Stage 7's `android-build-and-release.yml` upload succeeds, and also wired on `push` to `main` touching `app/build.gradle.kts` or `RELEASE_SIGN_OFF.md` at zero Antigravity LLM quota cost).
-   - Validates via [`scripts/promote_play_release.py`](../../../scripts/promote_play_release.py) (`auto-promote`) that `versionCode` increased when triggered solely by `app/build.gradle.kts`, `RELEASE_SIGN_OFF.md` has `RELEASE_STATUS: APPROVED_FOR_PLAY_STORE`, and Google Play `internal` holds a newer build than `alpha` matching `current_version_code`, `previous_version_code`, or `RELEASE_SIGN_OFF.md` `VERSION_CODE` (polling briefly for Play processing), then promotes `internal` → `alpha` (Closed testing) with `play_store_assets/RELEASE_NOTES.txt` fallback.
-   - Records `RELEASE_STATUS` (`PROMOTED_TO_CLOSED_TESTING` for `alpha`, or track-derived status), `SIGN_OFF_APP_PROMOTER: PROMOTED`, `PROMOTED_VERSION_CODE`, `PROMOTED_TRACK`, and `PROMOTED_AT` via `bash scripts/advance_release_turn.sh promote ... --from-track <from> --track <to>` (`Agent: Antigravity App Promoter Agent (app_promoter)`).
-   - After `mode=release-status` confirms the promoted build reached `RELEASE_LIFECYCLE_STATE_PUBLISHED` on `alpha`, runs [`scripts/sync_play_assets.py`](../../../scripts/sync_play_assets.py) (`mode=sync-assets`, decoupled from promotion via `sync_store_assets=false` default so edits never collide in Play review) to idempotently sync changed Store Listing copy (`play_store_assets/STORE_LISTING.md`, `<= 30 / 80 / 4000` chars) and all 7 PNG slots (`16` PNGs), verifies `mode=diff-assets` (`IN SYNC`) and post-sync rollout, and only then sends the `[Antigravity Agent]` completion email.
-   - Manual / on-demand fallback: `gh workflow run android-build-and-release.yml --ref main -f action=build-and-verify` (verify signed `.aab`), `-f action=upload-to-play -f track=internal` (upload `.aab`), `gh workflow run play-store-promote.yml -f mode=list-tracks` (read-only), `-f mode=release-status -f to_track=alpha -f version_code=<vc>`, `-f mode=diff-assets` (read-only Play asset diff), `-f mode=sync-assets` (post-rollout asset sync), `-f mode=auto-promote`, or `-f mode=promote -f from_track=internal -f to_track=alpha`.
+1. **Stage 1 (Initiate) — `ux_and_cuj`**:
+   - Verifies `versionCode`/`versionName` & `namespace = "org.suppressingfire.wemi"` in `app/build.gradle.kts` (plus matching top entry in `ReleaseHistoryCatalog.kt`), performs the Stage 1 Obsolete UI & UX Cleanup Audit against `UX_DESIGN.md` & `UX_DESIGN_AND_EXPERIENCE.md`, updates `docs/user-guide/release-notes.md` & `play_store_assets/RELEASE_NOTES.txt`, regenerates Play screenshots via `java scripts/GeneratePlayStoreAssets.java` when visuals changed, runs `./gradlew testDebugUnitTest --rerun lintDebug assembleDebug`, `PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/sync_play_assets.py validate-local`, and `PYTHONDONTWRITEBYTECODE=1 python3 -W default scripts/check_repo_hygiene.py`, and runs `./scripts/advance_release_turn.sh initiate "<summary>"`.
+2. **Stages 2–6 (Parallel Specialist Fan-Out — Preferred)**:
+   - Launch read-only audits for all 5 specialists **in parallel** via `/swarm` or `invoke_subagent` against the same candidate commit (scoping diffs cleanly via `git diff v<prev>..HEAD`):
+     - **Stage 2 (`discovery_and_grouping`)**: SSDP/unicast discovery, mesh reconnect, 3-tier identity, room grouping, soft-AP shielding, Household Sync dedup/pairing, and Step 2 hardware rules safety/schema guards + Stage 2 test suites.
+     - **Stage 3 (`telemetry_and_debugging`)**: `10.22.22.1` diagnostics, 5-section default redaction, zero Wi-Fi password leakage, backup exclusions, reset erasure, and [`wemi-doc-audit-and-review`](../wemi-doc-audit-and-review/SKILL.md) behavioral/copy accuracy + Stage 3 tests.
+     - **Stage 4 (`security_and_privacy`)**: Manifest permissions, non-exported widget IPC, LAN/SPAKE2 bounds, untrusted SQLite `rules.db` guards, credential lifecycle, Privacy Policy/Data Safety parity, and SHA-pinned CI supply chain + Stage 4 Kotlin & Python tests.
+     - **Stage 5 (`code_quality_and_testing`)**: Modularity (`< 500L` enforced by `ExampleUnitTest.kt` & `scripts/check_repo_hygiene.py`), Wi-Fi socket binding, lifecycle cleanup, zero production & test warnings, `100755` executable scripts, and full `./gradlew testDebugUnitTest --rerun lintDebug assembleDebug`.
+     - **Stage 6 (`license_governance`)**: MIT `LICENSE` ↔ `MoreScreen.kt` parity, permissive dependency allowlists (`gradle/libs.versions.toml`, `scripts/requirements-play.txt`), `org.suppressingfire.wemi` hygiene, and `"WeMo"` trademark boundaries + `LicenseAndBrandGovernanceTest`.
+   - **Single-Source Version Policy**: Do **not** commit boilerplate version/test-count stamp updates to specialist specs/skills or append zero-findings audit entries to `IMPLEMENTED.md` when a domain had no behavioral changes.
+   - **Atomic Ledger Recording**: Once all 5 parallel audits pass, record all 5 sign-offs in one commit:
+     ```bash
+     ./scripts/advance_release_turn.sh record_parallel_reviews --reviews-file - --verified "166/166 Kotlin, 48/48 Python, lint & hygiene clean" <<'EOF'
+     {
+       "discovery_and_grouping": "<concise Stage 2 summary>",
+       "telemetry_and_debugging": "<concise Stage 3 summary>",
+       "security_and_privacy": "<concise Stage 4 summary>",
+       "code_quality_and_testing": "<concise Stage 5 summary>",
+       "license_governance": "<concise Stage 6 summary>"
+     }
+     EOF
+     ```
+     *(If any specialist finds a bug, land the fix commit first, re-run verification, then record sign-offs.)*
+3. **Stage 7 (Conclude & Single-Command Upload) — `ux_and_cuj`**:
+   - Confirm all 6 stages are `SIGNED_OFF`, run final `./gradlew testDebugUnitTest --rerun lintDebug assembleDebug` if code changed during Stages 2–6, run `./scripts/advance_release_turn.sh conclude "<summary>"`, and dispatch **one** GitHub Actions upload:
+     ```bash
+     gh workflow run android-build-and-release.yml --ref main -f action=upload-to-play -f track=internal
+     ```
+4. **Stage 8 (Fully Automated via `workflow_run`) — `app_promoter` ([`wemi-app-promoter`](../wemi-app-promoter/SKILL.md))**:
+   - Triggered automatically when `Build & Release Android App` succeeds (`workflow_run` in `.github/workflows/play-store-promote.yml`) with zero Antigravity polling:
+     1. `play-store`: promotes `internal` → `alpha` (Closed testing).
+     2. `record-sign-off`: updates `RELEASE_SIGN_OFF.md` (`PROMOTED_TO_CLOSED_TESTING`), pushes Git tag `v<X.0>`, and publishes a GitHub Release attaching R8 `mapping.txt`.
+     3. `post-rollout-sync`: waits inside GitHub Actions for `RELEASE_LIFECYCLE_STATE_PUBLISHED`, runs idempotent `sync-assets`, verifies `diff-assets`, and confirms post-sync publish status.
 
 ---
 
-## 2. Quota-Safe Background Wakeup Workflow (Zero Idle Quota Drain)
+## 2. Legacy Serial Multi-Conversation Fallback & Quota Guard
 
-> [!IMPORTANT]
-> **5-Hour Quota Protection Rules (Mandatory)**:
-> 1. **Never poll `24/7` between releases**: Do **NOT** arm `scripts/await_release_turn.sh` when `RELEASE_STATUS` is `APPROVED_FOR_PLAY_STORE`, `PROMOTED_TO_CLOSED_TESTING`, or `AWAITING_UX_INITIATION` (`CURRENT_TURN: NONE`), and never poll for event-driven Stage 8 (`app_promoter`). Non-daemon `run_command` tasks hit `exebox`'s `9m50s` ceiling and wake the full LLM conversation on every timeout!
-> 2. **Never re-arm after signing off your stage**: Once your role has recorded `SIGNED_OFF` for the current `(RELEASE_VERSION, ROUND_NUMBER)`, **end your turn immediately without re-arming `await_release_turn.sh`**.
-> 3. **Honor `[QUOTA GUARD] DO NOT RE-ARM`**: Whenever `await_release_turn.sh` prints `[QUOTA GUARD] DO NOT RE-ARM`, stop immediately and wait for the next user prompt.
-> 4. **Rotate Conversations at `>= 400` Steps**: Check `/home/antigravity/.gemini/usage/agy-usage --check-self`. Multi-day `1,000+`-step conversations cost `3.5x–5.0x` quota per turn; start a fresh specialist conversation for each new release cycle.
-
-### Step 1: Arm Your Turn Watcher *Only* During an Active `IN_REVIEW` Round While `PENDING`
-When a release review round is actively `IN_REVIEW` and your stage (Stages 2–6) is still `PENDING`, launch [`scripts/await_release_turn.sh`](../../../scripts/await_release_turn.sh) (`WaitMsBeforeAsync: 5000`, `15`s poll interval, `510`s exebox-safe window, max `2` upstream waits):
-```bash
-# Only while RELEASE_STATUS == IN_REVIEW and your SIGN_OFF_<ROLE> == PENDING:
-bash scripts/await_release_turn.sh <your_role> 15 510
-```
-If no release is `IN_REVIEW`, your role already `SIGNED_OFF`, or `<your_role>` is `app_promoter`, `await_release_turn.sh` exits in `<1s` within `WaitMsBeforeAsync` and prints `[QUOTA GUARD] DO NOT RE-ARM`.
-
-### Step 2: Execute Your Turn & Stop Cleanly After Sign-Off
-When `scripts/await_release_turn.sh <your_role>` activates your turn:
-1. Pull the latest `origin/main`:
-   ```bash
-   git pull --rebase origin main
-   ```
-2. Perform your domain audit and run your required Gradle verification tests. If committing any domain fixes during your turn, follow [`agent-commit-attribution`](../agent-commit-attribution/SKILL.md) — write for a human reader in plain English (what changed and why, no symbol dumps or semicolon chains) via `bash .agents/skills/agent-commit-attribution/scripts/commit_as_agent.sh <your_role> "<plain-English subject>" "<short plain-English bullets>" --verified "<brief checks>"`.
-3. Record your sign-off and hand off `CURRENT_TURN` to the next agent in the ring with a short 1–2 sentence plain-English summary (avoid dumping long symbol lists into the commit message):
-   ```bash
-   bash scripts/advance_release_turn.sh sign_off <your_role> "<short plain-English summary of what passed>" --verified "<e.g., 134/134 tests passing, lint clean, debug APK builds>"
-   ```
-4. **End your turn cleanly** — do **not** re-arm `await_release_turn.sh` once your stage is `SIGNED_OFF`! If `/home/antigravity/.gemini/usage/agy-usage --check-self` reports `ROTATE_RECOMMENDED` or `ROTATE_URGENT` (`>= 400` steps), advise starting a fresh conversation for the next release.
+Only use [`scripts/await_release_turn.sh`](../../../scripts/await_release_turn.sh) if manually running separate specialist conversations sequentially:
+1. Arm `./scripts/await_release_turn.sh <your_role> 15 510` (`WaitMsBeforeAsync: 5000`) **only** when `RELEASE_STATUS: IN_REVIEW` and your stage is `PENDING` — never between releases, never after `SIGNED_OFF`, and never for `app_promoter`.
+2. `./scripts/advance_release_turn.sh sign_off <your_role> "<summary>"` enforces `RELEASE_STATUS == IN_REVIEW`, `CURRENT_TURN == <your_role>` (unless `--parallel`), and a clean working tree (unless `--allow-dirty`).
+3. Honor `[QUOTA GUARD] DO NOT RE-ARM` immediately and rotate conversations at `>= 400` steps (`/home/antigravity/.gemini/usage/agy-usage --check-self`).

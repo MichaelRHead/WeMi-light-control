@@ -2289,18 +2289,15 @@ public class GeneratePlayStoreAssets {
 
         BufferedImage p1 = renderPhone1Devices(1080, 1920);
         saveImage(p1, "play_store_assets/screenshots/phone/phone_1_devices_and_power_rings.png", "PNG");
-        saveImage(p1, "play_store_assets/screenshots/screenshot_1_devices_teal.png", "PNG");
 
         BufferedImage p2 = renderPhone2SsdpScanner(1080, 1920);
         saveImage(p2, "play_store_assets/screenshots/phone/phone_2_ssdp_network_scanner.png", "PNG");
 
         BufferedImage p3 = renderPhone3DimmerControl(1080, 1920);
         saveImage(p3, "play_store_assets/screenshots/phone/phone_3_inline_dimmer_control.png", "PNG");
-        saveImage(p3, "play_store_assets/screenshots/screenshot_2_dimmer_control.png", "PNG");
 
         BufferedImage p4 = renderPhone4RulesAndMore(1080, 1920);
         saveImage(p4, "play_store_assets/screenshots/phone/phone_4_local_rules_and_upnp_log.png", "PNG");
-        saveImage(p4, "play_store_assets/screenshots/screenshot_3_rules_and_upnp.png", "PNG");
 
         BufferedImage t7_1 = renderTabletDashboard(1200, 1920);
         saveImage(t7_1, "play_store_assets/screenshots/tablet_7_inch/tablet7_1_devices_dashboard.png", "PNG");
