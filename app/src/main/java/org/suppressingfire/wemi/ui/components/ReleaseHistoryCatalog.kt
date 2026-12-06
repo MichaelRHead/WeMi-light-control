@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v43.0",
+        releaseDate = "Dec 6, 2026",
+        headline = "Internal Toolchain & Build Automation Improvements",
+        summary = "Upgraded our internal CI, release verification, and Google Play delivery pipeline with automated hygiene and link checks, version-bump-immune build caching, parallel multi-domain release reviews, permanent release tagging with R8 crash-mapping archives, and zero-polling post-rollout Play Store syncing—keeping the app itself lean, fast, and unchanged on your devices."
+    ),
+    ReleaseHistoryEntry(
         version = "v42.0",
         releaseDate = "Dec 5, 2026",
         headline = "Cleaner, Uncluttered Switch Cards",

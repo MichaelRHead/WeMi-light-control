@@ -4,16 +4,17 @@
 
 Welcome to the official user-facing **Release Notes** for **WeMi Light Control** (`com.aistudio.wemiswitch.kxpqzr`) on Google Play for Android Phones, Tablets, Chromebooks (ChromeOS), and Android TV.
 
-Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v42.0`**) all the way back to **`v1.0`**.
+Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v43.0`**) all the way back to **`v1.0`**.
 
 For step-by-step instructions on using any feature mentioned below, visit the **[WeMi Light Control User Guide (`USER_GUIDE.md`)](../../USER_GUIDE.md)**.
 
 ---
 
-## Quick Release Summary (`v1.0` → `v42.0`)
+## Quick Release Summary (`v1.0` → `v43.0`)
 
 | Version | Play Store `versionCode` | Release Date | Headline User-Facing Additions |
 | :--- | :---: | :--- | :--- |
+| **[`v43.0`](#version-430-versioncode--44--december-6-2026)** | `44` | Dec 6, 2026 | **Internal Toolchain & Build Automation Improvements**: Automated CI repository hygiene checks, faster cached builds, permanent Git release tags with archived R8 crash mappings, and zero-polling Google Play promotion and asset syncing (no user-facing UI changes) |
 | **[`v42.0`](#version-420-versioncode--43--december-5-2026)** | `43` | Dec 5, 2026 | **Cleaner, Uncluttered Switch Cards**: Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, replacing offline latency tags with a crisp **`Not Detected`** badge while keeping on-demand **`Ping RTT`** and SOAP telemetry inside each switch's expanded drawer |
 | **[`v41.0`](#version-410-versioncode--42--november-29-2026)** | `42` | Nov 29, 2026 | **Crisp Unified App Icons, Native Theme & Build/CI Polish**: Replaced legacy launcher icons and compressed foreground imagery with lossless Ocean Teal artwork and crisp anti-aliased icons across all Android versions and screen densities (`API 24+`), introduced the native `Theme.WeMiLightControl` theme, retired remaining legacy build/resource boilerplate, added automated Android CI checks, and modernized all Compose UI test suites (`junit4.v2`) to zero compiler warnings |
 | **[`v40.0`](#version-400-versioncode--41--november-29-2026)** | `41` | Nov 29, 2026 | **Mesh Wi-Fi Startup & Resume Reconnect Resilience + Modernized Compose & Build Stack**: Reconnects switches reliably at startup and after returning from background on busy 2.4 GHz mesh networks (ARP/SYN-safe timeouts, 3-burst SSDP with non-Belkin filtering, targeted `/24` subnet sweeps for missing switches, lightweight startup fetches, instant GENA recovery) alongside Jetpack Compose BOM `2026.06.01`, Material 3 `1.4.0`, Activity Compose `1.13.0`, Lifecycle `2.10.0`, and Gradle `9.9.3` / AGP `9.5.3` / KSP `2.3.14` |
@@ -58,6 +59,12 @@ For step-by-step instructions on using any feature mentioned below, visit the **
 ---
 
 ## Release-by-Release Highlights (Newest to Oldest)
+
+### Version 43.0 (`versionCode = 44`) — December 6, 2026
+- **Internal Toolchain, CI & Release Automation Improvements**: Modernized our build, testing, and Google Play release pipeline behind the scenes—adding automated repository hygiene, Markdown link, and modularity checks on every push, version-bump-immune Gradle and Robolectric caching, parallel multi-domain release audits, permanent `v<X.0>` GitHub Releases with archived R8 crash-mapping symbols, and hands-free post-rollout Play Store asset synchronization.
+- **Unchanged Lean Local-LAN Experience**: Keeps all `v42.0` features—uncluttered switch cards, crisp unified icons, mesh Wi-Fi reconnect resilience, live On-Device Switch Rules, zero-cloud Household Config Sync, Home Screen widgets, Chromebook support, and Android TV (`wemi TV`)—running identically with zero added runtime footprint.
+
+---
 
 ### Version 42.0 (`versionCode = 43`) — December 5, 2026
 - **Cleaner, Uncluttered Switch Cards Across Every Form Factor**: Removed the per-switch latency badges (`Active • XXms` / `Offline • Timeout` with pulsing dots and signal bars) on phones, tablets, Chromebooks, and Android TV (`wemi TV`), and dropped the average-latency suffix from room group subtitles so switch rows stay calm, scannable, and cleanly aligned on a single line.
