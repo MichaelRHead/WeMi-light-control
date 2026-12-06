@@ -693,10 +693,19 @@ def run_release_status(
     version_code: str | None = None,
     poll_attempts: int = 1,
     poll_interval_sec: float = 30.0,
+    initial_delay_sec: float = 0.0,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
     """Read live Play release lifecycle states (in review / published / etc.) without an edit."""
     attempts = max(1, int(poll_attempts))
+    delay = max(0.0, float(initial_delay_sec))
+    if delay > 0.0:
+        print(
+            f"Waiting {delay:g}s before polling track '{track}' lifecycle (quota-friendly delay)...",
+            flush=True,
+        )
+        sleep_fn(delay)
+
     releases: list[dict[str, Any]] = []
     matched: dict[str, Any] | None = None
     lifecycle_state = ""
@@ -705,12 +714,16 @@ def run_release_status(
         try:
             releases = client.list_track_releases(track)
         except PlayApiError as exc:
-            if exc.status_code in TRANSIENT_HTTP_STATUS_CODES and attempt < attempts:
+            is_quota_error = exc.status_code == 403 and "quota" in str(exc).lower()
+            if (exc.status_code in TRANSIENT_HTTP_STATUS_CODES or is_quota_error) and attempt < attempts:
+                backoff = max(float(poll_interval_sec), 600.0) if is_quota_error else float(poll_interval_sec)
+                reason = "Play API quota limit (HTTP 403)" if is_quota_error else f"transient Google Play HTTP {exc.status_code}"
                 print(
-                    f"Attempt {attempt}/{attempts}: transient Google Play HTTP {exc.status_code} "
-                    f"while checking track '{track}' lifecycle; retrying in {poll_interval_sec:g}s..."
+                    f"Attempt {attempt}/{attempts}: {reason} "
+                    f"while checking track '{track}' lifecycle; backing off {backoff:g}s...",
+                    flush=True,
                 )
-                sleep_fn(poll_interval_sec)
+                sleep_fn(backoff)
                 continue
             raise
         matched = select_release_summary(releases, requested_version_code=version_code)
@@ -720,12 +733,13 @@ def run_release_status(
         if attempt < attempts:
             print(
                 f"Attempt {attempt}/{attempts}: track '{track}' versionCode={version_code or 'latest'} "
-                f"state={lifecycle_state or 'UNKNOWN'}; retrying in {poll_interval_sec:g}s..."
+                f"state={lifecycle_state or 'UNKNOWN'}; retrying in {poll_interval_sec:g}s...",
+                flush=True,
             )
             sleep_fn(poll_interval_sec)
 
     md = format_release_status_markdown(client.package_name, track, releases)
-    print(md)
+    print(md, flush=True)
     write_step_summary(md)
 
     matched_codes = extract_release_summary_version_codes(matched) if matched else []
@@ -1042,6 +1056,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     status_parser.add_argument("--poll-attempts", type=int, default=1)
     status_parser.add_argument("--poll-interval-sec", type=float, default=30.0)
     status_parser.add_argument(
+        "--initial-delay-sec",
+        type=float,
+        default=0.0,
+        help="Optional initial sleep in seconds before the first lifecycle query (reduces Play API quota usage).",
+    )
+    status_parser.add_argument(
         "--fail-on-not-approved",
         action="store_true",
         help="Exit non-zero if Google Play reports RELEASE_LIFECYCLE_STATE_NOT_APPROVED.",
@@ -1146,7 +1166,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         creds_path = Path(raw_creds)
         client_email = validate_service_account_file(creds_path)
-        print(f"Authenticated as service account: {client_email}")
+        print(f"Authenticated as service account: {client_email}", flush=True)
         session = build_authorized_session(creds_path)
         client = PlayPublisherClient(args.package_name, session=session)
 
@@ -1166,6 +1186,7 @@ def main(argv: list[str] | None = None) -> int:
                 version_code=version_code,
                 poll_attempts=args.poll_attempts,
                 poll_interval_sec=args.poll_interval_sec,
+                initial_delay_sec=args.initial_delay_sec,
             )
             write_github_output(
                 output_path,

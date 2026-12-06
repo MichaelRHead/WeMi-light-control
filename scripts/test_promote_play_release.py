@@ -1107,6 +1107,47 @@ class PromotePlayReleaseTests(unittest.TestCase):
             self.assertEqual(rc_timeout, 1)
             self.assertIn("did not reach a terminal lifecycle state", stderr_timeout.getvalue())
 
+    def test_run_release_status_initial_delay_and_http_403_quota_backoff(self) -> None:
+        session = FakeSession(
+            [
+                (
+                    "GET",
+                    "/tracks/alpha/releases",
+                    FakeResponse(403, {"error": {"message": "Listing releases quota exceeded."}}),
+                ),
+                (
+                    "GET",
+                    "/tracks/alpha/releases",
+                    FakeResponse(
+                        200,
+                        {
+                            "releases": [
+                                {
+                                    "track": "alpha",
+                                    "releaseName": "43.0",
+                                    "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_PUBLISHED",
+                                    "activeArtifacts": [{"versionCode": "44"}],
+                                }
+                            ]
+                        },
+                    ),
+                ),
+            ]
+        )
+        client = mod.PlayPublisherClient(mod.DEFAULT_PACKAGE_NAME, session=session)
+        sleeps: list[float] = []
+        result = mod.run_release_status(
+            client,
+            track="alpha",
+            version_code="44",
+            poll_attempts=3,
+            poll_interval_sec=480.0,
+            initial_delay_sec=300.0,
+            sleep_fn=sleeps.append,
+        )
+        self.assertTrue(result["is_published"])
+        self.assertEqual(sleeps, [300.0, 600.0])
+
 
 if __name__ == "__main__":
     unittest.main()

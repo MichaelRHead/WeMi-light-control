@@ -92,12 +92,12 @@ on:
         type: boolean
         default: true
       poll_attempts:
-        description: "Optional poll attempts for release-status / wait-and-sync-assets (blank = 1 for release-status, 35 for wait-and-sync-assets)"
+        description: "Optional poll attempts for release-status / wait-and-sync-assets (blank = 1 for release-status, 8 for wait-and-sync-assets)"
         required: false
         type: string
         default: ""
       poll_interval_sec:
-        description: "Optional seconds between polls for release-status / wait-and-sync-assets (blank = 30 for release-status, 120 for wait-and-sync-assets)"
+        description: "Optional seconds between polls for release-status / wait-and-sync-assets (blank = 30 for release-status, 480 for wait-and-sync-assets)"
         required: false
         type: string
         default: ""
@@ -131,6 +131,7 @@ jobs:
     env:
       PYTHONWARNINGS: default
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -229,17 +230,29 @@ jobs:
             python3 scripts/promote_play_release.py "${args[@]}"
           elif [ "$MODE" = "wait-and-sync-assets" ]; then
             echo "promoted=false" >> "$GITHUB_OUTPUT"
+            DIFF_OUT="$(mktemp "${RUNNER_TEMP}/play-diff-XXXXXX.out")"
             STATUS_OUT="$(mktemp "${RUNNER_TEMP}/play-status-XXXXXX.out")"
             SYNC_OUT="$(mktemp "${RUNNER_TEMP}/play-sync-XXXXXX.out")"
-            trap 'rm -f "$STATUS_OUT" "$SYNC_OUT"' EXIT
+            trap 'rm -f "$DIFF_OUT" "$STATUS_OUT" "$SYNC_OUT"' EXIT
+
+            pre_diff_args=(--credentials "$KEY_FILE" --github-output "$DIFF_OUT" diff-assets --language "$NOTES_LANG")
+            if [ -n "$ASSET_TYPES" ]; then
+              pre_diff_args+=(--image-types "$ASSET_TYPES")
+            fi
+            python3 scripts/sync_play_assets.py "${pre_diff_args[@]}"
+            PRE_IN_SYNC="$(awk -F= '$1=="assets_in_sync"{print $2}' "$DIFF_OUT" | tail -n 1)"
+            if [ "$PRE_IN_SYNC" = "true" ]; then
+              echo "Play Store listing and graphics already match local assets; skipping release-status wait."
+              exit 0
+            fi
 
             status_args=(
               --credentials "$KEY_FILE"
               --github-output "$STATUS_OUT"
               release-status
               --track "$TO_TRACK"
-              --poll-attempts "${INPUT_POLL_ATTEMPTS:-35}"
-              --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-120}"
+              --poll-attempts "${INPUT_POLL_ATTEMPTS:-8}"
+              --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-480}"
               --fail-on-not-approved
               --fail-on-timeout
             )
@@ -279,8 +292,9 @@ jobs:
                 --credentials "$KEY_FILE"
                 release-status
                 --track "$TO_TRACK"
-                --poll-attempts 15
-                --poll-interval-sec 60
+                --initial-delay-sec 60
+                --poll-attempts 3
+                --poll-interval-sec 180
                 --fail-on-not-approved
               )
               if [ -n "$INPUT_VERSION_CODE" ]; then
@@ -484,6 +498,7 @@ jobs:
     env:
       PYTHONWARNINGS: default
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -512,8 +527,23 @@ jobs:
           printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$key_file"
           echo "key_file=$key_file" >> "$GITHUB_OUTPUT"
 
+      - name: Check whether Play Store listing or graphics need syncing
+        id: pre_diff
+        env:
+          KEY_FILE: ${{ steps.creds.outputs.key_file }}
+          INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
+          INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
+        run: |
+          NOTES_LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          diff_args=(--credentials "$KEY_FILE" --github-output "$GITHUB_OUTPUT" diff-assets --language "$NOTES_LANG")
+          if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
+            diff_args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
+          fi
+          python3 scripts/sync_play_assets.py "${diff_args[@]}"
+
       - name: Wait for promoted track release to publish on Google Play
         id: wait_rollout
+        if: steps.pre_diff.outputs.assets_in_sync != 'true'
         env:
           KEY_FILE: ${{ steps.creds.outputs.key_file }}
           TO_TRACK: ${{ needs.play-store.outputs.to_track }}
@@ -526,8 +556,9 @@ jobs:
             --github-output "$GITHUB_OUTPUT"
             release-status
             --track "$TO_TRACK"
-            --poll-attempts "${INPUT_POLL_ATTEMPTS:-35}"
-            --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-120}"
+            --initial-delay-sec 300
+            --poll-attempts "${INPUT_POLL_ATTEMPTS:-8}"
+            --poll-interval-sec "${INPUT_POLL_INTERVAL_SEC:-480}"
             --fail-on-not-approved
             --fail-on-timeout
           )
@@ -538,7 +569,7 @@ jobs:
 
       - name: Sync changed Play Store listing and graphic assets after rollout
         id: sync_assets
-        if: steps.wait_rollout.outputs.is_published == 'true'
+        if: steps.pre_diff.outputs.assets_in_sync != 'true' && steps.wait_rollout.outputs.is_published == 'true'
         env:
           KEY_FILE: ${{ steps.creds.outputs.key_file }}
           INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
@@ -580,8 +611,9 @@ jobs:
             --credentials "$KEY_FILE"
             release-status
             --track "$TO_TRACK"
-            --poll-attempts 15
-            --poll-interval-sec 60
+            --initial-delay-sec 60
+            --poll-attempts 3
+            --poll-interval-sec 180
             --fail-on-not-approved
           )
           if [ -n "$PROMOTED_VC" ]; then
