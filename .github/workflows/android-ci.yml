@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   hygiene-and-python:
@@ -53,7 +53,7 @@ jobs:
             exit 0
           fi
           CHANGED="$(git diff --name-only "$BASE_REF" HEAD)"
-          if printf '%s\n' "$CHANGED" | grep -qE '^(app/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew$|scripts/[^/]+\.py$|scripts/requirements-play\.txt$|\.github/workflows/android-ci\.yml$|\.github/workflows/android-build-and-release\.yml$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(app/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew$|\.gitignore$|scripts/[^/]+\.py$|scripts/requirements-play\.txt$|\.github/workflows/(android-ci|android-build-and-release|play-store-promote)\.yml$)'; then
             echo "run_android=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_android=false" >> "$GITHUB_OUTPUT"

@@ -356,12 +356,12 @@ jobs:
           INPUT_CHANGES_NOT_SENT_FOR_REVIEW: ${{ inputs.changes_not_sent_for_review }}
           INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
         run: |
-          LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          NOTES_LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
           args=(
             --credentials "$KEY_FILE"
             --github-output "$GITHUB_OUTPUT"
             sync-assets
-            --language "$LANG"
+            --language "$NOTES_LANG"
           )
           if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
             args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
@@ -428,8 +428,12 @@ jobs:
             RAW_VER="$(python3 -c 'import pathlib, sys; sys.path.insert(0, "scripts"); import promote_play_release as m; v = m.parse_gradle_version_name(pathlib.Path("app/build.gradle.kts").read_text(encoding="utf-8")); print(v or "")')"
             REL_VER="${RAW_VER:+v${RAW_VER}}"
           fi
-          if [ -z "$REL_VER" ]; then
-            echo "::warning::Could not determine release version for Git tag; skipping tag/release creation."
+          if ! [[ "$REL_VER" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::warning::Invalid or missing release version '${REL_VER}'; skipping tag/release creation."
+            exit 0
+          fi
+          if ! [[ "$PROMOTED_VC" =~ ^[0-9]+$ ]]; then
+            echo "::warning::Invalid or missing promoted versionCode '${PROMOTED_VC}'; skipping tag/release creation."
             exit 0
           fi
           if [ -z "$TARGET_SHA" ] || ! git cat-file -e "${TARGET_SHA}^{commit}" 2>/dev/null; then
@@ -467,7 +471,12 @@ jobs:
     needs:
       - play-store
       - record-sign-off
-    if: always() && needs.play-store.outputs.promoted == 'true' && needs.record-sign-off.result != 'failure' && (github.event_name == 'workflow_run' || (inputs.wait_and_sync_assets == true && inputs.sync_store_assets != true))
+    if: >-
+      !cancelled() &&
+      needs.play-store.result == 'success' &&
+      needs.play-store.outputs.promoted == 'true' &&
+      (needs.record-sign-off.result == 'success' || needs.record-sign-off.result == 'skipped') &&
+      (github.event_name == 'workflow_run' || (inputs.wait_and_sync_assets == true && inputs.sync_store_assets != true))
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -536,12 +545,12 @@ jobs:
           INPUT_CHANGES_NOT_SENT_FOR_REVIEW: ${{ inputs.changes_not_sent_for_review }}
           INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
         run: |
-          LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          NOTES_LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
           args=(
             --credentials "$KEY_FILE"
             --github-output "$GITHUB_OUTPUT"
             sync-assets
-            --language "$LANG"
+            --language "$NOTES_LANG"
           )
           if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
             args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
@@ -560,8 +569,8 @@ jobs:
           INPUT_RELEASE_NOTES_LANGUAGE: ${{ inputs.release_notes_language }}
           INPUT_ASSET_IMAGE_TYPES: ${{ inputs.asset_image_types }}
         run: |
-          LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
-          diff_args=(--credentials "$KEY_FILE" diff-assets --language "$LANG")
+          NOTES_LANG="${INPUT_RELEASE_NOTES_LANGUAGE:-en-US}"
+          diff_args=(--credentials "$KEY_FILE" diff-assets --language "$NOTES_LANG")
           if [ -n "$INPUT_ASSET_IMAGE_TYPES" ]; then
             diff_args+=(--image-types "$INPUT_ASSET_IMAGE_TYPES")
           fi

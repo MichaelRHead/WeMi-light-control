@@ -87,6 +87,70 @@ class RepoHygieneTests(unittest.TestCase):
             mode_errors_after, _ = hygiene.check_script_modes(root)
             self.assertEqual(mode_errors_after, [])
 
+    def test_markdown_discovery_includes_skill_references_and_blocks_root_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            outside = Path(tmp) / "outside.md"
+            outside.write_text("# Outside\n", encoding="utf-8")
+
+            ref_doc = root / ".agents/skills/demo/references/proto.md"
+            ref_doc.parent.mkdir(parents=True)
+            ref_doc.write_text("[Escape](../../../../../outside.md)\n", encoding="utf-8")
+
+            discovered = hygiene.discover_markdown_files(root)
+            self.assertIn(ref_doc, discovered)
+
+            broken, count = hygiene.check_markdown_links(root, [ref_doc])
+            self.assertEqual(count, 1)
+            self.assertEqual(len(broken), 1)
+            self.assertIn("escapes repository root", broken[0])
+
+    def test_agents_md_size_and_workflow_security_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "AGENTS.md").write_text("x" * 100, encoding="utf-8")
+            self.assertEqual(hygiene.check_agents_md_size(root, max_bytes=120)[0], [])
+            size_errs, _ = hygiene.check_agents_md_size(root, max_bytes=50)
+            self.assertEqual(len(size_errs), 1)
+
+            wf_dir = root / ".github/workflows"
+            wf_dir.mkdir(parents=True)
+            good_wf = wf_dir / "good.yml"
+            good_wf.write_text(
+                "name: Good\n"
+                "permissions:\n"
+                "  contents: read\n"
+                "jobs:\n"
+                "  j:\n"
+                "    steps:\n"
+                "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+                "      - env:\n"
+                "          REF: ${{ github.ref }}\n"
+                "        run: |\n"
+                "          echo \"$REF\"\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(hygiene.check_workflow_security(root), ([], 1))
+
+            bad_wf = wf_dir / "bad.yml"
+            bad_wf.write_text(
+                "name: Bad\n"
+                "jobs:\n"
+                "  j:\n"
+                "    steps:\n"
+                "      - uses: actions/checkout@v4\n"
+                "      - run: |\n"
+                "          echo ${{ github.event.issue.title }}\n",
+                encoding="utf-8",
+            )
+            wf_errs, wf_count = hygiene.check_workflow_security(root)
+            self.assertEqual(wf_count, 2)
+            self.assertEqual(len(wf_errs), 3)
+            self.assertTrue(any("contents: read" in e for e in wf_errs))
+            self.assertTrue(any("40-char commit SHA" in e for e in wf_errs))
+            self.assertTrue(any("inside run: block" in e for e in wf_errs))
+
 
 if __name__ == "__main__":
     unittest.main()

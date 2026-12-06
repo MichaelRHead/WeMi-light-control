@@ -3,10 +3,12 @@
 
 Checks enforced locally and in GitHub Actions CI:
   1. Kotlin modularity line budget (< 500 lines per .kt file under app/src/)
-  2. Relative Markdown link integrity across active root docs, docs/, play_store_assets/, and skills
-  3. Shell script syntax (bash -n) across tracked .sh scripts
-  4. Standard executable (100755) permissions on gradlew and tracked .sh/.py scripts
-  5. Optional commit-message validation via validate_commit_msg.sh (--check-commits <range>)
+  2. Relative Markdown link integrity across active root docs, docs/, play_store_assets/, and skills (including references/)
+  3. AGENTS.md size cap (<= 12,288 bytes / 12 KB to avoid prompt-injection truncation)
+  4. Shell script syntax (bash -n) across tracked .sh scripts
+  5. Standard executable (100755) permissions on gradlew and tracked .sh/.py scripts
+  6. GitHub Actions workflow security (40-char SHA pinning, least-privilege top-level contents: read, zero ${{ }} inside run: blocks)
+  7. Optional commit-message validation via validate_commit_msg.sh (--check-commits <range>)
 """
 
 from __future__ import annotations
@@ -20,8 +22,12 @@ from pathlib import Path
 from typing import Iterable
 
 DEFAULT_MAX_KOTLIN_LINES = 500
+DEFAULT_MAX_AGENTS_MD_BYTES = 12288
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 SKIP_LINK_PREFIXES = ("http://", "https://", "mailto:", "file://", "#")
+USES_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)")
+SHA_PIN_RE = re.compile(r"@[0-9a-f]{40}$")
+RUN_KEY_RE = re.compile(r"^(\s*)(?:-\s*)?run:\s*(.*)$")
 
 
 def discover_executable_scripts(repo_root: Path) -> list[Path]:
@@ -62,6 +68,7 @@ def discover_markdown_files(repo_root: Path) -> list[Path]:
     skills_dir = repo_root / ".agents/skills"
     if skills_dir.is_dir():
         files.extend(sorted(p for p in skills_dir.glob("*/SKILL.md") if p.is_file()))
+        files.extend(sorted(p for p in skills_dir.glob("*/references/*.md") if p.is_file()))
     return sorted(set(files))
 
 
@@ -98,7 +105,8 @@ def _strip_link_target(raw_target: str) -> str:
 
 
 def check_markdown_links(repo_root: Path, markdown_files: Iterable[Path] | None = None) -> tuple[list[str], int]:
-    """Verify all relative links across active Markdown files resolve on disk."""
+    """Verify all relative links across active Markdown files resolve within repo_root."""
+    resolved_root = repo_root.resolve()
     files = list(markdown_files) if markdown_files is not None else discover_markdown_files(repo_root)
     broken: list[str] = []
     for md_file in files:
@@ -129,9 +137,69 @@ def check_markdown_links(repo_root: Path, markdown_files: Iterable[Path] | None 
                 if not target_path or target_path.startswith(SKIP_LINK_PREFIXES):
                     continue
                 resolved = (md_file.parent / target_path).resolve()
-                if not resolved.exists():
+                if not resolved.is_relative_to(resolved_root):
+                    broken.append(f"{rel_md}:{line_no} -> {raw_target} (escapes repository root)")
+                elif not resolved.exists():
                     broken.append(f"{rel_md}:{line_no} -> {raw_target}")
     return (broken, len(files))
+
+
+def check_agents_md_size(repo_root: Path, max_bytes: int = DEFAULT_MAX_AGENTS_MD_BYTES) -> tuple[list[str], int]:
+    """Verify AGENTS.md stays within the 12 KB size budget so it is never truncated."""
+    agents_md = repo_root / "AGENTS.md"
+    if not agents_md.is_file():
+        return ([], 0)
+    size_bytes = agents_md.stat().st_size
+    if size_bytes > max_bytes:
+        return ([f"AGENTS.md is {size_bytes} bytes (must be <= {max_bytes} bytes / 12 KB)"], size_bytes)
+    return ([], size_bytes)
+
+
+def check_workflow_security(repo_root: Path) -> tuple[list[str], int]:
+    """Verify GitHub Actions workflows enforce SHA pinning, contents: read, and zero ${{ }} inside run: blocks."""
+    wf_dir = repo_root / ".github/workflows"
+    if not wf_dir.is_dir():
+        return ([], 0)
+
+    wf_files = sorted(p for p in wf_dir.glob("*.yml") if p.is_file())
+    errors: list[str] = []
+    for wf_file in wf_files:
+        rel = wf_file.relative_to(repo_root).as_posix()
+        text = wf_file.read_text(encoding="utf-8")
+        if not re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\b", text):
+            errors.append(f"{rel}: missing top-level 'permissions: contents: read'")
+
+        lines = text.splitlines()
+        in_run_block = False
+        run_block_indent = 0
+        for line_no, line in enumerate(lines, start=1):
+            stripped = line.strip()
+            if in_run_block:
+                if stripped and (len(line) - len(line.lstrip(" "))) <= run_block_indent:
+                    in_run_block = False
+                else:
+                    if "${{" in line:
+                        errors.append(f"{rel}:{line_no}: expression '${{{{ ... }}}}' inside run: block (bind via env:)")
+                    continue
+
+            uses_match = USES_RE.match(line)
+            if uses_match:
+                ref = uses_match.group(1).strip().strip("'\"")
+                if not ref.startswith("./") and not SHA_PIN_RE.search(ref):
+                    errors.append(f"{rel}:{line_no}: action '{ref}' is not pinned to a 40-char commit SHA")
+
+            run_match = RUN_KEY_RE.match(line)
+            if run_match:
+                indent_len = len(run_match.group(1))
+                if line.lstrip().startswith("- "):
+                    indent_len += 2
+                rhs = run_match.group(2).strip()
+                if rhs.startswith(("|", ">")):
+                    in_run_block = True
+                    run_block_indent = indent_len
+                elif "${{" in rhs:
+                    errors.append(f"{rel}:{line_no}: expression '${{{{ ... }}}}' inside run: command (bind via env:)")
+    return (errors, len(wf_files))
 
 
 def check_shell_syntax(repo_root: Path) -> tuple[list[str], int]:
@@ -233,8 +301,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run WeMi Light Control repository hygiene checks.")
     parser.add_argument("--repo-root", default=str(Path(__file__).resolve().parent.parent))
     parser.add_argument("--max-kotlin-lines", type=int, default=DEFAULT_MAX_KOTLIN_LINES)
+    parser.add_argument("--max-agents-md-bytes", type=int, default=DEFAULT_MAX_AGENTS_MD_BYTES)
     parser.add_argument("--skip-kotlin-lines", action="store_true")
     parser.add_argument("--skip-links", action="store_true")
+    parser.add_argument("--skip-agents-size", action="store_true")
+    parser.add_argument("--skip-workflows", action="store_true")
     parser.add_argument("--skip-shell-syntax", action="store_true")
     parser.add_argument("--skip-script-modes", action="store_true")
     parser.add_argument(
@@ -263,6 +334,20 @@ def main(argv: list[str] | None = None) -> int:
             failures.extend(f"[markdown-links] {err}" for err in link_errors)
         else:
             print(f"Markdown Links OK: 0 broken relative links across {md_count} active docs/skills")
+
+    if not args.skip_agents_size:
+        size_errors, size_bytes = check_agents_md_size(repo_root, args.max_agents_md_bytes)
+        if size_errors:
+            failures.extend(f"[agents-md] {err}" for err in size_errors)
+        elif size_bytes > 0:
+            print(f"AGENTS.md Size OK: {size_bytes}/{args.max_agents_md_bytes} bytes")
+
+    if not args.skip_workflows:
+        wf_errors, wf_count = check_workflow_security(repo_root)
+        if wf_errors:
+            failures.extend(f"[workflows] {err}" for err in wf_errors)
+        elif wf_count > 0:
+            print(f"Workflow Security OK: {wf_count}/{wf_count} workflows SHA-pinned with safe env bindings")
 
     if not args.skip_shell_syntax:
         sh_errors, sh_count = check_shell_syntax(repo_root)

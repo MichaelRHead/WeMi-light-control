@@ -183,6 +183,44 @@ class AdvanceReleaseTurnTests(unittest.TestCase):
             self.assertNotEqual(blocked.returncode, 0)
             self.assertIn("uncommitted changes outside RELEASE_SIGN_OFF.md", blocked.stderr)
 
+    def test_partial_parallel_reviews_and_request_rereview(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp))
+            script = str(repo / "scripts/advance_release_turn.sh")
+            subprocess.run([script, "initiate", "UX ready", "--no-push"], cwd=repo, check=True, capture_output=True)
+
+            # Partial parallel batch leaves remaining roles PENDING and sets CURRENT_TURN to first remaining role
+            partial = {
+                "discovery_and_grouping": "Discovery clean.",
+                "security_and_privacy": "Security clean.",
+            }
+            proc = subprocess.run(
+                [script, "record_parallel_reviews", "--reviews-file", "-", "--no-push"],
+                cwd=repo,
+                input=json.dumps(partial),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            ledger = (repo / "RELEASE_SIGN_OFF.md").read_text(encoding="utf-8")
+            self.assertIn("RELEASE_STATUS: IN_REVIEW", ledger)
+            self.assertIn("CURRENT_TURN: telemetry_and_debugging", ledger)
+
+            # Requesting a rereview increments ROUND_NUMBER and resets downstream roles
+            rereview = subprocess.run(
+                [script, "request_rereview", "security_and_privacy", "ux_and_cuj", "Fix badge contrast", "--no-push"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(rereview.returncode, 0, rereview.stderr)
+            ledger2 = (repo / "RELEASE_SIGN_OFF.md").read_text(encoding="utf-8")
+            self.assertIn("ROUND_NUMBER: 2", ledger2)
+            self.assertIn("CURRENT_TURN: ux_and_cuj", ledger2)
+            self.assertIn("SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING", ledger2)
+
 
 if __name__ == "__main__":
     unittest.main()
