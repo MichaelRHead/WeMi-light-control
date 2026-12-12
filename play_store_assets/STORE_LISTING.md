@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v43.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v44.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `43.0` (`versionCode = 44`)
+- **Version:** `44.0` (`versionCode = 45`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,8 +17,8 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 43.0
-- **Internal Toolchain & Release Reliability:** Automated build hygiene, faster CI verification, permanent crash-mapping archives, and hands-free release delivery keep updates dependable with zero added runtime bloat.
+### What's New in Version 44.0
+- **Calm Scanning State on Launch & Reconnect:** Switches now begin in a calm sky-blue **Scanning...** state during startup, home switches, Household Sync imports, and reconnections across phones, tablets, Chromebooks, and Android TV—replacing alarming red **Not Detected** flashes while probes run and settling individually as each switch answers.
 - **Cleaner, Uncluttered Switch Cards:** Clean power states, dimmer levels, and offline indicators across phones, tablets, Chromebooks, and Android TV—with on-demand Ping RTT diagnostics inside each switch's expanded drawer.
 - **Crisp Unified App Icons & Native Theme:** Lossless Ocean Teal launcher artwork and crisp anti-aliased icons across all Android versions and screen densities (API 24+), paired with a clean native theme.
 - **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects switches consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, 3-burst SSDP discovery, targeted `/24` subnet sweeps, and instant wall-switch push re-subscription.

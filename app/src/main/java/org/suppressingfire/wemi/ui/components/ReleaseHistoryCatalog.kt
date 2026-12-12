@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v44.0",
+        releaseDate = "Dec 12, 2026",
+        headline = "Calm Scanning Startup & Reconnect State Across Phone & TV",
+        summary = "Replaced the confusing red Disconnected / Not Detected flash during app launch, home switching, Household Config Sync imports, and reconnection with a calm sky-blue Scanning indicator across phones, tablets, Chromebooks, and Android TV (wemi TV)—resolving each switch individually into ON, OFF, or Not Detected as it responds on your local Wi-Fi."
+    ),
+    ReleaseHistoryEntry(
         version = "v43.0",
         releaseDate = "Dec 6, 2026",
         headline = "Internal Toolchain & Build Automation Improvements",

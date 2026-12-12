@@ -4,16 +4,17 @@
 
 Welcome to the official user-facing **Release Notes** for **WeMi Light Control** (`com.aistudio.wemiswitch.kxpqzr`) on Google Play for Android Phones, Tablets, Chromebooks (ChromeOS), and Android TV.
 
-Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v43.0`**) all the way back to **`v1.0`**.
+Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v44.0`**) all the way back to **`v1.0`**.
 
 For step-by-step instructions on using any feature mentioned below, visit the **[WeMi Light Control User Guide (`USER_GUIDE.md`)](../../USER_GUIDE.md)**.
 
 ---
 
-## Quick Release Summary (`v1.0` → `v43.0`)
+## Quick Release Summary (`v1.0` → `v44.0`)
 
 | Version | Play Store `versionCode` | Release Date | Headline User-Facing Additions |
 | :--- | :---: | :--- | :--- |
+| **[`v44.0`](#version-440-versioncode--45--december-12-2026)** | `45` | Dec 12, 2026 | **Calm Initial `Scanning...` Startup & Reconnect State Across Phone & TV**: Switches now begin in a calm sky-blue **`Scanning...`** state during initial launch, Wi-Fi Home switching, Household Config Sync imports, and reconnection—instead of flashing red **`Not Detected`** or **`Disconnected`**—resolving progressively per switch into `ON`, `OFF`, or `Not Detected` across phones, tablets, Chromebooks, and Android TV (`wemi TV`) |
 | **[`v43.0`](#version-430-versioncode--44--december-6-2026)** | `44` | Dec 6, 2026 | **Internal Toolchain & Build Automation Improvements**: Automated CI repository hygiene checks, faster cached builds, permanent Git release tags with archived R8 crash mappings, and zero-polling Google Play promotion and asset syncing (no user-facing UI changes) |
 | **[`v42.0`](#version-420-versioncode--43--december-5-2026)** | `43` | Dec 5, 2026 | **Cleaner, Uncluttered Switch Cards**: Removed per-switch latency badges and room-header average latency clutter across phones, tablets, Chromebooks, and Android TV, replacing offline latency tags with a crisp **`Not Detected`** badge while keeping on-demand **`Ping RTT`** and SOAP telemetry inside each switch's expanded drawer |
 | **[`v41.0`](#version-410-versioncode--42--november-29-2026)** | `42` | Nov 29, 2026 | **Crisp Unified App Icons, Native Theme & Build/CI Polish**: Replaced legacy launcher icons and compressed foreground imagery with lossless Ocean Teal artwork and crisp anti-aliased icons across all Android versions and screen densities (`API 24+`), introduced the native `Theme.WeMiLightControl` theme, retired remaining legacy build/resource boilerplate, added automated Android CI checks, and modernized all Compose UI test suites (`junit4.v2`) to zero compiler warnings |
@@ -59,6 +60,12 @@ For step-by-step instructions on using any feature mentioned below, visit the **
 ---
 
 ## Release-by-Release Highlights (Newest to Oldest)
+
+### Version 44.0 (`versionCode = 45`) — December 12, 2026
+- **Calm Initial `Scanning...` Startup & Reconnect State Across Phones, Tablets, Chromebooks & Android TV**: When opening WeMi, switching Wi-Fi Homes, applying a Household Config Sync import, or reconnecting over local Wi-Fi, switches now start in a calm sky-blue **`Scanning...`** state (solid sky-blue outline, radar corner badge, compact spinner pill, and orbiting scanning ring on handhelds; deep-blue `"Scanning local network..."` cards with `"SCANNING"` focus tags on **`wemi TV`**) instead of flashing alarming red **`Not Detected`** / **`Disconnected`** before initial probes finish.
+- **Progressive Per-Switch Resolution & Clean Progress Summaries**: Each switch transitions individually into **`ON`**, **`OFF`**, or **`Not Detected`** the instant its local probe completes, while home and room headers display clear live progress (`Scanning N switches...`, `Checking N switches`) without shifting collapsed room card heights or interrupting already-online switches during incremental reconnects.
+
+---
 
 ### Version 43.0 (`versionCode = 44`) — December 6, 2026
 - **Internal Toolchain, CI & Release Automation Improvements**: Modernized our build, testing, and Google Play release pipeline behind the scenes—adding automated repository hygiene, Markdown link, and modularity checks on every push, version-bump-immune Gradle and Robolectric caching, parallel multi-domain release audits, permanent `v<X.0>` GitHub Releases with archived R8 crash-mapping symbols, and hands-free post-rollout Play Store asset synchronization.

@@ -1,3 +1,3 @@
-WeMi Switch Control v43.0:
-• Internal Toolchain & Build Reliability: Upgraded our automated build, testing, and Google Play delivery pipeline with faster CI checks, permanent release tagging with crash-mapping archives, and streamlined post-rollout asset sync.
-• Same Fast Local-LAN Control: Carries forward v42.0's uncluttered switch cards, mesh Wi-Fi reconnect resilience, live On-Device Rules, zero-cloud Household Sync, Home Screen widgets, and Android TV support.
+WeMi Switch Control v44.0:
+• Calm Scanning State on Launch & Reconnect: Switches now begin in a calm sky-blue Scanning state during startup, home switches, Household Sync imports, and reconnections—instead of flashing red Not Detected—before settling individually into ON, OFF, or Not Detected on phones, tablets, Chromebooks, and Android TV.
+• Live Progress Clarity: Home and room headers show scanning progress without layout shifts or interrupting online switches.
