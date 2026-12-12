@@ -364,7 +364,7 @@ internal class HouseholdSyncCoordinator(
         isReachable = false,
         brightness = 100,
         latencyMs = 0,
-        lastCheckedTime = "Synced • Reconnecting...",
+        lastCheckedTime = "Synced • Scanning...",
         lastMotionTime = "",
         serialNumber = incoming.serialNumber.takeUnless { LanRuntimeUtils.isPlaceholderSerial(it) }.orEmpty(),
         firmwareVersion = "",

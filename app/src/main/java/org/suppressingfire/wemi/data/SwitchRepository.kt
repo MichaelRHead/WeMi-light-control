@@ -105,16 +105,15 @@ class SwitchRepository(
         dao, networkClient, lanSemaphore, deviceMutexes, lastSetStateTimestampMs,
         { _isDemoShowroomMode.value }, { _latestSsdpReport.value = it }, ::appendLog, ::nowFormatted
     )
+    val scanningDeviceIds: StateFlow<Set<Int>> = discoveryCoordinator.scanningDeviceIds
 
     private val provisioningCoordinator = ProvisioningCoordinator(
         dao, provisionerClient, ::detectCurrentLanIp, { _isDemoShowroomMode.value }, ::appendLog, ::nowFormatted
     )
-
     private val crudCoordinator = DeviceCrudAndRulesCoordinator(
         dao, networkClient, lanSemaphore, deviceMutexes, { _isDemoShowroomMode.value },
         ::appendLog, ::nowFormatted, ::setDevicePowerExplicit, ::updateDeviceBrightness
     )
-
     private val hardwareRulesCoordinator = HardwareRulesCoordinator(
         dao, hardwareRulesClient, lanSemaphore, deviceMutexes,
         { _isDemoShowroomMode.value }, ::appendLog, ::nowFormatted
@@ -130,12 +129,10 @@ class SwitchRepository(
         wifiSocketFactory = NetworkMonitor.createWifiBoundSocketFactory(context),
         onNotification = { notification -> repoScope.launch { handleGenaNotification(notification) } }
     )
-
     private val genaPollingCoordinator: GenaAndHealthPollingCoordinator = GenaAndHealthPollingCoordinator(
         dao, networkClient, genaManager, lanSemaphore, deviceMutexes, lastSetStateTimestampMs,
         { _isDemoShowroomMode.value }, discoveryCoordinator::attemptTwoStageReconnect, ::appendLog, ::nowFormatted
     )
-
     private val householdSyncCoordinator = HouseholdSyncCoordinator(
         dao, seedAndModeMutex, { _isDemoShowroomMode.value }, ::detectCurrentLanIp,
         { prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, false) }; initialSeedDone.value = true; _isDemoShowroomMode.value = false },
@@ -170,6 +167,7 @@ class SwitchRepository(
         genaManager.stopServer()
         lastSetStateTimestampMs.clear()
         deviceMutexes.clear()
+        discoveryCoordinator.clearScanningState()
         _latestSsdpReport.value = null
         hardwareRulesCoordinator.clearRuntimeState()
         provisioningCoordinator.clearCachedSetupState()
@@ -230,8 +228,13 @@ class SwitchRepository(
     suspend fun detectStartupDeviceStates(networkKey: String): List<DeviceEntity> =
         discoveryCoordinator.detectStartupDeviceStates(networkKey)
 
-    suspend fun reconnectAndRediscoverHome(networkKey: String): HomeReconnectSummary =
-        discoveryCoordinator.reconnectAndRediscoverHome(networkKey)
+    suspend fun reconnectAndRediscoverHome(
+        networkKey: String,
+        markAllDevicesScanning: Boolean = true,
+        onDevicesMarkedScanning: () -> Unit = {}
+    ): HomeReconnectSummary = discoveryCoordinator.reconnectAndRediscoverHome(
+        networkKey, markAllDevicesScanning, onDevicesMarkedScanning
+    )
 
     suspend fun reconnectDevice(device: DeviceEntity): DeviceEntity =
         discoveryCoordinator.reconnectDevice(device)
@@ -389,22 +392,16 @@ class SwitchRepository(
 
     suspend fun toggleRoomPower(roomName: String, targetOn: Boolean, networkKey: String? = null): Int =
         awaitDemoSeedIfPending().let { crudCoordinator.toggleRoomPower(roomName, targetOn, networkKey) }
-
     suspend fun updateRoomBrightness(roomName: String, newBrightness: Int, networkKey: String? = null): Int =
         awaitDemoSeedIfPending().let { crudCoordinator.updateRoomBrightness(roomName, newBrightness, networkKey) }
-
     suspend fun triggerMotionEvent(device: DeviceEntity) =
         awaitDemoSeedIfPending().let { crudCoordinator.triggerMotionEvent(device) }
-
     suspend fun setDeviceReachableState(device: DeviceEntity, reachable: Boolean) =
         awaitDemoSeedIfPending().let { crudCoordinator.setDeviceReachableState(device, reachable) }
 
     suspend fun handleGenaNotification(event: GenaEventNotification): Unit = genaPollingCoordinator.handleGenaNotification(event)
-
     suspend fun refreshGenaSubscriptionsForHome(networkKey: String): Int = genaPollingCoordinator.refreshGenaSubscriptionsForHome(networkKey)
-
     suspend fun pollActiveHomeStates(networkKey: String): Int = genaPollingCoordinator.pollActiveHomeStates(networkKey)
-
     suspend fun toggleDimmerNightMode(device: DeviceEntity): DeviceEntity =
         awaitDemoSeedIfPending().let { genaPollingCoordinator.toggleDimmerNightMode(device) }
 
@@ -415,12 +412,9 @@ class SwitchRepository(
     }
 
     fun latestSetupProbeSummary(): String = provisioningCoordinator.latestProbeDiagnosticSummary()
-
     fun latestSetupApScanSummary(): String = provisioningCoordinator.latestApScanDiagnosticSummary()
-
     suspend fun probeSetupApDevice(apHost: String = "10.22.22.1", apPort: Int = 49152): SetupDeviceDescriptor? =
         provisioningCoordinator.probeSetupApDevice(apHost = apHost, apPort = apPort)
-
     suspend fun scanSetupApNetworks(apHost: String = "10.22.22.1", apPort: Int = 49152): List<ScannedAp> =
         provisioningCoordinator.scanSetupApNetworks(apHost = apHost, apPort = apPort)
 

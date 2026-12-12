@@ -27,27 +27,48 @@ internal class HomeAndRulesUiController(
     private val scope: CoroutineScope,
     private val repository: SwitchRepository,
     private val onClearRoomFilterAndSelection: () -> Unit,
-    private val onShowTransientStatus: (String) -> Unit
+    private val onShowTransientStatus: (String) -> Unit,
+    initialReconnecting: Boolean = false
 ) {
     private val _activeNetworkKey = MutableStateFlow(DEFAULT_MAIN_HOME_KEY)
     val activeNetworkKey: StateFlow<String> = _activeNetworkKey.asStateFlow()
 
-    private val _isReconnectingHome = MutableStateFlow(false)
+    private val _isReconnectingHome = MutableStateFlow(initialReconnecting)
     val isReconnectingHome: StateFlow<Boolean> = _isReconnectingHome.asStateFlow()
+
+    private val _isPreparingReconnect = MutableStateFlow(initialReconnecting)
+    val isPreparingReconnect: StateFlow<Boolean> = _isPreparingReconnect.asStateFlow()
 
     private val _showAddHomeDialog = MutableStateFlow(false)
     val showAddHomeDialog: StateFlow<Boolean> = _showAddHomeDialog.asStateFlow()
 
     private val reconnectLock = Any()
+    private val verifiedHomeKeys = HashSet<String>()
 
     @Volatile
     private var reconnectJob: Job? = null
+
+    fun hasActiveReconnectJob(): Boolean = synchronized(reconnectLock) { reconnectJob?.isActive == true }
+
+    fun markHomeNeedsInitialScan(networkKey: String) {
+        synchronized(reconnectLock) { verifiedHomeKeys.remove(networkKey) }
+    }
+
+    fun clearInitialStartupPendingIfIdle() {
+        synchronized(reconnectLock) {
+            if (reconnectJob == null) {
+                _isReconnectingHome.value = false
+                _isPreparingReconnect.value = false
+            }
+        }
+    }
 
     private fun cancelActiveReconnect() {
         val prior = synchronized(reconnectLock) {
             val existing = reconnectJob
             reconnectJob = null
             _isReconnectingHome.value = false
+            _isPreparingReconnect.value = false
             existing
         }
         prior?.cancel()
@@ -59,22 +80,37 @@ internal class HomeAndRulesUiController(
 
     fun selectHomeNetwork(networkKey: String, onResetRoomFilter: () -> Unit) {
         _activeNetworkKey.value = networkKey
+        markHomeNeedsInitialScan(networkKey)
         onResetRoomFilter()
         reconnectCurrentHomeNetwork()
     }
 
-    fun reconnectCurrentHomeNetwork() {
+    fun reconnectCurrentHomeNetwork(forceInitialScan: Boolean = false) {
         val targetKey = _activeNetworkKey.value
+        val demoMode = repository.isDemoShowroomMode.value
         val superseded: Job?
         val job: Job
         synchronized(reconnectLock) {
             superseded = reconnectJob
+            val markAllScanning = !demoMode && (forceInitialScan || targetKey !in verifiedHomeKeys)
             _isReconnectingHome.value = true
+            _isPreparingReconnect.value = markAllScanning
             job = scope.launch(start = CoroutineStart.LAZY) {
                 val self = coroutineContext[Job]
                 try {
-                    val summary = repository.reconnectAndRediscoverHome(targetKey)
+                    val summary = repository.reconnectAndRediscoverHome(
+                        networkKey = targetKey,
+                        markAllDevicesScanning = markAllScanning,
+                        onDevicesMarkedScanning = {
+                            synchronized(reconnectLock) {
+                                if (reconnectJob === self) {
+                                    _isPreparingReconnect.value = false
+                                }
+                            }
+                        }
+                    )
                     if (!repository.isDemoShowroomMode.value) {
+                        synchronized(reconnectLock) { verifiedHomeKeys.add(targetKey) }
                         repository.refreshGenaSubscriptionsForHome(targetKey)
                     }
                     onShowTransientStatus(
@@ -85,6 +121,7 @@ internal class HomeAndRulesUiController(
                         if (reconnectJob === self) {
                             reconnectJob = null
                             _isReconnectingHome.value = false
+                            _isPreparingReconnect.value = false
                         }
                     }
                 }
@@ -130,6 +167,7 @@ internal class HomeAndRulesUiController(
         onTriggerNetworkRefresh: () -> Unit
     ) {
         cancelActiveReconnect()
+        synchronized(reconnectLock) { verifiedHomeKeys.clear() }
         onClearRoomFilterAndSelection()
         scope.launch {
             val freshKey = repository.resetLanHomesSwitchesAndRooms { resolvedKey ->
@@ -150,6 +188,7 @@ internal class HomeAndRulesUiController(
         onResetRoomFilter: () -> Unit
     ) {
         cancelActiveReconnect()
+        synchronized(reconnectLock) { verifiedHomeKeys.clear() }
         scope.launch {
             val nextKey = repository.setDemoShowroomMode(enabled) { resolvedKey ->
                 _activeNetworkKey.value = resolvedKey
@@ -160,7 +199,7 @@ internal class HomeAndRulesUiController(
                 repository.genaManager.stopServer()
                 onShowTransientStatus("Demo Showroom Mode Enabled: Loaded 14 showcase devices across 3 Wi-Fi Homes")
             } else {
-                reconnectCurrentHomeNetwork()
+                reconnectCurrentHomeNetwork(forceInitialScan = true)
                 onShowTransientStatus("Real LAN Mode Active: Scanning local Wi-Fi for Belkin's discontinued smart switch platform")
             }
         }

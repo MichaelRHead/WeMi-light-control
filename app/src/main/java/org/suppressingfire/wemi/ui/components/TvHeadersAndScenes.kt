@@ -65,6 +65,7 @@ internal fun TvTopHeaderBar(
     totalSwitchCount: Int,
     focusedBannerTarget: TvFocusedBannerTarget?,
     isRefreshing: Boolean,
+    isScanningDevices: Boolean = false,
     showHolidayScene: Boolean = false,
     topActionFocusRequesters: List<FocusRequester>,
     onSelectTopActionFocus: (Int) -> Unit,
@@ -78,7 +79,7 @@ internal fun TvTopHeaderBar(
     onOpenHouseholdSync: () -> Unit = {}
 ) {
     val focusedDeviceBanner = focusedBannerTarget as? TvFocusedBannerTarget.Device
-    val focusedDimmer = focusedDeviceBanner?.device?.takeIf {
+    val focusedDimmer = focusedDeviceBanner?.takeIf { !it.isScanning }?.device?.takeIf {
         it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
     }
     val isDimmingFocused = focusedDimmer != null && focusedDeviceBanner.isDimming
@@ -128,7 +129,7 @@ internal fun TvTopHeaderBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TvBrandAndCountBadges(activeSwitchCount, totalSwitchCount)
+                    TvBrandAndCountBadges(activeSwitchCount, totalSwitchCount, isScanningDevices)
                     if (focusedBannerTarget != null) {
                         TvFocusedStatusPill(
                             focusedTarget = focusedBannerTarget,
@@ -168,7 +169,7 @@ internal fun TvTopHeaderBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TvBrandAndCountBadges(activeSwitchCount, totalSwitchCount)
+                TvBrandAndCountBadges(activeSwitchCount, totalSwitchCount, isScanningDevices)
                 if (focusedBannerTarget != null) {
                     TvFocusedStatusPill(
                         focusedTarget = focusedBannerTarget,
@@ -200,7 +201,11 @@ internal fun TvTopHeaderBar(
 }
 
 @Composable
-private fun TvBrandAndCountBadges(activeSwitchCount: Int, totalSwitchCount: Int) {
+private fun TvBrandAndCountBadges(
+    activeSwitchCount: Int,
+    totalSwitchCount: Int,
+    isScanningDevices: Boolean = false
+) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = WemoGreenPrimary.copy(alpha = 0.25f),
@@ -223,14 +228,15 @@ private fun TvBrandAndCountBadges(activeSwitchCount: Int, totalSwitchCount: Int)
             )
         }
     }
+    val showScanningCount = isScanningDevices && activeSwitchCount == 0 && totalSwitchCount > 0
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = Color(0xFF0F2540),
-        border = BorderStroke(1.dp, Color(0xFF1E3A5F))
+        color = if (showScanningCount) Color(0xFF0C2D48) else Color(0xFF0F2540),
+        border = BorderStroke(1.dp, if (showScanningCount) StatusScanningBlue else Color(0xFF1E3A5F))
     ) {
         Text(
-            text = "$activeSwitchCount/$totalSwitchCount ON",
-            color = TvCyanFocusBorder,
+            text = if (showScanningCount) "Scanning..." else "$activeSwitchCount/$totalSwitchCount ON",
+            color = if (showScanningCount) TvScanningSkyText else TvCyanFocusBorder,
             fontFamily = FontFamily.SansSerif,
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,

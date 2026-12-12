@@ -286,4 +286,72 @@ class TvFocusModelTest {
             )
         )
     }
+
+    @Test
+    fun `scanning dimmer demotes slider focus and surfaces scanning status in TV focused banner`() {
+        val scanningDimmer = DeviceEntity(
+            id = 21,
+            name = "Living Room Dimmer",
+            roomName = "Living Room",
+            deviceType = DeviceType.LIGHTBULB_DIMMER.name,
+            isReachable = false
+        )
+        val grouped = groupDevicesByCanonicalRoom(listOf(scanningDimmer)).toList()
+        val ordered = grouped.flatMap { it.second }
+
+        val deviceTarget = resolveTvFocusedBannerTarget(
+            activeFocusTarget = TvFocusTarget.DeviceToggle(scanningDimmer.id),
+            groupedByRoom = grouped,
+            orderedDevices = ordered,
+            lastFocusedDeviceId = scanningDimmer.id,
+            isRefreshing = true,
+            hasHolidayDevices = false,
+            scanningDeviceIds = setOf(scanningDimmer.id)
+        )
+        assertEquals(
+            TvFocusedBannerTarget.Device(
+                device = scanningDimmer,
+                isDimming = false,
+                isScanning = true
+            ),
+            deviceTarget
+        )
+
+        val sliderTargetWhileScanning = resolveTvFocusedBannerTarget(
+            activeFocusTarget = TvFocusTarget.DeviceSlider(scanningDimmer.id),
+            groupedByRoom = grouped,
+            orderedDevices = ordered,
+            lastFocusedDeviceId = scanningDimmer.id,
+            isRefreshing = true,
+            hasHolidayDevices = false,
+            scanningDeviceIds = setOf(scanningDimmer.id)
+        )
+        assertEquals(
+            TvFocusedBannerTarget.Device(
+                device = scanningDimmer,
+                isDimming = false,
+                isScanning = true
+            ),
+            sliderTargetWhileScanning
+        )
+
+        val roomTarget = resolveTvFocusedBannerTarget(
+            activeFocusTarget = TvFocusTarget.RoomHeader.forRoom("Living Room"),
+            groupedByRoom = grouped,
+            orderedDevices = ordered,
+            lastFocusedDeviceId = scanningDimmer.id,
+            isRefreshing = true,
+            hasHolidayDevices = false,
+            scanningDeviceIds = setOf(scanningDimmer.id)
+        )
+        assertEquals(
+            TvFocusedBannerTarget.Room(
+                roomName = "Living Room",
+                hasReachableDimmers = false,
+                isScanning = true
+            ),
+            roomTarget
+        )
+    }
 }
+

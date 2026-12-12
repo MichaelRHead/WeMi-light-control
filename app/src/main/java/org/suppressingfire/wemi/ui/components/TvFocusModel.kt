@@ -206,12 +206,14 @@ internal fun reconcileTvFocusState(
 internal sealed interface TvFocusedBannerTarget {
     data class Device(
         val device: DeviceEntity,
-        val isDimming: Boolean
+        val isDimming: Boolean,
+        val isScanning: Boolean = false
     ) : TvFocusedBannerTarget
 
     data class Room(
         val roomName: String,
-        val hasReachableDimmers: Boolean
+        val hasReachableDimmers: Boolean,
+        val isScanning: Boolean = false
     ) : TvFocusedBannerTarget
 
     data class TopAction(
@@ -227,7 +229,8 @@ internal fun resolveTvFocusedBannerTarget(
     orderedDevices: List<DeviceEntity>,
     lastFocusedDeviceId: Int?,
     isRefreshing: Boolean,
-    hasHolidayDevices: Boolean = true
+    hasHolidayDevices: Boolean = true,
+    scanningDeviceIds: Set<Int> = emptySet()
 ): TvFocusedBannerTarget? {
     return when (activeFocusTarget) {
         is TvFocusTarget.RoomHeader -> {
@@ -236,16 +239,19 @@ internal fun resolveTvFocusedBannerTarget(
             }
             if (roomEntry != null) {
                 val hasDimmers = roomEntry.second.any {
-                    it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
+                    it.id !in scanningDeviceIds && it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
                 }
+                val isRoomScanning = roomEntry.second.any { it.id in scanningDeviceIds } &&
+                    roomEntry.second.none { it.id !in scanningDeviceIds && it.isReachable }
                 TvFocusedBannerTarget.Room(
                     roomName = roomEntry.first,
-                    hasReachableDimmers = hasDimmers
+                    hasReachableDimmers = hasDimmers,
+                    isScanning = isRoomScanning
                 )
             } else {
                 val fallback = orderedDevices.firstOrNull { it.id == lastFocusedDeviceId }
                     ?: orderedDevices.firstOrNull()
-                fallback?.let { TvFocusedBannerTarget.Device(it, isDimming = false) }
+                fallback?.let { TvFocusedBannerTarget.Device(it, isDimming = false, isScanning = it.id in scanningDeviceIds) }
             }
         }
         is TvFocusTarget.DeviceSlider -> {
@@ -253,15 +259,16 @@ internal fun resolveTvFocusedBannerTarget(
                 ?: orderedDevices.firstOrNull { it.id == lastFocusedDeviceId }
                 ?: orderedDevices.firstOrNull()
             device?.let {
-                val isReachableDimmer = it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
-                TvFocusedBannerTarget.Device(it, isDimming = isReachableDimmer)
+                val scanning = it.id in scanningDeviceIds
+                val isReachableDimmer = !scanning && it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
+                TvFocusedBannerTarget.Device(it, isDimming = isReachableDimmer, isScanning = scanning)
             }
         }
         is TvFocusTarget.DeviceToggle -> {
             val device = orderedDevices.firstOrNull { it.id == activeFocusTarget.deviceId }
                 ?: orderedDevices.firstOrNull { it.id == lastFocusedDeviceId }
                 ?: orderedDevices.firstOrNull()
-            device?.let { TvFocusedBannerTarget.Device(it, isDimming = false) }
+            device?.let { TvFocusedBannerTarget.Device(it, isDimming = false, isScanning = it.id in scanningDeviceIds) }
         }
         is TvFocusTarget.TopAction -> {
             when (activeFocusTarget.index) {
@@ -284,7 +291,7 @@ internal fun resolveTvFocusedBannerTarget(
         null -> {
             val fallback = orderedDevices.firstOrNull { it.id == lastFocusedDeviceId }
                 ?: orderedDevices.firstOrNull()
-            fallback?.let { TvFocusedBannerTarget.Device(it, isDimming = false) }
+            fallback?.let { TvFocusedBannerTarget.Device(it, isDimming = false, isScanning = it.id in scanningDeviceIds) }
         }
     }
 }
@@ -300,6 +307,7 @@ internal fun TvFocusedStatusPill(
         is TvFocusedBannerTarget.Device -> {
             val dev = focusedTarget.device
             val hint = when {
+                focusedTarget.isScanning -> "• Scanning..."
                 focusedTarget.isDimming -> "• ◄/► ${dev.brightness}%"
                 !dev.isReachable -> "• OK Reconnect"
                 dev.parsedType == DeviceType.MOTION_SENSOR -> "• OK Refresh"
@@ -308,10 +316,10 @@ internal fun TvFocusedStatusPill(
             dev.name to hint
         }
         is TvFocusedBannerTarget.Room -> {
-            val hint = if (focusedTarget.hasReachableDimmers) {
-                "• OK Toggle Room • ◄/► Dim"
-            } else {
-                "• OK Toggle Room"
+            val hint = when {
+                focusedTarget.isScanning -> "• Scanning..."
+                focusedTarget.hasReachableDimmers -> "• OK Toggle Room • ◄/► Dim"
+                else -> "• OK Toggle Room"
             }
             focusedTarget.roomName to hint
         }

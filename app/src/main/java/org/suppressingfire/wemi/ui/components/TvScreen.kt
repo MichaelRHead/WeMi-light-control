@@ -75,26 +75,21 @@ fun TvDashboardScreen(
     onToggleRoomPower: (String) -> Unit,
     onApplyTvScene: (String) -> Unit,
     onScanSsdpClick: () -> Unit,
-    onOpenHouseholdSync: () -> Unit = {}
+    onOpenHouseholdSync: () -> Unit = {},
+    isReconnectingHome: Boolean = false,
+    scanningDeviceIds: Set<Int> = emptySet()
 ) {
-    // Group switches by canonical room (with "Unassigned" placed last) while preserving user sortOrder within each room
     val groupedByRoom: List<Pair<String, List<DeviceEntity>>> = remember(devices, selectedRoomFilter) {
         val base = if (selectedRoomFilter == null) {
             devices
         } else {
-            devices.filter {
-                it.normalizedRoomName.equals(selectedRoomFilter, ignoreCase = true)
-            }
+            devices.filter { it.normalizedRoomName.equals(selectedRoomFilter, ignoreCase = true) }
         }
         org.suppressingfire.wemi.data.groupDevicesByCanonicalRoom(base).toList()
     }
 
-    val orderedDevices: List<DeviceEntity> = remember(groupedByRoom) {
-        groupedByRoom.flatMap { it.second }
-    }
-    val hasHolidayDevices = remember(devices) {
-        devices.any { org.suppressingfire.wemi.data.isHolidayLightDevice(it) }
-    }
+    val orderedDevices: List<DeviceEntity> = remember(groupedByRoom) { groupedByRoom.flatMap { it.second } }
+    val hasHolidayDevices = remember(devices) { devices.any { org.suppressingfire.wemi.data.isHolidayLightDevice(it) } }
     val firstDeviceId = orderedDevices.firstOrNull()?.id
 
     val gridState = rememberLazyGridState()
@@ -103,11 +98,9 @@ fun TvDashboardScreen(
     val requesterFor: (TvFocusTarget) -> FocusRequester = { target ->
         focusRequesters.getOrPut(target) { FocusRequester() }
     }
-    val topActionFocusRequesters = remember {
-        (0..4).map { requesterFor(TvFocusTarget.TopAction(it)) }
-    }
+    val topActionFocusRequesters = remember { (0..4).map { requesterFor(TvFocusTarget.TopAction(it)) } }
 
-    val gridIndexByTarget: Map<TvFocusTarget, Int> = remember(groupedByRoom) {
+    val gridIndexByTarget: Map<TvFocusTarget, Int> = remember(groupedByRoom, scanningDeviceIds) {
         buildMap {
             var currentGridIndex = 0
             groupedByRoom.forEach { (roomName, roomDevices) ->
@@ -115,7 +108,7 @@ fun TvDashboardScreen(
                 currentGridIndex += 1
                 roomDevices.forEach { device ->
                     put(TvFocusTarget.DeviceToggle(device.id), currentGridIndex)
-                    if (device.parsedType == DeviceType.LIGHTBULB_DIMMER && device.isReachable) {
+                    if (device.id !in scanningDeviceIds && device.parsedType == DeviceType.LIGHTBULB_DIMMER && device.isReachable) {
                         put(TvFocusTarget.DeviceSlider(device.id), currentGridIndex)
                     }
                     currentGridIndex += 1
@@ -129,13 +122,10 @@ fun TvDashboardScreen(
             firstDeviceId?.let { TvFocusTarget.DeviceToggle(it) } ?: TvFocusTarget.TopAction(3)
         )
     }
-    var lastFocusedDeviceId by remember {
-        mutableStateOf(firstDeviceId)
-    }
+    var lastFocusedDeviceId by remember { mutableStateOf(firstDeviceId) }
     var lastFocusedColumn by remember { mutableIntStateOf(0) }
     var didRequestInitialGridFocus by remember { mutableStateOf(false) }
     var previousHasHolidayDevices by remember { mutableStateOf(hasHolidayDevices) }
-    // Capture synchronously during composition before Compose detaches a vanished chip, room header, or card
     val holidayChipVanishedWhileFocused =
         previousHasHolidayDevices && !hasHolidayDevices && activeFocusTarget == TvFocusTarget.TopAction(1)
     val focusedRoomVanishedWhileFocused =
@@ -151,7 +141,7 @@ fun TvDashboardScreen(
         ?.deviceId
         ?.takeIf { sliderId ->
             val dev = orderedDevices.firstOrNull { it.id == sliderId }
-            dev != null && (!dev.isReachable || dev.parsedType != DeviceType.LIGHTBULB_DIMMER)
+            dev != null && (dev.id in scanningDeviceIds || !dev.isReachable || dev.parsedType != DeviceType.LIGHTBULB_DIMMER)
         }
 
     val navigateTo: (TvFocusTarget?) -> Boolean = { target ->
@@ -179,8 +169,7 @@ fun TvDashboardScreen(
         true
     }
 
-    // Stabilize hardware D-Pad focus across initial launch, empty-home Rescan, room changes, holiday chip changes, and offline dimmer transitions
-    LaunchedEffect(groupedByRoom, orderedDevices, selectedRoomFilter, hasHolidayDevices) {
+    LaunchedEffect(groupedByRoom, orderedDevices, selectedRoomFilter, hasHolidayDevices, scanningDeviceIds) {
         previousHasHolidayDevices = hasHolidayDevices
         val reconciled = reconcileTvFocusState(
             activeFocusTarget = activeFocusTarget,
@@ -209,9 +198,7 @@ fun TvDashboardScreen(
             runCatching { requesterFor(reconciled.nextActiveTarget).requestFocus() }
         }
         focusRequesters.keys.retainAll { key ->
-            key is TvFocusTarget.TopAction ||
-                key == reconciled.nextActiveTarget ||
-                key in gridIndexByTarget
+            key is TvFocusTarget.TopAction || key == reconciled.nextActiveTarget || key in gridIndexByTarget
         }
     }
 
@@ -220,21 +207,19 @@ fun TvDashboardScreen(
         groupedByRoom = groupedByRoom,
         orderedDevices = orderedDevices,
         lastFocusedDeviceId = lastFocusedDeviceId,
-        isRefreshing = isRefreshing,
-        hasHolidayDevices = hasHolidayDevices
+        isRefreshing = isRefreshing || isReconnectingHome,
+        hasHolidayDevices = hasHolidayDevices,
+        scanningDeviceIds = scanningDeviceIds
     )
     val dimmingDeviceId: Int? = (activeFocusTarget as? TvFocusTarget.DeviceSlider)?.deviceId
 
-    // Pressing Back on the TV remote while on the Dimmer Slider returns focus to the card's On/Off Toggle
     BackHandler(enabled = dimmingDeviceId != null) {
-        val currentDimId = dimmingDeviceId
-        if (currentDimId != null) {
-            navigateTo(TvFocusTarget.DeviceToggle(currentDimId))
-        }
+        dimmingDeviceId?.let { navigateTo(TvFocusTarget.DeviceToggle(it)) }
     }
 
     val triggerPrimaryAction: (DeviceEntity) -> Unit = { target ->
         when {
+            target.id in scanningDeviceIds -> Unit
             !target.isReachable -> onReconnectDevice(target)
             target.parsedType == DeviceType.MOTION_SENSOR -> onTriggerMotion(target)
             else -> onToggleDevicePower(target)
@@ -242,17 +227,13 @@ fun TvDashboardScreen(
     }
 
     val controllableDevices = devices.filter { it.parsedType != DeviceType.MOTION_SENSOR }
-    val activeSwitchCount = controllableDevices.count { it.isOn && it.isReachable }
+    val activeSwitchCount = controllableDevices.count { it.id !in scanningDeviceIds && it.isOn && it.isReachable }
     val totalSwitchCount = controllableDevices.size
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0A192F), TvDeepBackground)
-                )
-            )
+            .background(Brush.verticalGradient(colors = listOf(Color(0xFF0A192F), TvDeepBackground)))
             .padding(horizontal = 20.dp, vertical = 10.dp)
             .testTag("tv_dashboard_screen")
     ) {
@@ -260,7 +241,8 @@ fun TvDashboardScreen(
             activeSwitchCount = activeSwitchCount,
             totalSwitchCount = totalSwitchCount,
             focusedBannerTarget = focusedBannerTarget,
-            isRefreshing = isRefreshing,
+            isRefreshing = isRefreshing || isReconnectingHome,
+            isScanningDevices = scanningDeviceIds.isNotEmpty() || isReconnectingHome,
             showHolidayScene = hasHolidayDevices,
             topActionFocusRequesters = topActionFocusRequesters,
             onSelectTopActionFocus = { idx -> activeFocusTarget = TvFocusTarget.TopAction(idx) },
@@ -280,9 +262,7 @@ fun TvDashboardScreen(
                 } else {
                     val currentDeviceId = (focusedBannerTarget as? TvFocusedBannerTarget.Device)?.device?.id
                         ?: lastFocusedDeviceId
-                    if (currentDeviceId != null) {
-                        navigateTo(TvFocusTarget.DeviceToggle(currentDeviceId))
-                    }
+                    currentDeviceId?.let { navigateTo(TvFocusTarget.DeviceToggle(it)) }
                 }
             },
             onApplyTvScene = onApplyTvScene,
@@ -292,7 +272,6 @@ fun TvDashboardScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Main Area: Full-Bleed 3-Column Room-Grouped Switch Grid
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(3),
@@ -308,9 +287,7 @@ fun TvDashboardScreen(
                 val roomRows = roomDevices.chunked(3)
                 val devicePositionById: Map<Int, Pair<Int, Int>> = buildMap {
                     roomRows.forEachIndexed { rIdx, row ->
-                        row.forEachIndexed { cIdx, dev ->
-                            put(dev.id, rIdx to cIdx)
-                        }
+                        row.forEachIndexed { cIdx, dev -> put(dev.id, rIdx to cIdx) }
                     }
                 }
 
@@ -320,7 +297,7 @@ fun TvDashboardScreen(
                     span = { GridItemSpan(maxLineSpan) }
                 ) {
                     val roomDimmers = roomDevices.filter {
-                        it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
+                        it.id !in scanningDeviceIds && it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable
                     }
                     val upFromRoomTarget: TvFocusTarget = if (roomIndex > 0) {
                         val prevRows = groupedByRoom[roomIndex - 1].second.chunked(3)
@@ -329,7 +306,7 @@ fun TvDashboardScreen(
                             lastFocusedColumn.coerceAtMost(prevLastRow.lastIndex.coerceAtLeast(0))
                         )
                         if (targetDev != null) {
-                            if (targetDev.parsedType == DeviceType.LIGHTBULB_DIMMER && targetDev.isReachable) {
+                            if (targetDev.id !in scanningDeviceIds && targetDev.parsedType == DeviceType.LIGHTBULB_DIMMER && targetDev.isReachable) {
                                 TvFocusTarget.DeviceSlider(targetDev.id)
                             } else {
                                 TvFocusTarget.DeviceToggle(targetDev.id)
@@ -359,47 +336,38 @@ fun TvDashboardScreen(
                         roomDevices = roomDevices,
                         isFocusedByRemote = activeFocusTarget == roomTarget,
                         isTogglingRoom = togglingRooms.any { it.equals(roomName, ignoreCase = true) },
+                        scanningDeviceIds = scanningDeviceIds,
                         focusRequester = requesterFor(roomTarget),
                         onSelectRoomFocus = { activeFocusTarget = roomTarget },
                         onNavigateUp = { navigateTo(upFromRoomTarget) },
                         onNavigateDown = { navigateTo(downFromRoomTarget) },
                         onToggleRoomPower = { onToggleRoomPower(roomName) },
                         onStepRoomBrightness = if (roomDimmers.isNotEmpty()) {
-                            { delta ->
-                                roomDimmers.forEach { dimmer ->
-                                    onStepDeviceBrightness(dimmer, delta)
-                                }
-                            }
+                            { delta -> roomDimmers.forEach { dimmer -> onStepDeviceBrightness(dimmer, delta) } }
                         } else {
                             null
                         }
                     )
                 }
 
-                items(
-                    items = roomDevices,
-                    key = { it.id }
-                ) { device ->
+                items(items = roomDevices, key = { it.id }) { device ->
                     val (rowIndex, colIndex) = devicePositionById[device.id] ?: (0 to 0)
                     val currentRow = roomRows.getOrNull(rowIndex).orEmpty()
-                    val isDimmer = device.parsedType == DeviceType.LIGHTBULB_DIMMER && device.isReachable
+                    val isScanning = device.id in scanningDeviceIds
+                    val isDimmer = !isScanning && device.parsedType == DeviceType.LIGHTBULB_DIMMER && device.isReachable
                     val toggleTarget = TvFocusTarget.DeviceToggle(device.id)
                     val sliderTarget = TvFocusTarget.DeviceSlider(device.id)
 
                     val leftTarget: TvFocusTarget? = if (colIndex > 0) {
                         currentRow.getOrNull(colIndex - 1)?.let { TvFocusTarget.DeviceToggle(it.id) }
-                    } else {
-                        null
-                    }
+                    } else null
                     val rightTarget: TvFocusTarget? = if (colIndex < currentRow.lastIndex) {
                         currentRow.getOrNull(colIndex + 1)?.let { TvFocusTarget.DeviceToggle(it.id) }
-                    } else {
-                        null
-                    }
+                    } else null
                     val upFromToggleTarget: TvFocusTarget = if (rowIndex > 0) {
                         val prevRow = roomRows[rowIndex - 1]
                         val aboveDev = prevRow[colIndex.coerceAtMost(prevRow.lastIndex)]
-                        if (aboveDev.parsedType == DeviceType.LIGHTBULB_DIMMER && aboveDev.isReachable) {
+                        if (aboveDev.id !in scanningDeviceIds && aboveDev.parsedType == DeviceType.LIGHTBULB_DIMMER && aboveDev.isReachable) {
                             TvFocusTarget.DeviceSlider(aboveDev.id)
                         } else {
                             TvFocusTarget.DeviceToggle(aboveDev.id)
@@ -410,8 +378,7 @@ fun TvDashboardScreen(
                     val downBelowCardTarget: TvFocusTarget? = when {
                         rowIndex + 1 < roomRows.size -> {
                             val nextRow = roomRows[rowIndex + 1]
-                            val belowDev = nextRow[colIndex.coerceAtMost(nextRow.lastIndex)]
-                            TvFocusTarget.DeviceToggle(belowDev.id)
+                            TvFocusTarget.DeviceToggle(nextRow[colIndex.coerceAtMost(nextRow.lastIndex)].id)
                         }
                         roomIndex + 1 < groupedByRoom.size ->
                             TvFocusTarget.RoomHeader.forRoom(groupedByRoom[roomIndex + 1].first)
@@ -423,6 +390,7 @@ fun TvDashboardScreen(
                         isToggleFocusedByRemote = activeFocusTarget == toggleTarget,
                         isSliderFocusedByRemote = activeFocusTarget == sliderTarget,
                         isToggling = togglingDeviceIds.contains(device.id),
+                        isScanning = isScanning,
                         toggleFocusRequester = requesterFor(toggleTarget),
                         sliderFocusRequester = if (isDimmer) requesterFor(sliderTarget) else null,
                         onSelectToggleFocus = {
@@ -436,45 +404,20 @@ fun TvDashboardScreen(
                             lastFocusedColumn = colIndex
                         },
                         onPrimaryAction = { triggerPrimaryAction(device) },
-                        onStepBrightness = { delta ->
-                            onStepDeviceBrightness(device, delta)
-                        },
+                        onStepBrightness = { delta -> onStepDeviceBrightness(device, delta) },
                         onNavigateLeft = {
-                            if (leftTarget != null) {
-                                lastFocusedColumn = colIndex - 1
-                                navigateTo(leftTarget)
-                            } else {
-                                true
-                            }
+                            if (leftTarget != null) { lastFocusedColumn = colIndex - 1; navigateTo(leftTarget) } else true
                         },
                         onNavigateRight = {
-                            if (rightTarget != null) {
-                                lastFocusedColumn = colIndex + 1
-                                navigateTo(rightTarget)
-                            } else {
-                                true
-                            }
+                            if (rightTarget != null) { lastFocusedColumn = colIndex + 1; navigateTo(rightTarget) } else true
                         },
-                        onNavigateUpFromToggle = {
-                            lastFocusedColumn = colIndex
-                            navigateTo(upFromToggleTarget)
-                        },
+                        onNavigateUpFromToggle = { lastFocusedColumn = colIndex; navigateTo(upFromToggleTarget) },
                         onNavigateDownFromToggle = {
                             lastFocusedColumn = colIndex
-                            if (isDimmer) {
-                                navigateTo(sliderTarget)
-                            } else {
-                                navigateTo(downBelowCardTarget)
-                            }
+                            navigateTo(if (isDimmer) sliderTarget else downBelowCardTarget)
                         },
-                        onNavigateUpFromSlider = {
-                            lastFocusedColumn = colIndex
-                            navigateTo(toggleTarget)
-                        },
-                        onNavigateDownFromSlider = {
-                            lastFocusedColumn = colIndex
-                            navigateTo(downBelowCardTarget)
-                        }
+                        onNavigateUpFromSlider = { lastFocusedColumn = colIndex; navigateTo(toggleTarget) },
+                        onNavigateDownFromSlider = { lastFocusedColumn = colIndex; navigateTo(downBelowCardTarget) }
                     )
                 }
             }

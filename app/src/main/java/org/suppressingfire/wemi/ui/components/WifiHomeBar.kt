@@ -75,6 +75,7 @@ fun WifiHomeBar(
     onSelectHomeNetwork: (String) -> Unit,
     onReconnectCurrentHome: () -> Unit,
     onOpenAddHomeDialog: () -> Unit,
+    scanningDeviceIds: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val activeHome = homeNetworks.find { it.networkKey == activeNetworkKey }
@@ -82,8 +83,9 @@ fun WifiHomeBar(
     val homeDevices = remember(allDevices, activeNetworkKey) {
         allDevices.filter { it.networkKey == activeNetworkKey }
     }
-    val onlineCount = homeDevices.count { it.isReachable }
-    val offlineCount = homeDevices.size - onlineCount
+    val scanningCount = homeDevices.count { it.id in scanningDeviceIds }
+    val onlineCount = homeDevices.count { it.id !in scanningDeviceIds && it.isReachable }
+    val offlineCount = homeDevices.count { it.id !in scanningDeviceIds && !it.isReachable }
 
     Surface(
         color = WemoRowSurface,
@@ -112,14 +114,14 @@ fun WifiHomeBar(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = WemoGreenSoft,
+                        color = if (scanningCount > 0) StatusScanningSoftBg else WemoGreenSoft,
                         modifier = Modifier.size(30.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Wifi,
                                 contentDescription = null,
-                                tint = WemoGreenDark,
+                                tint = if (scanningCount > 0) StatusScanningBlue else WemoGreenDark,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -139,9 +141,20 @@ fun WifiHomeBar(
 
                         Text(
                             text = buildString {
-                                append("$onlineCount/${homeDevices.size} Active")
-                                if (offlineCount > 0) {
-                                    append(" • $offlineCount Offline")
+                                when {
+                                    scanningCount > 0 && onlineCount == 0 && offlineCount == 0 -> {
+                                        val noun = if (homeDevices.size == 1) "switch" else "switches"
+                                        append("Scanning ${homeDevices.size} $noun...")
+                                    }
+                                    scanningCount > 0 -> {
+                                        append("$onlineCount/${homeDevices.size} Active • Scanning $scanningCount...")
+                                    }
+                                    else -> {
+                                        append("$onlineCount/${homeDevices.size} Active")
+                                        if (offlineCount > 0) {
+                                            append(" • $offlineCount Offline")
+                                        }
+                                    }
                                 }
                                 if (activeHome != null) {
                                     val cleanSubnet = activeHome.subnetPrefix.trim()
@@ -152,12 +165,13 @@ fun WifiHomeBar(
                                     }
                                 }
                             },
-                            color = WemoTextSecondary,
+                            color = if (scanningCount > 0 && onlineCount == 0) StatusScanningBlue else WemoTextSecondary,
                             fontFamily = FontFamily.SansSerif,
                             fontSize = 11.sp,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("wifi_home_status_subtitle")
                         )
                     }
                 }
@@ -168,7 +182,11 @@ fun WifiHomeBar(
                 Button(
                     onClick = onReconnectCurrentHome,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (offlineCount > 0) WemoGreenPrimary else WemoGreenDark,
+                        containerColor = when {
+                            isReconnectingHome -> StatusScanningBlue
+                            offlineCount > 0 -> WemoGreenPrimary
+                            else -> WemoGreenDark
+                        },
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(9.dp),
@@ -184,7 +202,7 @@ fun WifiHomeBar(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (isReconnectingHome) "Syncing..." else "Reconnect",
+                        text = if (isReconnectingHome) "Scanning..." else "Reconnect",
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 11.5.sp,

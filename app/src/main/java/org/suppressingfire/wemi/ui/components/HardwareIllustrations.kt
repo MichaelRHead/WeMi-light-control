@@ -118,68 +118,85 @@ internal fun DrawScope.drawDisconnectedSymbol(
 }
 
 /**
+ * Draws a calm radar/signal scanning symbol (concentric arcs + center dot) used while checking
+ * switch state on initial startup or reconnect — visually distinct from IEC "I/O" and red offline slash.
+ */
+internal fun DrawScope.drawScanningSymbol(
+    color: Color,
+    center: Offset,
+    radius: Float,
+    strokeWidth: Float
+) {
+    drawArc(
+        color = color,
+        startAngle = -55f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(center.x - radius, center.y - radius),
+        size = Size(radius * 2f, radius * 2f),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    )
+    drawArc(
+        color = color,
+        startAngle = 125f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(center.x - radius, center.y - radius),
+        size = Size(radius * 2f, radius * 2f),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    )
+    drawCircle(
+        color = color,
+        radius = (radius * 0.28f).coerceAtLeast(strokeWidth * 0.65f),
+        center = center
+    )
+}
+
+/**
  * Draws a distinct corner badge on hardware illustrations so the user can immediately distinguish:
- * 1) Reachable & ON: Emerald/Cyan circle with white IEC power symbol
- * 2) Reachable & OFF: Very dark gray circle with the same white IEC power symbol
- * 3) Disconnected / Unavailable: Red circle with white disconnected slash icon
+ * 1) Scanning (Initial Startup / Reconnect): Sky-blue circle with white radar signal symbol
+ * 2) Reachable & ON: Emerald/Cyan circle with white IEC power symbol
+ * 3) Reachable & OFF: Very dark gray circle with the same white IEC power symbol
+ * 4) Disconnected / Unavailable: Red circle with white disconnected slash icon
  */
 internal fun DrawScope.drawDeviceStateCornerBadge(
     isReachable: Boolean,
     isOn: Boolean,
     badgeCenter: Offset,
-    badgeRadius: Float
+    badgeRadius: Float,
+    isScanning: Boolean = false
 ) {
-    // White separator halo around the corner badge
-    drawCircle(
-        color = Color.White,
-        radius = badgeRadius * 1.18f,
-        center = badgeCenter
-    )
+    drawCircle(color = Color.White, radius = badgeRadius * 1.18f, center = badgeCenter)
 
     when {
+        isScanning -> {
+            drawCircle(color = StatusScanningBlue, radius = badgeRadius, center = badgeCenter)
+            drawScanningSymbol(
+                color = Color.White,
+                center = badgeCenter,
+                radius = badgeRadius * 0.50f,
+                strokeWidth = badgeRadius * 0.19f
+            )
+        }
         !isReachable -> {
-            // Unavailable / Disconnected: Red circle with white disconnected slash icon
-            drawCircle(
-                color = DisconnectedRed,
-                radius = badgeRadius,
-                center = badgeCenter
-            )
+            drawCircle(color = DisconnectedRed, radius = badgeRadius, center = badgeCenter)
             drawDisconnectedSymbol(
-                color = Color.White,
-                slashColor = Color.White,
-                center = badgeCenter,
-                radius = badgeRadius * 0.48f,
-                strokeWidth = badgeRadius * 0.20f
+                color = Color.White, slashColor = Color.White,
+                center = badgeCenter, radius = badgeRadius * 0.48f, strokeWidth = badgeRadius * 0.20f
             )
         }
-
         isOn -> {
-            // Reachable & ON: Emerald-Teal badge with white IEC power symbol
-            drawCircle(
-                color = OnlineGreenBadge,
-                radius = badgeRadius,
-                center = badgeCenter
-            )
+            drawCircle(color = OnlineGreenBadge, radius = badgeRadius, center = badgeCenter)
             drawIecPowerSymbol(
-                color = Color.White,
-                center = badgeCenter,
-                radius = badgeRadius * 0.48f,
-                strokeWidth = badgeRadius * 0.22f
+                color = Color.White, center = badgeCenter,
+                radius = badgeRadius * 0.48f, strokeWidth = badgeRadius * 0.22f
             )
         }
-
         else -> {
-            // Reachable & OFF: Very dark gray badge with the same white IEC power symbol
-            drawCircle(
-                color = PowerOffDarkGray,
-                radius = badgeRadius,
-                center = badgeCenter
-            )
+            drawCircle(color = PowerOffDarkGray, radius = badgeRadius, center = badgeCenter)
             drawIecPowerSymbol(
-                color = Color.White.copy(alpha = 0.92f),
-                center = badgeCenter,
-                radius = badgeRadius * 0.48f,
-                strokeWidth = badgeRadius * 0.22f
+                color = Color.White.copy(alpha = 0.92f), center = badgeCenter,
+                radius = badgeRadius * 0.48f, strokeWidth = badgeRadius * 0.22f
             )
         }
     }
@@ -200,34 +217,24 @@ fun DeviceCategoryIllustration(
     isReachable: Boolean,
     isOn: Boolean,
     brightness: Int = 100,
+    isScanning: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     when (category) {
         DeviceCategory.CHRISTMAS_TREE -> ChristmasTreeIllustration(
-            isReachable = isReachable,
-            isOn = isOn,
-            modifier = modifier
+            isReachable = isReachable, isOn = isOn, isScanning = isScanning, modifier = modifier
         )
         DeviceCategory.FAN -> FanIllustration(
-            isReachable = isReachable,
-            isOn = isOn,
-            modifier = modifier
+            isReachable = isReachable, isOn = isOn, isScanning = isScanning, modifier = modifier
         )
         DeviceCategory.LIGHT -> LightbulbIllustration(
-            isReachable = isReachable,
-            isOn = isOn,
-            brightness = brightness,
-            modifier = modifier
+            isReachable = isReachable, isOn = isOn, brightness = brightness, isScanning = isScanning, modifier = modifier
         )
         DeviceCategory.MOTION_SENSOR -> MotionSensorIllustration(
-            isReachable = isReachable,
-            isOn = isOn,
-            modifier = modifier
+            isReachable = isReachable, isOn = isOn, isScanning = isScanning, modifier = modifier
         )
         DeviceCategory.SWITCH_PLUG -> SmartPlugIllustration(
-            isReachable = isReachable,
-            isOn = isOn,
-            modifier = modifier
+            isReachable = isReachable, isOn = isOn, isScanning = isScanning, modifier = modifier
         )
     }
 }

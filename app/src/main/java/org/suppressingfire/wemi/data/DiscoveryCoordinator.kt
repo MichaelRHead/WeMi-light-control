@@ -5,6 +5,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -34,6 +35,10 @@ internal class DiscoveryCoordinator(
     private val appendLog: (SoapLogEntry) -> Unit,
     private val nowFormatted: () -> String
 ) {
+    private val scanningTracker = ScanningDeviceTracker()
+    val scanningDeviceIds: StateFlow<Set<Int>> = scanningTracker.scanningDeviceIds
+    fun clearScanningState() = scanningTracker.clear()
+
     private fun mutexFor(device: DeviceEntity): Mutex =
         deviceMutexes.getOrPut(device.concurrencyKey()) { Mutex() }
 
@@ -133,38 +138,39 @@ internal class DiscoveryCoordinator(
         if (homeDevices.isEmpty()) return@coroutineScope emptyList()
 
         val checkedAt = nowFormatted()
-        homeDevices.map { device ->
-            async {
-                mutexFor(device).withLock {
-                    val current = if (device.id != 0) dao.getDeviceById(device.id) ?: return@withLock device else device
-                    val probe = lanSemaphore.withPermit {
-                        networkClient.getBinaryState(current)
+        val scanScope = scanningTracker.acquire(if (demoMode) emptyList() else homeDevices.map { it.id })
+        try {
+            homeDevices.map { device ->
+                async {
+                    try {
+                        mutexFor(device).withLock {
+                            val current = if (device.id != 0) dao.getDeviceById(device.id) ?: return@withLock device else device
+                            val probe = lanSemaphore.withPermit { networkClient.getBinaryState(current) }
+                            appendLog(probe.logEntry)
+                            val latest = if (current.id != 0) dao.getDeviceById(current.id) ?: current else current
+                            val recentSetMs = lastSetStateTimestampMs[latest.id] ?: 0L
+                            val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
+                            val updated = when {
+                                probe.reachableOnLan -> latest.copy(
+                                    isReachable = true, port = probe.resolvedPort,
+                                    isOn = if (allowStateOverwrite) (probe.binaryStateOn ?: latest.isOn) else latest.isOn,
+                                    brightness = if (allowStateOverwrite) (probe.brightness ?: latest.brightness) else latest.brightness,
+                                    latencyMs = probe.latencyMs.coerceAtLeast(1), lastCheckedTime = checkedAt
+                                )
+                                demoMode -> latest
+                                else -> latest.copy(isReachable = false, latencyMs = 0, lastCheckedTime = "Offline • Timeout")
+                            }
+                            dao.updateDevice(updated)
+                            updated
+                        }
+                    } finally {
+                        scanScope.markComplete(device.id)
                     }
-                    appendLog(probe.logEntry)
-                    val latest = if (current.id != 0) dao.getDeviceById(current.id) ?: current else current
-                    val recentSetMs = lastSetStateTimestampMs[latest.id] ?: 0L
-                    val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
-                    val updated = when {
-                        probe.reachableOnLan -> latest.copy(
-                            isReachable = true,
-                            port = probe.resolvedPort,
-                            isOn = if (allowStateOverwrite) (probe.binaryStateOn ?: latest.isOn) else latest.isOn,
-                            brightness = if (allowStateOverwrite) (probe.brightness ?: latest.brightness) else latest.brightness,
-                            latencyMs = probe.latencyMs.coerceAtLeast(1),
-                            lastCheckedTime = checkedAt
-                        )
-                        demoMode -> latest
-                        else -> latest.copy(
-                            isReachable = false,
-                            latencyMs = 0,
-                            lastCheckedTime = "Offline • Timeout"
-                        )
-                    }
-                    dao.updateDevice(updated)
-                    updated
                 }
-            }
-        }.awaitAll()
+            }.awaitAll()
+        } finally {
+            scanScope.releaseAllRemaining()
+        }
     }
 
     /**
@@ -172,216 +178,192 @@ internal class DiscoveryCoordinator(
      * and enriching hardware metadata (`GetMetaInfo` + `GetSignalStrength`) inside [lanSemaphore].
      */
     suspend fun reconnectDevice(device: DeviceEntity): DeviceEntity {
-        return mutexFor(device).withLock {
-            var activeDevice = if (device.id != 0) dao.getDeviceById(device.id) ?: device else device
-            var probe = lanSemaphore.withPermit {
-                networkClient.getBinaryState(activeDevice)
-            }
-            if (!probe.reachableOnLan && !isDemoShowroomMode()) {
-                val healed = attemptTwoStageReconnect(activeDevice)
-                if (healed != null) {
-                    activeDevice = healed
-                    probe = lanSemaphore.withPermit {
-                        networkClient.getBinaryState(activeDevice)
+        val scanScope = scanningTracker.acquire(if (isDemoShowroomMode()) emptyList() else listOf(device.id))
+        return try {
+            mutexFor(device).withLock {
+                var activeDevice = if (device.id != 0) dao.getDeviceById(device.id) ?: device else device
+                var probe = lanSemaphore.withPermit { networkClient.getBinaryState(activeDevice) }
+                if (!probe.reachableOnLan && !isDemoShowroomMode()) {
+                    val healed = attemptTwoStageReconnect(activeDevice)
+                    if (healed != null) {
+                        activeDevice = healed
+                        probe = lanSemaphore.withPermit { networkClient.getBinaryState(activeDevice) }
                     }
                 }
-            }
-            appendLog(probe.logEntry)
+                appendLog(probe.logEntry)
 
-            val updated = when {
-                probe.reachableOnLan -> {
-                    val (meta, rssi) = lanSemaphore.withPermit {
-                        val m = networkClient.getMetaInfo(activeDevice.ipAddress, probe.resolvedPort)
-                        val r = networkClient.getSignalStrength(activeDevice.ipAddress, probe.resolvedPort)
-                        m to r
+                val updated = when {
+                    probe.reachableOnLan -> {
+                        val (meta, rssi) = lanSemaphore.withPermit {
+                            networkClient.getMetaInfo(activeDevice.ipAddress, probe.resolvedPort) to
+                                networkClient.getSignalStrength(activeDevice.ipAddress, probe.resolvedPort)
+                        }
+                        val reportedRouterSsid = meta?.accessPointSsid?.trim()
+                            ?.takeIf { it.isNotEmpty() && !isWemoDeviceSetupSsid(it) }
+                        if (reportedRouterSsid != null) {
+                            homeSanitizer.syncHomeSsidFromDeviceSsid(activeDevice.networkKey, reportedRouterSsid)
+                        }
+                        activeDevice.copy(
+                            isReachable = true, port = probe.resolvedPort,
+                            latencyMs = probe.latencyMs.coerceAtLeast(1), lastCheckedTime = nowFormatted(),
+                            isOn = probe.binaryStateOn ?: activeDevice.isOn,
+                            brightness = probe.brightness ?: activeDevice.brightness,
+                            firmwareVersion = meta?.firmwareVersion?.takeIf { it.isNotBlank() } ?: activeDevice.firmwareVersion,
+                            macAddress = meta?.macAddress?.takeIf { it.isNotBlank() } ?: activeDevice.macAddress,
+                            wifiSsid = reportedRouterSsid
+                                ?: activeDevice.wifiSsid.takeUnless { isWemoDeviceSetupSsid(it) } ?: "Local LAN",
+                            signalStrengthPercent = rssi ?: activeDevice.signalStrengthPercent
+                        )
                     }
-                    val reportedRouterSsid = meta?.accessPointSsid?.trim()
-                        ?.takeIf { it.isNotEmpty() && !isWemoDeviceSetupSsid(it) }
-                    if (reportedRouterSsid != null) {
-                        homeSanitizer.syncHomeSsidFromDeviceSsid(activeDevice.networkKey, reportedRouterSsid)
-                    }
-                    activeDevice.copy(
-                        isReachable = true,
-                        port = probe.resolvedPort,
-                        latencyMs = probe.latencyMs.coerceAtLeast(1),
-                        lastCheckedTime = nowFormatted(),
-                        isOn = probe.binaryStateOn ?: activeDevice.isOn,
-                        brightness = probe.brightness ?: activeDevice.brightness,
-                        firmwareVersion = meta?.firmwareVersion?.takeIf { it.isNotBlank() } ?: activeDevice.firmwareVersion,
-                        macAddress = meta?.macAddress?.takeIf { it.isNotBlank() } ?: activeDevice.macAddress,
-                        wifiSsid = reportedRouterSsid
-                            ?: activeDevice.wifiSsid.takeUnless { isWemoDeviceSetupSsid(it) }
-                            ?: "Local LAN",
-                        signalStrengthPercent = rssi ?: activeDevice.signalStrengthPercent
+                    isDemoShowroomMode() -> activeDevice.copy(
+                        isReachable = true, port = probe.resolvedPort,
+                        latencyMs = activeDevice.latencyMs.takeIf { it > 0 } ?: 11,
+                        lastCheckedTime = nowFormatted(), isOn = probe.binaryStateOn ?: activeDevice.isOn
                     )
+                    else -> activeDevice.copy(isReachable = false, latencyMs = 0, lastCheckedTime = "Offline • Timeout")
                 }
-                isDemoShowroomMode() -> activeDevice.copy(
-                    isReachable = true,
-                    port = probe.resolvedPort,
-                    latencyMs = activeDevice.latencyMs.takeIf { it > 0 } ?: 11,
-                    lastCheckedTime = nowFormatted(),
-                    isOn = probe.binaryStateOn ?: activeDevice.isOn
-                )
-                else -> activeDevice.copy(
-                    isReachable = false,
-                    latencyMs = 0,
-                    lastCheckedTime = "Offline • Timeout"
-                )
+                dao.updateDevice(updated)
+                updated
             }
-            dao.updateDevice(updated)
-            updated
+        } finally {
+            scanScope.releaseAllRemaining()
         }
     }
 
     /**
      * Reconnects and rediscovers all remembered switches belonging to [networkKey]:
-     * runs SSDP discovery first (healing DHCP IP/port hops) and then probes all remembered
-     * switches in a single parallel pass bounded by [lanSemaphore] (`Semaphore(3)`) and
-     * serialized per device via [mutexFor].
+     * marks switches as scanning (all switches during initial/home-switch reconnect, or offline
+     * switches during subsequent re-checks), runs SSDP discovery, then probes in parallel
+     * (`Semaphore(3)`) releasing each from [scanningDeviceIds] as soon as its live status commits.
      */
-    suspend fun reconnectAndRediscoverHome(networkKey: String): HomeReconnectSummary {
+    suspend fun reconnectAndRediscoverHome(
+        networkKey: String,
+        markAllDevicesScanning: Boolean = true,
+        onDevicesMarkedScanning: () -> Unit = {}
+    ): HomeReconnectSummary {
         val demoMode = isDemoShowroomMode()
         val networks = dao.getAllHomeNetworks().first().let {
             if (it.isEmpty() && demoMode) DemoFixtures.defaultHomeNetworks() else it
         }
         val homeNetwork = networks.find { it.networkKey == networkKey }
             ?: networks.firstOrNull()
-            ?: HomeNetworkEntity(
-                networkKey = networkKey,
-                homeName = "Home Wi-Fi",
-                ssidLabel = "Local Wi-Fi",
-                subnetPrefix = "192.168.1"
-            )
+            ?: HomeNetworkEntity(networkKey, "Home Wi-Fi", "Local Wi-Fi", "192.168.1")
 
         val allDevs = dao.getAllDevices().first().let {
             if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
         }
         val rememberedForHome = allDevs.filter { it.networkKey == networkKey }
         val checkedAt = nowFormatted()
-
-        val homeNeedsSsid = homeNetwork.ssidLabel.startsWith("Local LAN", ignoreCase = true) ||
-            homeNetwork.ssidLabel.startsWith("LAN ", ignoreCase = true) ||
-            homeNetwork.ssidLabel.startsWith("Local Wi-Fi", ignoreCase = true) ||
-            isWemoDeviceSetupSsid(homeNetwork.ssidLabel)
-        val anyKnownMissingMetadata = rememberedForHome.any {
-            LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) ||
-                it.macAddress.isBlank() ||
-                it.firmwareVersion.isBlank()
+        val trackedIds = when {
+            demoMode -> emptyList()
+            markAllDevicesScanning -> rememberedForHome.map { it.id }
+            else -> rememberedForHome.filter { !it.isReachable }.map { it.id }
         }
-        val lightweightEnrichment = !demoMode &&
-            rememberedForHome.isNotEmpty() &&
-            !homeNeedsSsid &&
-            !anyKnownMissingMetadata
+        val scanScope = scanningTracker.acquire(trackedIds)
+        onDevicesMarkedScanning()
 
-        val report = networkClient.performSsdpDiscoveryScan(
-            searchTarget = XmlAndSkuParser.URN_BASIC_EVENT,
-            knownLocalDevices = rememberedForHome,
-            includeDemoFallbacks = demoMode,
-            onlySweepWhenKnownMissing = rememberedForHome.isNotEmpty(),
-            activeHomeSubnetPrefix = homeNetwork.subnetPrefix.takeIf { it.isNotBlank() },
-            lightweightDescriptorEnrichment = lightweightEnrichment
-        )
-        onSsdpReport(report)
-        appendLog(report.logEntry)
+        return try {
+            val homeNeedsSsid = homeNetwork.ssidLabel.startsWith("Local LAN", ignoreCase = true) ||
+                homeNetwork.ssidLabel.startsWith("LAN ", ignoreCase = true) ||
+                homeNetwork.ssidLabel.startsWith("Local Wi-Fi", ignoreCase = true) ||
+                isWemoDeviceSetupSsid(homeNetwork.ssidLabel)
+            val anyKnownMissingMetadata = rememberedForHome.any {
+                LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) ||
+                    it.macAddress.isBlank() || it.firmwareVersion.isBlank()
+            }
+            val lightweightEnrichment = !demoMode && rememberedForHome.isNotEmpty() && !homeNeedsSsid && !anyKnownMissingMetadata
 
-        if (rememberedForHome.isEmpty() && report.discoveredDevices.isNotEmpty()) {
-            val adoptedCount = adoptDiscoveredDevices(
-                discoveredList = report.discoveredDevices,
-                activeNetworkKey = networkKey,
-                activeWifiSsid = homeNetwork.ssidLabel
+            val report = networkClient.performSsdpDiscoveryScan(
+                searchTarget = XmlAndSkuParser.URN_BASIC_EVENT,
+                knownLocalDevices = rememberedForHome,
+                includeDemoFallbacks = demoMode,
+                onlySweepWhenKnownMissing = rememberedForHome.isNotEmpty(),
+                activeHomeSubnetPrefix = homeNetwork.subnetPrefix.takeIf { it.isNotBlank() },
+                lightweightDescriptorEnrichment = lightweightEnrichment
             )
+            onSsdpReport(report)
+            appendLog(report.logEntry)
+
+            if (rememberedForHome.isEmpty() && report.discoveredDevices.isNotEmpty()) {
+                val adoptedCount = adoptDiscoveredDevices(report.discoveredDevices, networkKey, homeNetwork.ssidLabel)
+                homeSanitizer.syncHomeSubnetFromDiscoveredDevices(networkKey, report.discoveredDevices)
+                homeSanitizer.syncFirstRouterSsid(networkKey, report.discoveredDevices)
+                val freshHome = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: homeNetwork
+                dao.updateHomeNetwork(freshHome.copy(lastConnectedTime = "Reconnected at $checkedAt"))
+                val avgRtt = report.discoveredDevices.map { it.responseTimeMs }.average()
+                    .takeIf { !it.isNaN() }?.roundToInt() ?: 0
+                return HomeReconnectSummary(
+                    freshHome.networkKey, freshHome.homeName, freshHome.ssidLabel,
+                    adoptedCount, adoptedCount, avgRtt
+                )
+            }
+
+            val updatedLatencies = coroutineScope {
+                rememberedForHome.mapIndexed { idx, device ->
+                    async {
+                        try {
+                            mutexFor(device).withLock {
+                                val latest = if (device.id != 0) dao.getDeviceById(device.id) ?: return@withLock null else device
+                                val ssdpMatch = findMatchingDiscoveredDevice(
+                                    latest, report.discoveredDevices, rememberedForHome, requireSamePortWhenBlankSerial = false
+                                )
+                                val candidateDevice = if (ssdpMatch != null) {
+                                    latest.copy(ipAddress = ssdpMatch.ipAddress, port = ssdpMatch.port)
+                                } else {
+                                    latest
+                                }
+                                val probe = lanSemaphore.withPermit { networkClient.getBinaryState(candidateDevice) }
+                                appendLog(probe.logEntry)
+
+                                val current = if (latest.id != 0) dao.getDeviceById(latest.id) ?: latest else latest
+                                val isOnline = probe.reachableOnLan || ssdpMatch != null || demoMode
+                                if (isOnline) {
+                                    val resolvedLatency = when {
+                                        probe.reachableOnLan && probe.latencyMs > 0 -> probe.latencyMs
+                                        ssdpMatch != null && ssdpMatch.responseTimeMs > 0 -> ssdpMatch.responseTimeMs.toInt()
+                                        demoMode -> 11 + idx * 3
+                                        else -> 12
+                                    }
+                                    val recentSetMs = lastSetStateTimestampMs[current.id] ?: 0L
+                                    val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
+                                    dao.updateDevice(
+                                        homeSanitizer.mergeDiscoveredMetadata(
+                                            base = current, discovered = ssdpMatch,
+                                            ipAddress = candidateDevice.ipAddress,
+                                            port = if (probe.reachableOnLan) probe.resolvedPort else candidateDevice.port,
+                                            isOn = if (allowStateOverwrite && probe.binaryStateOn != null) probe.binaryStateOn else current.isOn,
+                                            brightness = if (allowStateOverwrite && probe.brightness != null) probe.brightness else current.brightness,
+                                            latencyMs = resolvedLatency, checkedAt = checkedAt, demoMode = demoMode
+                                        )
+                                    )
+                                    resolvedLatency
+                                } else {
+                                    dao.updateDevice(
+                                        current.copy(isReachable = false, latencyMs = 0, lastCheckedTime = "Offline • Timeout")
+                                    )
+                                    null
+                                }
+                            }
+                        } finally {
+                            scanScope.markComplete(device.id)
+                        }
+                    }
+                }.awaitAll()
+            }.filterNotNull()
+
             homeSanitizer.syncHomeSubnetFromDiscoveredDevices(networkKey, report.discoveredDevices)
             homeSanitizer.syncFirstRouterSsid(networkKey, report.discoveredDevices)
             val freshHome = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: homeNetwork
             dao.updateHomeNetwork(freshHome.copy(lastConnectedTime = "Reconnected at $checkedAt"))
-            val avgRtt = report.discoveredDevices.map { it.responseTimeMs }.average()
-                .takeIf { !it.isNaN() }?.roundToInt() ?: 0
-            return HomeReconnectSummary(
-                networkKey = freshHome.networkKey,
-                homeName = freshHome.homeName,
-                ssidLabel = freshHome.ssidLabel,
-                reconnectedCount = adoptedCount,
-                totalRememberedCount = adoptedCount,
-                averageLatencyMs = avgRtt
+            val avgRtt = if (updatedLatencies.isNotEmpty()) updatedLatencies.average().roundToInt() else 0
+
+            HomeReconnectSummary(
+                freshHome.networkKey, freshHome.homeName, freshHome.ssidLabel,
+                updatedLatencies.size, rememberedForHome.size, avgRtt
             )
+        } finally {
+            scanScope.releaseAllRemaining()
         }
-
-        val updatedLatencies = coroutineScope {
-            rememberedForHome.mapIndexed { idx, device ->
-                async {
-                    mutexFor(device).withLock {
-                        val latest = if (device.id != 0) dao.getDeviceById(device.id) ?: return@withLock null else device
-                        val ssdpMatch = findMatchingDiscoveredDevice(
-                            existing = latest,
-                            discoveredDevices = report.discoveredDevices,
-                            homeDevices = rememberedForHome,
-                            requireSamePortWhenBlankSerial = false
-                        )
-                        val candidateDevice = if (ssdpMatch != null) {
-                            latest.copy(ipAddress = ssdpMatch.ipAddress, port = ssdpMatch.port)
-                        } else {
-                            latest
-                        }
-
-                        val probe = lanSemaphore.withPermit {
-                            networkClient.getBinaryState(candidateDevice)
-                        }
-                        appendLog(probe.logEntry)
-
-                        val current = if (latest.id != 0) dao.getDeviceById(latest.id) ?: latest else latest
-                        val isOnline = probe.reachableOnLan || ssdpMatch != null || demoMode
-                        if (isOnline) {
-                            val resolvedLatency = when {
-                                probe.reachableOnLan && probe.latencyMs > 0 -> probe.latencyMs
-                                ssdpMatch != null && ssdpMatch.responseTimeMs > 0 -> ssdpMatch.responseTimeMs.toInt()
-                                demoMode -> 11 + idx * 3
-                                else -> 12
-                            }
-                            val recentSetMs = lastSetStateTimestampMs[current.id] ?: 0L
-                            val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
-                            dao.updateDevice(
-                                homeSanitizer.mergeDiscoveredMetadata(
-                                    base = current,
-                                    discovered = ssdpMatch,
-                                    ipAddress = candidateDevice.ipAddress,
-                                    port = if (probe.reachableOnLan) probe.resolvedPort else candidateDevice.port,
-                                    isOn = if (allowStateOverwrite && probe.binaryStateOn != null) probe.binaryStateOn else current.isOn,
-                                    brightness = if (allowStateOverwrite && probe.brightness != null) probe.brightness else current.brightness,
-                                    latencyMs = resolvedLatency,
-                                    checkedAt = checkedAt,
-                                    demoMode = demoMode
-                                )
-                            )
-                            resolvedLatency
-                        } else {
-                            dao.updateDevice(
-                                current.copy(
-                                    isReachable = false,
-                                    latencyMs = 0,
-                                    lastCheckedTime = "Offline • Timeout"
-                                )
-                            )
-                            null
-                        }
-                    }
-                }
-            }.awaitAll()
-        }.filterNotNull()
-
-        homeSanitizer.syncHomeSubnetFromDiscoveredDevices(networkKey, report.discoveredDevices)
-        homeSanitizer.syncFirstRouterSsid(networkKey, report.discoveredDevices)
-        val freshHome = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: homeNetwork
-        dao.updateHomeNetwork(freshHome.copy(lastConnectedTime = "Reconnected at $checkedAt"))
-        val avgRtt = if (updatedLatencies.isNotEmpty()) updatedLatencies.average().roundToInt() else 0
-
-        return HomeReconnectSummary(
-            networkKey = freshHome.networkKey,
-            homeName = freshHome.homeName,
-            ssidLabel = freshHome.ssidLabel,
-            reconnectedCount = updatedLatencies.size,
-            totalRememberedCount = rememberedForHome.size,
-            averageLatencyMs = avgRtt
-        )
     }
 
     suspend fun executeSsdpScan(
@@ -397,51 +379,56 @@ internal class DiscoveryCoordinator(
         }
         val activeHome = dao.getAllHomeNetworks().first().find { it.networkKey == activeNetworkKey }
         val currentDevicesForHome = allDevs.filter { it.networkKey == activeNetworkKey }
-        val report = networkClient.performSsdpDiscoveryScan(
-            searchTarget = searchTarget,
-            knownLocalDevices = currentDevicesForHome,
-            includeDemoFallbacks = demoMode,
-            activeHomeSubnetPrefix = activeHome?.subnetPrefix?.takeIf { it.isNotBlank() },
-            manualSubnetOverride = manualSubnetOverride
+        val scanScope = scanningTracker.acquire(
+            if (demoMode) emptyList() else currentDevicesForHome.filter { !it.isReachable }.map { it.id }
         )
-        appendLog(report.logEntry)
+        return try {
+            val report = networkClient.performSsdpDiscoveryScan(
+                searchTarget = searchTarget,
+                knownLocalDevices = currentDevicesForHome,
+                includeDemoFallbacks = demoMode,
+                activeHomeSubnetPrefix = activeHome?.subnetPrefix?.takeIf { it.isNotBlank() },
+                manualSubnetOverride = manualSubnetOverride
+            )
+            appendLog(report.logEntry)
 
-        val checkedAt = nowFormatted()
-        currentDevicesForHome.forEach { existing ->
-            mutexFor(existing).withLock {
-                val latest = if (existing.id != 0) dao.getDeviceById(existing.id) ?: return@withLock else existing
-                val match = findMatchingDiscoveredDevice(
-                    existing = latest,
-                    discoveredDevices = report.discoveredDevices,
-                    homeDevices = currentDevicesForHome,
-                    requireSamePortWhenBlankSerial = true
-                ) ?: return@withLock
+            val checkedAt = nowFormatted()
+            currentDevicesForHome.forEach { existing ->
+                try {
+                    mutexFor(existing).withLock {
+                        val latest = if (existing.id != 0) dao.getDeviceById(existing.id) ?: return@withLock else existing
+                        val match = findMatchingDiscoveredDevice(
+                            latest, report.discoveredDevices, currentDevicesForHome, requireSamePortWhenBlankSerial = true
+                        ) ?: return@withLock
 
-                val recentSetMs = lastSetStateTimestampMs[latest.id] ?: 0L
-                val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
-                dao.updateDevice(
-                    homeSanitizer.mergeDiscoveredMetadata(
-                        base = latest,
-                        discovered = match,
-                        ipAddress = match.ipAddress,
-                        port = match.port,
-                        isOn = if (allowStateOverwrite) match.isOn else latest.isOn,
-                        brightness = if (allowStateOverwrite) match.brightness else latest.brightness,
-                        latencyMs = match.responseTimeMs.toInt().coerceAtLeast(1),
-                        checkedAt = checkedAt,
-                        demoMode = demoMode
-                    )
-                )
+                        val recentSetMs = lastSetStateTimestampMs[latest.id] ?: 0L
+                        val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
+                        dao.updateDevice(
+                            homeSanitizer.mergeDiscoveredMetadata(
+                                base = latest, discovered = match,
+                                ipAddress = match.ipAddress, port = match.port,
+                                isOn = if (allowStateOverwrite) match.isOn else latest.isOn,
+                                brightness = if (allowStateOverwrite) match.brightness else latest.brightness,
+                                latencyMs = match.responseTimeMs.toInt().coerceAtLeast(1),
+                                checkedAt = checkedAt, demoMode = demoMode
+                            )
+                        )
+                    }
+                } finally {
+                    scanScope.markComplete(existing.id)
+                }
             }
-        }
 
-        homeSanitizer.syncHomeSubnetFromDiscoveredDevices(activeNetworkKey, report.discoveredDevices)
-        homeSanitizer.syncFirstRouterSsid(activeNetworkKey, report.discoveredDevices)
-        if (autoAdoptNew || currentDevicesForHome.isEmpty()) {
-            adoptDiscoveredDevices(report.discoveredDevices, activeNetworkKey, activeWifiSsid)
+            homeSanitizer.syncHomeSubnetFromDiscoveredDevices(activeNetworkKey, report.discoveredDevices)
+            homeSanitizer.syncFirstRouterSsid(activeNetworkKey, report.discoveredDevices)
+            if (autoAdoptNew || currentDevicesForHome.isEmpty()) {
+                adoptDiscoveredDevices(report.discoveredDevices, activeNetworkKey, activeWifiSsid)
+            }
+            onSsdpReport(report)
+            report
+        } finally {
+            scanScope.releaseAllRemaining()
         }
-        onSsdpReport(report)
-        return report
     }
 
     suspend fun adoptDiscoveredDevice(

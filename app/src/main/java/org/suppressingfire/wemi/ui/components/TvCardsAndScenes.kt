@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +57,8 @@ import org.suppressingfire.wemi.ui.theme.WemoGreenTop
 internal val TvDimmerGold = Color(0xFFFBBF24)
 internal val TvFocusedCardBg = Color(0xFF133B66)
 internal val TvDimmingCardBg = Color(0xFF232014)
+internal val TvScanningCardBg = Color(0xFF0D213B)
+internal val TvScanningSkyText = Color(0xFF7DD3FC)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -64,6 +67,7 @@ internal fun TvDeviceCard(
     isToggleFocusedByRemote: Boolean,
     isSliderFocusedByRemote: Boolean,
     isToggling: Boolean,
+    isScanning: Boolean = false,
     toggleFocusRequester: FocusRequester? = null,
     sliderFocusRequester: FocusRequester? = null,
     onSelectToggleFocus: () -> Unit,
@@ -87,13 +91,14 @@ internal fun TvDeviceCard(
     val isSliderHighlighted = isSliderFocusedByRemote
     val isCardHighlighted = isToggleHighlighted || isSliderHighlighted
     val type = device.parsedType
-    val isDimmer = type == DeviceType.LIGHTBULB_DIMMER && device.isReachable
+    val isDimmer = type == DeviceType.LIGHTBULB_DIMMER && device.isReachable && !isScanning
     val currentIsDimmer by rememberUpdatedState(isDimmer)
 
     val cardColor by animateColorAsState(
         targetValue = when {
             isSliderHighlighted && isDimmer -> TvDimmingCardBg
             isToggleHighlighted -> TvFocusedCardBg
+            isScanning -> TvScanningCardBg
             !device.isReachable -> Color(0xFF111C2D)
             device.isOn && type != DeviceType.MOTION_SENSOR -> TvSurfaceCardActive
             else -> TvSurfaceCard
@@ -104,6 +109,7 @@ internal fun TvDeviceCard(
     val borderStroke = when {
         isSliderHighlighted && isDimmer -> BorderStroke(4.dp, TvDimmerGold)
         isToggleHighlighted -> BorderStroke(3.5.dp, TvCyanFocusBorder)
+        isScanning -> BorderStroke(1.25.dp, StatusScanningBlue.copy(alpha = 0.55f))
         device.isReachable && device.isOn && type != DeviceType.MOTION_SENSOR ->
             BorderStroke(1.5.dp, WemoGreenPrimary.copy(alpha = 0.65f))
         else -> BorderStroke(1.dp, Color(0xFF1E293B))
@@ -127,8 +133,6 @@ internal fun TvDeviceCard(
                 .fillMaxWidth()
                 .padding(horizontal = 11.dp, vertical = 9.dp)
         ) {
-            // SIBLING 1: On/Off Toggle Focusable Zone (navigating Left/Right moves between switch cards;
-            // navigating Down on a dimmer card focuses the Dimmer Slider below)
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = if (isToggleHighlighted && isDimmer) {
@@ -168,11 +172,7 @@ internal fun TvDeviceCard(
                                 Key.Info,
                                 Key.LeftBracket,
                                 Key.RightBracket -> {
-                                    if (currentIsDimmer) {
-                                        currentOnNavigateDownFromToggle()
-                                    } else {
-                                        false
-                                    }
+                                    if (currentIsDimmer) currentOnNavigateDownFromToggle() else false
                                 }
                                 else -> false
                             }
@@ -205,7 +205,6 @@ internal fun TvDeviceCard(
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp, vertical = 3.dp)
                 ) {
-                    // Top Line: Switch Name + unmistakable 10-foot Focus / Dimming indicator badge
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -223,10 +222,7 @@ internal fun TvDeviceCard(
                         )
 
                         if (isSliderHighlighted && isDimmer) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = TvDimmerGold
-                            ) {
+                            Surface(shape = RoundedCornerShape(6.dp), color = TvDimmerGold) {
                                 Text(
                                     text = "DIM -/+",
                                     color = TvDeepBackground,
@@ -237,12 +233,9 @@ internal fun TvDeviceCard(
                                 )
                             }
                         } else if (isToggleHighlighted) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = TvCyanFocusBorder
-                            ) {
+                            Surface(shape = RoundedCornerShape(6.dp), color = TvCyanFocusBorder) {
                                 Text(
-                                    text = "FOCUSED • OK",
+                                    text = if (isScanning) "SCANNING" else "FOCUSED • OK",
                                     color = TvDeepBackground,
                                     fontFamily = FontFamily.SansSerif,
                                     fontWeight = FontWeight.ExtraBold,
@@ -256,6 +249,7 @@ internal fun TvDeviceCard(
                     Spacer(modifier = Modifier.height(7.dp))
 
                     val statusLabel = when {
+                        isScanning -> "Scanning local network..."
                         isToggling -> "Sending SOAP SetBinaryState..."
                         !device.isReachable -> "Disconnected • Press OK to Retry"
                         type == DeviceType.MOTION_SENSOR -> "Motion: ${device.lastMotionTime}"
@@ -264,7 +258,6 @@ internal fun TvDeviceCard(
                         else -> if (device.isOn) "ON" else "OFF • Standby"
                     }
 
-                    // Second Line: Hardware Illustration + Category/Status Telemetry + Power Indicator Ring
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -275,6 +268,7 @@ internal fun TvDeviceCard(
                             isReachable = device.isReachable,
                             isOn = device.isOn,
                             brightness = device.brightness,
+                            isScanning = isScanning,
                             modifier = Modifier.size(width = 34.dp, height = 42.dp)
                         )
                         Column(
@@ -313,6 +307,7 @@ internal fun TvDeviceCard(
                             Text(
                                 text = statusLabel,
                                 color = when {
+                                    isScanning -> TvScanningSkyText
                                     !device.isReachable -> Color(0xFFF87171)
                                     isSliderHighlighted -> TvDimmerGold
                                     device.isOn -> TvCyanFocusBorder
@@ -322,14 +317,16 @@ internal fun TvDeviceCard(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = if (isScanning) Modifier.testTag("tv_scanning_state_${device.id}") else Modifier
                             )
                         }
 
-                        // Distinct Power / Connection Status Ring (highlighted when On/Off Toggle is focused)
+                        // Distinct Power / Scanning / Connection Status Ring
                         Surface(
                             shape = CircleShape,
                             color = when {
+                                isScanning -> Color(0xFF0C2D48)
                                 !device.isReachable -> Color(0xFF450A0A)
                                 type == DeviceType.MOTION_SENSOR -> WemoGreenPrimary.copy(alpha = 0.25f)
                                 device.isOn -> WemoGreenTop
@@ -338,6 +335,7 @@ internal fun TvDeviceCard(
                             border = BorderStroke(
                                 width = if (isToggleHighlighted) 2.5.dp else 2.dp,
                                 color = when {
+                                    isScanning -> Color(0xFF38BDF8)
                                     !device.isReachable -> Color(0xFFEF4444)
                                     isToggleHighlighted -> TvCyanFocusBorder
                                     device.isOn -> Color.White
@@ -347,32 +345,39 @@ internal fun TvDeviceCard(
                             modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = when {
-                                        !device.isReachable -> Icons.Default.WifiOff
-                                        type == DeviceType.MOTION_SENSOR -> Icons.Default.Sensors
-                                        else -> Icons.Default.PowerSettingsNew
-                                    },
-                                    contentDescription = when {
-                                        !device.isReachable -> "Reconnect ${device.name}"
-                                        type == DeviceType.MOTION_SENSOR -> "Refresh motion for ${device.name}"
-                                        else -> "Toggle ${device.name}"
-                                    },
-                                    tint = when {
-                                        !device.isReachable -> Color(0xFFFCA5A5)
-                                        device.isOn -> TvDeepBackground
-                                        else -> Color(0xFF94A3B8)
-                                    },
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                if (isScanning) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        color = TvCyanFocusBorder,
+                                        trackColor = Color(0xFF1E3A5F),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = when {
+                                            !device.isReachable -> Icons.Default.WifiOff
+                                            type == DeviceType.MOTION_SENSOR -> Icons.Default.Sensors
+                                            else -> Icons.Default.PowerSettingsNew
+                                        },
+                                        contentDescription = when {
+                                            !device.isReachable -> "Reconnect ${device.name}"
+                                            type == DeviceType.MOTION_SENSOR -> "Refresh motion for ${device.name}"
+                                            else -> "Toggle ${device.name}"
+                                        },
+                                        tint = when {
+                                            !device.isReachable -> Color(0xFFFCA5A5)
+                                            device.isOn -> TvDeepBackground
+                                            else -> Color(0xFF94A3B8)
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // SIBLING 2: Focusable Dimmer Slider Strip (navigating Down from On/Off Toggle focuses the slider;
-            // Left/Right lowers/raises brightness; Down moves to the widget below)
             if (isDimmer) {
                 Spacer(modifier = Modifier.height(6.dp))
                 TvDeviceCardDimmerStrip(
@@ -382,11 +387,7 @@ internal fun TvDeviceCard(
                     sliderFocusRequester = sliderFocusRequester,
                     onSelectSliderFocus = onSelectSliderFocus,
                     onToggleSliderFocus = {
-                        if (isSliderHighlighted) {
-                            onNavigateUpFromSlider()
-                        } else {
-                            onNavigateDownFromToggle()
-                        }
+                        if (isSliderHighlighted) onNavigateUpFromSlider() else onNavigateDownFromToggle()
                     },
                     onStepBrightness = onStepBrightness,
                     onNavigateUp = onNavigateUpFromSlider,

@@ -82,6 +82,7 @@ data class DevicesTabUiState(
     val togglingDeviceIds: Set<Int>,
     val isEditMode: Boolean,
     val isDemoShowroomMode: Boolean = false,
+    val scanningDeviceIds: Set<Int> = emptySet(),
     val hardwareRulesByDeviceId: Map<Int, DeviceHardwareRulesSnapshot> = emptyMap(),
     val inspectingRuleDeviceIds: Set<Int> = emptySet()
 )
@@ -192,7 +193,8 @@ fun DevicesTabScreen(
                     isReconnectingHome = state.isReconnectingHome,
                     onSelectHomeNetwork = actions.onSelectHomeNetwork,
                     onReconnectCurrentHome = actions.onReconnectCurrentHome,
-                    onOpenAddHomeDialog = actions.onOpenAddHomeDialog
+                    onOpenAddHomeDialog = actions.onOpenAddHomeDialog,
+                    scanningDeviceIds = state.scanningDeviceIds
                 )
             }
 
@@ -239,7 +241,8 @@ fun DevicesTabScreen(
                             onRoomBrightnessChange = { brightness ->
                                 actions.onUpdateRoomBrightness(roomName, brightness)
                             },
-                            onPinRoomWidget = actions.onPinRoomWidget?.let { pin -> { pin(roomName) } }
+                            onPinRoomWidget = actions.onPinRoomWidget?.let { pin -> { pin(roomName) } },
+                            scanningDeviceIds = state.scanningDeviceIds
                         )
                     }
 
@@ -301,6 +304,7 @@ private fun BoundDeviceRow(
         onToggleNightMode = { actions.onToggleNightMode(device) },
         onPinDeviceWidget = actions.onPinDeviceWidget?.let { pin -> { pin(device) } },
         isDemoShowroomMode = state.isDemoShowroomMode,
+        isScanning = device.id in state.scanningDeviceIds,
         hardwareRulesSnapshot = state.hardwareRulesByDeviceId[device.id],
         isInspectingHardwareRules = device.id in state.inspectingRuleDeviceIds,
         udnToFriendlyName = udnToName,

@@ -74,6 +74,7 @@ internal fun ExpandedDrawer(
     onToggleNightMode: (() -> Unit)? = null,
     onPinDeviceWidget: (() -> Unit)? = null,
     isDemoShowroomMode: Boolean = false,
+    isScanning: Boolean = false,
     hardwareRulesSnapshot: DeviceHardwareRulesSnapshot? = null,
     isInspectingHardwareRules: Boolean = false,
     udnToFriendlyName: Map<String, String> = emptyMap(),
@@ -93,7 +94,7 @@ internal fun ExpandedDrawer(
             .background(WemoRowExpandedSurface)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        if (type == DeviceType.LIGHTBULB_DIMMER && device.isReachable) {
+        if (type == DeviceType.LIGHTBULB_DIMMER && device.isReachable && !isScanning) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,12 +194,16 @@ internal fun ExpandedDrawer(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (device.isReachable) {
-                                "Connection: Active (${device.latencyMs}ms SOAP Round-Trip)"
-                            } else {
-                                "Connection: Offline (Unreachable on Port ${device.port})"
+                            text = when {
+                                isScanning -> "Connection: Scanning local network..."
+                                device.isReachable -> "Connection: Active (${device.latencyMs}ms SOAP Round-Trip)"
+                                else -> "Connection: Offline (Unreachable on Port ${device.port})"
                             },
-                            color = if (device.isReachable) WemoGreenDark else StatusOfflineRed,
+                            color = when {
+                                isScanning -> StatusScanningBlue
+                                device.isReachable -> WemoGreenDark
+                                else -> StatusOfflineRed
+                            },
                             fontFamily = FontFamily.SansSerif,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp
@@ -262,7 +267,7 @@ internal fun ExpandedDrawer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
-                    if (!device.isReachable) {
+                    if (!device.isReachable && !isScanning) {
                         AssistChip(
                             onClick = onReconnect,
                             label = { Text("Reconnect", maxLines = 1, softWrap = false) },
@@ -279,7 +284,7 @@ internal fun ExpandedDrawer(
                             ),
                             shape = RoundedCornerShape(8.dp)
                         )
-                    } else if (type == DeviceType.MOTION_SENSOR) {
+                    } else if (!isScanning && type == DeviceType.MOTION_SENSOR) {
                         AssistChip(
                             onClick = onTriggerMotion,
                             label = {
@@ -332,7 +337,7 @@ internal fun ExpandedDrawer(
                         label = { Text("Configure IP", maxLines = 1, softWrap = false) },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (device.isReachable) Icons.Default.Edit else Icons.Default.WifiOff,
+                                imageVector = if (device.isReachable || isScanning) Icons.Default.Edit else Icons.Default.WifiOff,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )

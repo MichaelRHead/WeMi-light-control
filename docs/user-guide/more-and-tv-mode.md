@@ -76,14 +76,15 @@ When installed on an **Android TV** or **Google TV** device, WeMi automatically 
 ### Navigating `wemi TV` with Your TV Remote (D-Pad)
 
 1. **Compact Single-Row Top Bar & Context-Aware OK Action Pill**:
-   - Shows the **`wemi TV`** badge, active count (`X/Y ON`), a **context-aware OK action pill** that updates immediately as you move your TV remote selector across rooms, switches, or top-bar buttons, a **`Dimmer X%` / `Done Dimming`** chip (shown only while a reachable dimmer is highlighted and hidden whenever focus moves to a Room Bar, regular switch, offline switch, or top-bar action), your **Quick Scenes**, **`Rescan`**, and **`Sync`**.
+   - Shows the **`wemi TV`** badge, active count (`X/Y ON`, or calm **`Scanning...`** during initial reconnection), a **context-aware OK action pill** that updates immediately as you move your TV remote selector across rooms, switches, or top-bar buttons, a **`Dimmer X%` / `Done Dimming`** chip (shown only while a reachable, non-scanning dimmer is highlighted and hidden whenever focus moves to a Room Bar, regular switch, scanning/offline switch, or top-bar action), your **Quick Scenes**, **`Rescan`**, and **`Sync`**.
    - What the top-bar OK action pill shows (and runs directly if selected):
-     - **Switch or Dimmer Card**: **`<Switch Name> • OK Toggle`** (switches to **`• ◄/► X%`** while dimming, **`• OK Reconnect`** on an offline switch, or **`• OK Refresh`** on a motion sensor).
-     - **Room Bar**: **`<Room Name> • OK Toggle Room`**—or **`<Room Name> • OK Toggle Room • ◄/► Dim`** whenever that room includes reachable dimmers.
+     - **Switch or Dimmer Card**: **`<Switch Name> • OK Toggle`** (switches to **`• Scanning...`** while being checked on startup/reconnect, **`• ◄/► X%`** while dimming, **`• OK Reconnect`** on a verified offline switch, or **`• OK Refresh`** on a motion sensor).
+     - **Room Bar**: **`<Room Name> • OK Toggle Room`**—or **`<Room Name> • Scanning...`** during initial scanning and **`<Room Name> • OK Toggle Room • ◄/► Dim`** whenever that room includes reachable dimmers.
      - **Top-Bar Scenes & Controls**: **`Movie 20% • OK Run Scene`**, **`Holiday ON • OK Run Scene`**, **`All OFF • OK Turn All Off`**, **`Rescan • OK Scan LAN`** (or **`Scanning... • OK Scan LAN`**), and **`Sync • OK Pair Phone`**.
    - Over 90% of the screen stays dedicated to your rooms and switch cards.
 2. **3-Column Room-Grouped Switch Grid & Room Bars**:
    - Switches are grouped under full-width **Room Bars** (`LIVING ROOM`, `BEDROOM`, `KITCHEN`, etc., with `UNASSIGNED` last) in a 3-column grid.
+   - During initial startup or reconnection on your local Wi-Fi, switches start in a calm deep-blue **`Scanning local network...`** state with a compact spinner and **`SCANNING`** focus tag (and Room Bars display **`Scanning...`**) instead of flashing red **`Disconnected`**, resolving individually as each switch responds.
    - Moving **Up** or **Down** between rooms from any column focuses the Room Bar while remembering which column you were in.
    - While a **Room Bar** is focused (**`FOCUSED • OK TOGGLE ROOM`** or **`FOCUSED • OK TOGGLE • L/R DIM`**):
      - Press **`OK / Select`** to toggle every switch in that room ON or OFF at once.

@@ -126,10 +126,13 @@ class SwitchViewModel internal constructor(
             hardwareRulesController.dismissAllDialogs()
             householdSync.dismissAllDialogs()
         },
-        onShowTransientStatus = ::showTransientStatus
+        onShowTransientStatus = ::showTransientStatus,
+        initialReconnecting = !repository.isDemoShowroomMode.value
     )
     val activeNetworkKey: StateFlow<String> = homeAndRulesController.activeNetworkKey
     val isReconnectingHome: StateFlow<Boolean> = homeAndRulesController.isReconnectingHome
+    val isPreparingHomeReconnect: StateFlow<Boolean> = homeAndRulesController.isPreparingReconnect
+    val scanningDeviceIds: StateFlow<Set<Int>> = repository.scanningDeviceIds
     val showAddHomeDialog: StateFlow<Boolean> = homeAndRulesController.showAddHomeDialog
 
     private val hardwareRulesController: HardwareRulesUiController = HardwareRulesUiController(
@@ -152,6 +155,7 @@ class SwitchViewModel internal constructor(
         repository = repository,
         onActiveNetworkKeyUpdated = { resolvedKey ->
             homeAndRulesController.setActiveNetworkKey(resolvedKey)
+            homeAndRulesController.markHomeNeedsInitialScan(resolvedKey)
             _selectedRoomFilter.value = null
             _collapsedRooms.value = emptySet()
             _expandedDeviceIds.value = emptySet()
@@ -159,7 +163,7 @@ class SwitchViewModel internal constructor(
             hardwareRulesController.dismissAllDialogs()
         },
         onAfterImportApplied = {
-            if (!isDemoShowroomMode.value) reconnectCurrentHomeNetwork()
+            if (!isDemoShowroomMode.value) homeAndRulesController.reconnectCurrentHomeNetwork(forceInitialScan = true)
         },
         onShowTransientStatus = ::showTransientStatus
     )
@@ -195,12 +199,16 @@ class SwitchViewModel internal constructor(
     init {
         val startedInDemoMode = isDemoShowroomMode.value
         viewModelScope.launch {
-            val initialKey = repository.ensureSeeded()
-            if (activeNetworkKey.value == DEFAULT_MAIN_HOME_KEY && isDemoShowroomMode.value == startedInDemoMode) {
-                homeAndRulesController.setActiveNetworkKey(initialKey)
-            }
-            if (!startedInDemoMode && !isDemoShowroomMode.value && !isReconnectingHome.value) {
-                reconnectCurrentHomeNetwork()
+            try {
+                val initialKey = repository.ensureSeeded()
+                if (activeNetworkKey.value == DEFAULT_MAIN_HOME_KEY && isDemoShowroomMode.value == startedInDemoMode) {
+                    homeAndRulesController.setActiveNetworkKey(initialKey)
+                }
+                if (!startedInDemoMode && !isDemoShowroomMode.value && !homeAndRulesController.hasActiveReconnectJob()) {
+                    reconnectCurrentHomeNetwork()
+                }
+            } finally {
+                homeAndRulesController.clearInitialStartupPendingIfIdle()
             }
         }
 
@@ -283,26 +291,19 @@ class SwitchViewModel internal constructor(
             _selectedRoomFilter.value = null
             hardwareRulesController.dismissAllDialogs()
         }
-
     fun reconnectCurrentHomeNetwork() = homeAndRulesController.reconnectCurrentHomeNetwork()
-
     fun openAddHomeDialog() = homeAndRulesController.openAddHomeDialog()
-
     fun closeAddHomeDialog() = homeAndRulesController.closeAddHomeDialog()
-
     fun addWifiHomeNetwork(homeName: String, ssidLabel: String, subnetPrefix: String) =
         homeAndRulesController.addWifiHomeNetwork(homeName, ssidLabel, subnetPrefix) {
             _selectedRoomFilter.value = null
             hardwareRulesController.dismissAllDialogs()
         }
-
     fun resetLanHomesSwitchesAndRooms(rediscoverAfterReset: Boolean = true) {
         provisionApUiController.clearDiagnosticsState()
         homeAndRulesController.resetLanHomesSwitchesAndRooms(rediscoverAfterReset) { refreshDevicesFromNetwork() }
     }
-
     fun detectCurrentLanIp(): String = repository.detectCurrentLanIp()
-
     fun stepDeviceBrightness(device: DeviceEntity, deltaPercent: Int) =
         deviceActionsController.stepDeviceBrightness(device, deltaPercent)
 

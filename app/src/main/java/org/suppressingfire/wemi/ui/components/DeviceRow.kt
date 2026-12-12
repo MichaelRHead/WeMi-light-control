@@ -119,6 +119,7 @@ fun DeviceRow(
     onToggleNightMode: (() -> Unit)? = null,
     onPinDeviceWidget: (() -> Unit)? = null,
     isDemoShowroomMode: Boolean = false,
+    isScanning: Boolean = false,
     hardwareRulesSnapshot: DeviceHardwareRulesSnapshot? = null,
     isInspectingHardwareRules: Boolean = false,
     udnToFriendlyName: Map<String, String> = emptyMap(),
@@ -133,11 +134,12 @@ fun DeviceRow(
     Surface(
         color = WemoRowSurface,
         shape = RoundedCornerShape(14.dp),
-        tonalElevation = if (device.isReachable && device.isOn) 2.dp else 0.dp,
-        shadowElevation = if (device.isReachable && device.isOn) 2.dp else 0.5.dp,
+        tonalElevation = if (!isScanning && device.isReachable && device.isOn) 2.dp else 0.dp,
+        shadowElevation = if (!isScanning && device.isReachable && device.isOn) 2.dp else 0.5.dp,
         border = BorderStroke(
             width = 1.dp,
             color = when {
+                isScanning -> StatusScanningBlue.copy(alpha = 0.35f)
                 !device.isReachable -> StatusOfflineRed.copy(alpha = 0.25f)
                 device.isOn && type != DeviceType.MOTION_SENSOR ->
                     WemoGreenPrimary.copy(alpha = 0.28f)
@@ -156,6 +158,7 @@ fun DeviceRow(
                     .clickable {
                         when {
                             isEditMode -> onEditDevice()
+                            isScanning -> onToggleExpand()
                             !device.isReachable -> onReconnect()
                             type == DeviceType.MOTION_SENSOR -> onTriggerMotion()
                             else -> onToggleExpand()
@@ -166,7 +169,11 @@ fun DeviceRow(
                 // Top Line: Full-width unobstructed Switch Name with reactive font size scaling
                 AutoResizingDeviceNameText(
                     text = device.name,
-                    color = if (device.isReachable) WemoTextPrimary else WemoTextPrimary.copy(alpha = 0.65f),
+                    color = when {
+                        isScanning -> WemoTextPrimary.copy(alpha = 0.88f)
+                        device.isReachable -> WemoTextPrimary
+                        else -> WemoTextPrimary.copy(alpha = 0.65f)
+                    },
                     initialFontSizeSp = 17.5f,
                     minFontSizeSp = 11f,
                     fontWeight = FontWeight.SemiBold,
@@ -182,7 +189,6 @@ fun DeviceRow(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left: Semantic Category / Hardware Illustration with live connection status badge overlay
                     Box(
                         modifier = Modifier.width(52.dp),
                         contentAlignment = Alignment.CenterStart
@@ -192,13 +198,13 @@ fun DeviceRow(
                             isReachable = device.isReachable,
                             isOn = device.isOn,
                             brightness = device.brightness,
+                            isScanning = isScanning,
                             modifier = Modifier.size(width = 48.dp, height = 52.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Middle: Secondary power/offline status and category pills below the switch name
                     FlowRow(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -206,6 +212,22 @@ fun DeviceRow(
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         when {
+                            isScanning -> {
+                                ScanningStatePill(
+                                    label = stringResource(R.string.status_scanning),
+                                    modifier = Modifier.testTag("scanning_state_badge_${device.id}")
+                                )
+                                if (device.ipAddress.isNotBlank()) {
+                                    Text(
+                                        text = device.ipAddress,
+                                        color = WemoTextSecondary,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                             !device.isReachable -> {
                                 OfflineStatePill(
                                     label = stringResource(R.string.status_not_detected),
@@ -281,7 +303,7 @@ fun DeviceRow(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                // Right: Edit mode controls, Reconnect pill (for Offline), OR Cyan-Teal Power Toggle Ring
+                // Right: Edit mode controls, Scanning ring, Reconnect ring (for Offline), OR Cyan-Teal Power Toggle Ring
                 if (isEditMode) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
@@ -337,6 +359,13 @@ fun DeviceRow(
                     }
                 } else {
                     when {
+                        isScanning -> {
+                            ScanningRingButton(
+                                deviceName = device.name,
+                                onClick = onToggleExpand,
+                                modifier = Modifier.testTag("scanning_button_${device.id}")
+                            )
+                        }
                         !device.isReachable -> {
                             DisconnectedRingButton(
                                 deviceName = device.name,
@@ -379,6 +408,7 @@ fun DeviceRow(
                         onToggleNightMode = onToggleNightMode,
                         onPinDeviceWidget = onPinDeviceWidget,
                         isDemoShowroomMode = isDemoShowroomMode,
+                        isScanning = isScanning,
                         hardwareRulesSnapshot = hardwareRulesSnapshot,
                         isInspectingHardwareRules = isInspectingHardwareRules,
                         udnToFriendlyName = udnToFriendlyName,

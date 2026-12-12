@@ -26,8 +26,8 @@ In **Grouped by Room** view, each room card gives you instant overview and whole
 | Element | What It Shows / Does |
 | :--- | :--- |
 | **Room Icon & Name** | Shows a matching room icon (chair for Living Room, bed for Bedroom, bathtub for Ensuite/Bath, kitchen icon for Kitchen/Dining, deck for Outdoor/Patio/Porch, or room icon for other rooms) and the room title on a single unobstructed line. |
-| **Active Count Pill (`X/Y ON`)** | Shows how many reachable switches in that room are currently **ON**. |
-| **Room Summary Subtitle** | Displays reachable switch count (`3/3 Active`) and average dimmer brightness (`75% dim`) when the room contains dimmers. |
+| **Active Count Pill (`X/Y ON` / `Scanning...`)** | Shows how many reachable switches in that room are currently **ON**, or a calm sky-blue **`Scanning...`** pill while all switches in that room are being checked on startup or reconnect. |
+| **Room Summary Subtitle** | Displays reachable switch count (`3/3 Active`), **`Checking N switches`** during initial scanning, and average dimmer brightness (`75% dim`) when the room contains dimmers. |
 | **Room Master Dimmer (`Tune` Sliders Icon)** | Appears automatically whenever the room has one or more reachable dimmers. Tap to open the **Room Master Brightness** slider. |
 | **Pin Room Widget (`Add to Home Screen` Icon)** | Appears on rooms with controllable switches. Tap to pin a one-tap whole-room toggle widget to your Android Home Screen (see [Home Screen Light & Room Widgets](home-screen-widgets.md)). |
 | **Collapse / Expand Arrow (`^` / `v`)** | Tap the arrow—or anywhere on the room header background—to hide or show the individual switches inside that room. |

@@ -25,9 +25,17 @@ import androidx.compose.ui.unit.dp
 fun SmartPlugIllustration(
     isReachable: Boolean,
     isOn: Boolean,
+    isScanning: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val alphaVal = if (isReachable) 1f else 0.58f
+    val isOffline = !isScanning && !isReachable
+    val isLitOn = !isScanning && isReachable && isOn
+    val isStandbyOff = !isScanning && isReachable && !isOn
+    val alphaVal = when {
+        isScanning -> 0.85f
+        isReachable -> 1f
+        else -> 0.58f
+    }
     Canvas(
         modifier = modifier
             .size(width = 58.dp, height = 74.dp)
@@ -36,18 +44,17 @@ fun SmartPlugIllustration(
         val w = size.width
         val h = size.height
 
-        // Soft ambient shadow beneath switch
         drawOval(
             color = when {
-                !isReachable -> Color(0x18DC2626)
-                isOn -> Color(0x330891B2)
+                isScanning -> StatusScanningBlue.copy(alpha = 0.16f)
+                isOffline -> Color(0x18DC2626)
+                isLitOn -> Color(0x330891B2)
                 else -> Color(0x281E293B)
             },
             topLeft = Offset(w * 0.12f, h * 0.87f),
             size = Size(w * 0.76f, h * 0.09f)
         )
 
-        // Outer architectural switch frame
         val frameLeft = w * 0.10f
         val frameTop = h * 0.07f
         val frameW = w * 0.80f
@@ -55,8 +62,9 @@ fun SmartPlugIllustration(
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = when {
-                    !isReachable -> listOf(Color(0xFFCBD5E1), Color(0xFFE2E8F0), Color(0xFF94A3B8))
-                    isOn -> listOf(Color(0xFF0E7490), Color(0xFF155E75), Color(0xFF0F4C81))
+                    isScanning -> listOf(Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF475569))
+                    isOffline -> listOf(Color(0xFFCBD5E1), Color(0xFFE2E8F0), Color(0xFF94A3B8))
+                    isLitOn -> listOf(Color(0xFF0E7490), Color(0xFF155E75), Color(0xFF0F4C81))
                     else -> listOf(StandbySlateMid, StandbySlateDark, Color(0xFF0F172A))
                 },
                 start = Offset(frameLeft, frameTop),
@@ -67,8 +75,15 @@ fun SmartPlugIllustration(
             cornerRadius = CornerRadius(w * 0.18f, w * 0.18f)
         )
 
-        // Dashed red border when disconnected so offline state is unmistakable
-        if (!isReachable) {
+        if (isScanning) {
+            drawRoundRect(
+                color = StatusScanningBlue.copy(alpha = 0.65f),
+                topLeft = Offset(frameLeft, frameTop),
+                size = Size(frameW, frameH),
+                cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                style = Stroke(width = w * 0.03f)
+            )
+        } else if (isOffline) {
             drawRoundRect(
                 color = DisconnectedRed.copy(alpha = 0.75f),
                 topLeft = Offset(frameLeft, frameTop),
@@ -81,13 +96,11 @@ fun SmartPlugIllustration(
             )
         }
 
-        // Inner frosted touch rocker plate
         val inset = w * 0.06f
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = when {
-                    !isReachable -> listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0))
-                    isOn -> listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))
+                    isLitOn -> listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))
                     else -> listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0))
                 },
                 startY = frameTop + inset,
@@ -98,12 +111,8 @@ fun SmartPlugIllustration(
             cornerRadius = CornerRadius(w * 0.13f, w * 0.13f)
         )
 
-        // Upper rocker status LED bar:
-        // - ON: Glowing cyan LED bar
-        // - OFF (Accessible): Warm amber standby locator LED dot + slate bar
-        // - Disconnected: Muted gray bar
         when {
-            isReachable && isOn -> {
+            isLitOn -> {
                 drawRoundRect(
                     color = Color(0x4022D3EE),
                     topLeft = Offset(w * 0.28f, h * 0.20f),
@@ -118,9 +127,16 @@ fun SmartPlugIllustration(
                     cap = StrokeCap.Round
                 )
             }
-
-            isReachable && !isOn -> {
-                // Dark gray OFF indicator bar
+            isScanning -> {
+                drawLine(
+                    color = StatusScanningBlue.copy(alpha = 0.75f),
+                    start = Offset(w * 0.33f, h * 0.24f),
+                    end = Offset(w * 0.67f, h * 0.24f),
+                    strokeWidth = w * 0.045f,
+                    cap = StrokeCap.Round
+                )
+            }
+            isStandbyOff -> {
                 drawLine(
                     color = PowerOffDarkGray,
                     start = Offset(w * 0.33f, h * 0.24f),
@@ -129,7 +145,6 @@ fun SmartPlugIllustration(
                     cap = StrokeCap.Round
                 )
             }
-
             else -> {
                 drawLine(
                     color = Color(0xFF94A3B8),
@@ -141,52 +156,37 @@ fun SmartPlugIllustration(
             }
         }
 
-        // Center touch emblem on the switch face:
-        // - ON: Cyan IEC power symbol
-        // - OFF: Very dark gray IEC power symbol
-        // - Disconnected: Broken ring with diagonal disconnect slash
         val touchCenter = Offset(w * 0.50f, h * 0.46f)
         when {
-            isReachable && isOn -> {
-                drawCircle(
-                    color = Color(0x2606B6D4),
-                    radius = w * 0.16f,
-                    center = touchCenter
-                )
+            isLitOn -> {
+                drawCircle(color = Color(0x2606B6D4), radius = w * 0.16f, center = touchCenter)
                 drawIecPowerSymbol(
-                    color = Color(0xFF06B6D4),
-                    center = touchCenter,
-                    radius = w * 0.115f,
-                    strokeWidth = w * 0.032f
+                    color = Color(0xFF06B6D4), center = touchCenter,
+                    radius = w * 0.115f, strokeWidth = w * 0.032f
                 )
             }
-
-            isReachable && !isOn -> {
-                drawCircle(
-                    color = Color(0x181F232B),
-                    radius = w * 0.16f,
-                    center = touchCenter
-                )
-                drawIecPowerSymbol(
-                    color = PowerOffIconDarkGray,
-                    center = touchCenter,
-                    radius = w * 0.115f,
-                    strokeWidth = w * 0.032f
+            isScanning -> {
+                drawCircle(color = StatusScanningBlue.copy(alpha = 0.14f), radius = w * 0.16f, center = touchCenter)
+                drawScanningSymbol(
+                    color = StatusScanningBlue, center = touchCenter,
+                    radius = w * 0.115f, strokeWidth = w * 0.030f
                 )
             }
-
+            isStandbyOff -> {
+                drawCircle(color = Color(0x181F232B), radius = w * 0.16f, center = touchCenter)
+                drawIecPowerSymbol(
+                    color = PowerOffIconDarkGray, center = touchCenter,
+                    radius = w * 0.115f, strokeWidth = w * 0.032f
+                )
+            }
             else -> {
                 drawDisconnectedSymbol(
-                    color = Color(0xFF94A3B8),
-                    slashColor = DisconnectedRed,
-                    center = touchCenter,
-                    radius = w * 0.115f,
-                    strokeWidth = w * 0.030f
+                    color = Color(0xFF94A3B8), slashColor = DisconnectedRed,
+                    center = touchCenter, radius = w * 0.115f, strokeWidth = w * 0.030f
                 )
             }
         }
 
-        // Lower smart outlet / receptacle detail
         val socketTop = h * 0.64f
         drawRoundRect(
             color = Color(0xFFE2E8F0),
@@ -209,17 +209,21 @@ fun SmartPlugIllustration(
             cap = StrokeCap.Round
         )
         drawCircle(
-            color = if (isReachable && isOn) Color(0xFF0E7490) else StandbySlateMid,
+            color = when {
+                isLitOn -> Color(0xFF0E7490)
+                isScanning -> StatusScanningBlue
+                else -> StandbySlateMid
+            },
             radius = w * 0.032f,
             center = Offset(w * 0.50f, socketTop + h * 0.135f)
         )
 
-        // Corner state badge (ON vs OFF-Standby vs Disconnected)
         drawDeviceStateCornerBadge(
             isReachable = isReachable,
             isOn = isOn,
             badgeCenter = Offset(w * 0.80f, h * 0.78f),
-            badgeRadius = w * 0.15f
+            badgeRadius = w * 0.15f,
+            isScanning = isScanning
         )
     }
 }

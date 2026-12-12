@@ -169,12 +169,20 @@ fun RoomGroupHeaderCard(
     onToggleCollapse: () -> Unit,
     onRoomBrightnessChange: (Int) -> Unit,
     onPinRoomWidget: (() -> Unit)? = null,
+    scanningDeviceIds: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
-    val controllableSwitches = roomDevices.filter { it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR }
-    val dimmableBulbs = roomDevices.filter { it.isReachable && it.parsedType == DeviceType.LIGHTBULB_DIMMER }
+    val scanningCount = roomDevices.count { it.id in scanningDeviceIds }
+    val controllableSwitches = roomDevices.filter {
+        it.id !in scanningDeviceIds && it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR
+    }
+    val dimmableBulbs = roomDevices.filter {
+        it.id !in scanningDeviceIds && it.isReachable && it.parsedType == DeviceType.LIGHTBULB_DIMMER
+    }
     val activeCount = controllableSwitches.count { it.isOn }
     val totalControllable = controllableSwitches.size
+    val onlineCount = roomDevices.count { it.id !in scanningDeviceIds && it.isReachable }
+    val isRoomScanning = scanningCount > 0 && onlineCount == 0
     val isAnySwitchOn = activeCount > 0
     val avgBrightness = if (dimmableBulbs.isNotEmpty()) dimmableBulbs.map { it.brightness }.average().roundToInt() else 100
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
@@ -192,7 +200,11 @@ fun RoomGroupHeaderCard(
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
             width = 1.5.dp,
-            color = if (isAnySwitchOn) WemoGreenPrimary.copy(alpha = 0.55f) else WemoDividerGray
+            color = when {
+                isAnySwitchOn -> WemoGreenPrimary.copy(alpha = 0.55f)
+                isRoomScanning -> StatusScanningBlue.copy(alpha = 0.40f)
+                else -> WemoDividerGray
+            }
         ),
         shadowElevation = if (isAnySwitchOn) 2.dp else 0.5.dp,
         modifier = modifier
@@ -206,10 +218,10 @@ fun RoomGroupHeaderCard(
                     .fillMaxWidth()
                     .background(
                         brush = Brush.horizontalGradient(
-                            colors = if (isAnySwitchOn) {
-                                listOf(WemoGreenSoft.copy(alpha = 0.75f), Color.White)
-                            } else {
-                                listOf(Color(0xFFF8FAFC), Color.White)
+                            colors = when {
+                                isAnySwitchOn -> listOf(WemoGreenSoft.copy(alpha = 0.75f), Color.White)
+                                isRoomScanning -> listOf(StatusScanningSoftBg.copy(alpha = 0.85f), Color.White)
+                                else -> listOf(Color(0xFFF8FAFC), Color.White)
                             }
                         )
                     )
@@ -219,7 +231,11 @@ fun RoomGroupHeaderCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isAnySwitchOn) WemoGreenPrimary else Color(0xFFCBD5E1),
+                    color = when {
+                        isAnySwitchOn -> WemoGreenPrimary
+                        isRoomScanning -> StatusScanningBlue
+                        else -> Color(0xFFCBD5E1)
+                    },
                     modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -249,10 +265,16 @@ fun RoomGroupHeaderCard(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    val onlineCount = roomDevices.count { it.isReachable }
-                    val roomSubtitle = buildString {
-                        append("$onlineCount/${roomDevices.size} Active")
-                        if (dimmableBulbs.isNotEmpty()) append(" • ${avgBrightness}% dim")
+                    val roomSubtitle = when {
+                        isRoomScanning -> {
+                            val noun = if (roomDevices.size == 1) "switch" else "switches"
+                            "Checking ${roomDevices.size} $noun"
+                        }
+                        scanningCount > 0 -> "$onlineCount/${roomDevices.size} Active • Scanning"
+                        else -> buildString {
+                            append("$onlineCount/${roomDevices.size} Active")
+                            if (dimmableBulbs.isNotEmpty()) append(" • ${avgBrightness}% dim")
+                        }
                     }
 
                     Row(
@@ -261,12 +283,24 @@ fun RoomGroupHeaderCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            color = if (isAnySwitchOn) WemoGreenDark else Color(0xFFE2E8F0),
+                            color = when {
+                                isAnySwitchOn -> WemoGreenDark
+                                isRoomScanning -> StatusScanningSoftBg
+                                else -> Color(0xFFE2E8F0)
+                            },
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = if (totalControllable > 0) "$activeCount/$totalControllable ON" else "${roomDevices.size} Device(s)",
-                                color = if (isAnySwitchOn) Color.White else Color(0xFF475569),
+                                text = when {
+                                    isRoomScanning -> stringResource(R.string.status_scanning)
+                                    totalControllable > 0 -> "$activeCount/$totalControllable ON"
+                                    else -> "${roomDevices.size} Device(s)"
+                                },
+                                color = when {
+                                    isAnySwitchOn -> Color.White
+                                    isRoomScanning -> StatusScanningBlue
+                                    else -> Color(0xFF475569)
+                                },
                                 fontFamily = FontFamily.SansSerif,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
@@ -278,7 +312,7 @@ fun RoomGroupHeaderCard(
 
                         Text(
                             text = roomSubtitle,
-                            color = WemoTextSecondary,
+                            color = if (isRoomScanning) StatusScanningBlue else WemoTextSecondary,
                             fontFamily = FontFamily.SansSerif,
                             fontSize = 12.sp,
                             maxLines = 1,

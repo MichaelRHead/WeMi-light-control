@@ -11,6 +11,7 @@
     <string name="tab_rules">Rules</string>
     <string name="tab_more">More</string>
     <string name="status_not_detected">Not Detected</string>
+    <string name="status_scanning">Scanning...</string>
     <string name="status_motion_sensed">Motion sensed: %1$s</string>
     <string name="content_desc_expand_dimmer">Adjust brightness and settings for %1$s</string>
     <string name="dialog_add_device_title">Add Smart Switch Device</string>

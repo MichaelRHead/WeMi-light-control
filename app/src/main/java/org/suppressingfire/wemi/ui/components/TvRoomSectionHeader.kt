@@ -53,6 +53,7 @@ internal fun TvRoomSectionHeader(
     roomDevices: List<DeviceEntity>,
     isFocusedByRemote: Boolean,
     isTogglingRoom: Boolean,
+    scanningDeviceIds: Set<Int> = emptySet(),
     focusRequester: FocusRequester? = null,
     onSelectRoomFocus: () -> Unit,
     onNavigateUp: () -> Boolean,
@@ -66,9 +67,11 @@ internal fun TvRoomSectionHeader(
     val currentOnNavigateDown by rememberUpdatedState(onNavigateDown)
     val currentOnStepRoomBrightness by rememberUpdatedState(onStepRoomBrightness)
     val isFocused = isFocusedByRemote || hasHardwareFocus
+    val scanningCount = roomDevices.count { it.id in scanningDeviceIds }
     val controllable = roomDevices.filter { it.parsedType != DeviceType.MOTION_SENSOR }
-    val onCount = controllable.count { it.isOn && it.isReachable }
-    val dimmers = roomDevices.filter { it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable }
+    val onCount = controllable.count { it.id !in scanningDeviceIds && it.isOn && it.isReachable }
+    val isRoomScanning = scanningCount > 0 && onCount == 0
+    val dimmers = roomDevices.filter { it.id !in scanningDeviceIds && it.parsedType == DeviceType.LIGHTBULB_DIMMER && it.isReachable }
     val avgBrightness = if (dimmers.isNotEmpty()) {
         dimmers.map { it.brightness }.average().toInt()
     } else {
@@ -139,7 +142,13 @@ internal fun TvRoomSectionHeader(
                     modifier = Modifier
                         .size(9.dp)
                         .clip(CircleShape)
-                        .background(if (onCount > 0) TvCyanFocusBorder else Color(0xFF475569))
+                        .background(
+                            when {
+                                onCount > 0 -> TvCyanFocusBorder
+                                isRoomScanning -> Color(0xFF38BDF8)
+                                else -> Color(0xFF475569)
+                            }
+                        )
                 )
                 Text(
                     text = roomName.uppercase(),
@@ -151,15 +160,23 @@ internal fun TvRoomSectionHeader(
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = if (onCount > 0) WemoGreenPrimary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f)
+                    color = when {
+                        onCount > 0 -> WemoGreenPrimary.copy(alpha = 0.28f)
+                        isRoomScanning -> StatusScanningBlue.copy(alpha = 0.25f)
+                        else -> Color.White.copy(alpha = 0.08f)
+                    }
                 ) {
                     Text(
-                        text = if (isTogglingRoom) {
-                            "Switching..."
-                        } else {
-                            "$onCount/${controllable.size} ON"
+                        text = when {
+                            isTogglingRoom -> "Switching..."
+                            isRoomScanning -> "Scanning..."
+                            else -> "$onCount/${controllable.size} ON"
                         },
-                        color = if (onCount > 0) TvCyanFocusBorder else TvTextSecondary,
+                        color = when {
+                            onCount > 0 -> TvCyanFocusBorder
+                            isRoomScanning -> TvScanningSkyText
+                            else -> TvTextSecondary
+                        },
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,

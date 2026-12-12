@@ -99,6 +99,8 @@ fun WeMiSwitchApp(
     val homeNetworks by viewModel.homeNetworks.collectAsStateWithLifecycle()
     val activeNetworkKey by viewModel.activeNetworkKey.collectAsStateWithLifecycle()
     val isReconnectingHome by viewModel.isReconnectingHome.collectAsStateWithLifecycle()
+    val isPreparingHomeReconnect by viewModel.isPreparingHomeReconnect.collectAsStateWithLifecycle()
+    val scanningDeviceIds by viewModel.scanningDeviceIds.collectAsStateWithLifecycle()
     val lanNetworkState by viewModel.lanNetworkState.collectAsStateWithLifecycle()
     val soapLogs by viewModel.soapLogs.collectAsStateWithLifecycle()
     val latestSsdpReport by viewModel.latestSsdpReport.collectAsStateWithLifecycle()
@@ -139,24 +141,21 @@ fun WeMiSwitchApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val homeDevices = remember(devices, activeNetworkKey) {
-        devices.filter { it.networkKey == activeNetworkKey }
+    val homeDevices = remember(devices, activeNetworkKey) { devices.filter { it.networkKey == activeNetworkKey } }
+    val effectiveScanningDeviceIds = remember(homeDevices, scanningDeviceIds, isPreparingHomeReconnect, householdSyncState.isImporting) {
+        if (isPreparingHomeReconnect || householdSyncState.isImporting) {
+            scanningDeviceIds + homeDevices.map { it.id }
+        } else {
+            scanningDeviceIds
+        }
     }
-
     val availableRooms = remember(homeDevices) {
         org.suppressingfire.wemi.data.groupDevicesByCanonicalRoom(homeDevices).keys.toList()
     }
-
     val filteredDevices = remember(homeDevices, selectedRoomFilter) {
-        if (selectedRoomFilter == null) {
-            homeDevices
-        } else {
-            homeDevices.filter {
-                it.normalizedRoomName.equals(selectedRoomFilter, ignoreCase = true)
-            }
-        }
+        if (selectedRoomFilter == null) homeDevices
+        else homeDevices.filter { it.normalizedRoomName.equals(selectedRoomFilter, ignoreCase = true) }
     }
-
     val groupedDevicesByRoom = remember(filteredDevices) {
         org.suppressingfire.wemi.data.groupDevicesByCanonicalRoom(filteredDevices)
     }
@@ -196,8 +195,11 @@ fun WeMiSwitchApp(
         }
     }
 
-    val activeOnCount = remember(homeDevices) {
-        homeDevices.count { it.isReachable && it.isOn && it.parsedType != org.suppressingfire.wemi.data.DeviceType.MOTION_SENSOR }
+    val activeOnCount = remember(homeDevices, effectiveScanningDeviceIds) {
+        homeDevices.count {
+            it.id !in effectiveScanningDeviceIds && it.isReachable && it.isOn &&
+                it.parsedType != org.suppressingfire.wemi.data.DeviceType.MOTION_SENSOR
+        }
     }
 
     Scaffold(
@@ -276,7 +278,9 @@ fun WeMiSwitchApp(
                     onToggleRoomPower = { viewModel.toggleRoomPower(it) },
                     onApplyTvScene = { viewModel.applyTvScene(it) },
                     onScanSsdpClick = { viewModel.refreshDevicesFromNetwork() },
-                    onOpenHouseholdSync = { viewModel.householdSync.openReceiveDialog(isTv = true) }
+                    onOpenHouseholdSync = { viewModel.householdSync.openReceiveDialog(isTv = true) },
+                    isReconnectingHome = isReconnectingHome,
+                    scanningDeviceIds = effectiveScanningDeviceIds
                 )
                 if (householdSyncState.showReceiveDialog || householdSyncState.pendingImport != null) {
                     TvHouseholdSyncOverlay(
@@ -314,33 +318,21 @@ fun WeMiSwitchApp(
                         onToggleNightMode = { viewModel.toggleDimmerNightMode(it) },
                         onPinRoomWidget = { roomName ->
                             val msg = WidgetUpdater.requestPinRoomWidget(
-                                context = context,
-                                roomName = roomName,
-                                networkKey = viewModel.activeNetworkKey.value,
-                                allDevices = viewModel.devices.value
+                                context = context, roomName = roomName,
+                                networkKey = viewModel.activeNetworkKey.value, allDevices = viewModel.devices.value
                             )
                             viewModel.showTransientStatus(msg)
                         },
                         onPinDeviceWidget = { device ->
                             val msg = WidgetUpdater.requestPinDeviceWidget(
-                                context = context,
-                                device = device,
-                                allDevices = viewModel.devices.value
+                                context = context, device = device, allDevices = viewModel.devices.value
                             )
                             viewModel.showTransientStatus(msg)
                         },
-                        onInspectDeviceHardwareRules = { device ->
-                            viewModel.inspectDeviceHardwareRules(device, forceRecheck = true)
-                        },
-                        onAddDeviceHardwareRule = { device ->
-                            viewModel.openAddHardwareRuleDialog(device)
-                        },
-                        onSyncDeviceClock = { device ->
-                            viewModel.syncDeviceClock(device)
-                        },
-                        onOpenRulesTab = {
-                            viewModel.selectTab(BottomTab.RULES)
-                        }
+                        onInspectDeviceHardwareRules = { device -> viewModel.inspectDeviceHardwareRules(device, forceRecheck = true) },
+                        onAddDeviceHardwareRule = { device -> viewModel.openAddHardwareRuleDialog(device) },
+                        onSyncDeviceClock = { device -> viewModel.syncDeviceClock(device) },
+                        onOpenRulesTab = { viewModel.selectTab(BottomTab.RULES) }
                     )
                 }
 
@@ -372,6 +364,7 @@ fun WeMiSwitchApp(
                                     togglingDeviceIds = togglingDeviceIds,
                                     isEditMode = isEditMode,
                                     isDemoShowroomMode = isDemoShowroomMode,
+                                    scanningDeviceIds = effectiveScanningDeviceIds,
                                     hardwareRulesByDeviceId = hardwareRulesByDeviceId,
                                     inspectingRuleDeviceIds = inspectingRuleDeviceIds
                                 ),
