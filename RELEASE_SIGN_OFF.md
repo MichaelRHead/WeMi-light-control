@@ -14,15 +14,15 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 RELEASE_VERSION: v44.0
 VERSION_CODE: 45
 ROUND_NUMBER: 1
-RELEASE_STATUS: IN_REVIEW
-CURRENT_TURN: discovery_and_grouping
+RELEASE_STATUS: AWAITING_FINAL_CONCLUSION
+CURRENT_TURN: ux_and_cuj
 CANDIDATE_BASE_SHA: fde957b
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (fde957b @ 2026-12-12 08:28 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
-SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
-SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
-SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
-SIGN_OFF_LICENSE_GOVERNANCE: PENDING
+SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
+SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
+SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
+SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
+SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
 SIGN_OFF_APP_PROMOTER: PENDING
 FINAL_RELEASE_SHA: NONE
 CONCLUDED_AT: NONE
@@ -39,11 +39,11 @@ PROMOTED_AT: NONE
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
 | **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `fde957b` | `2026-12-12 08:28 PST` | Calm sky-blue Scanning startup and reconnect state across phone, tablet, Chromebook, and Android TV; 171/171 tests, 0 lint errors, Play assets valid. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
-| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
-| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
-| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified Room v7, 3-tier identity, room grouping, CGNAT/soft-AP/Demo isolation, ScanningDeviceTracker ref-count/generation safety, rules safety, and 171/171 tests (21 Stage 2 suites, 110 tests) at d434fea. |
+| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified v44.0 scanning diagnostics in DeviceDiagnosticsDrawer, reset erasure, backup exclusions, telemetry redaction invariants, Stage 3 JUnit XMLs (171/171 across 33 suites), and v44.0 docs with 0 broken links. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified v44.0 (vc 45) scanning state, manifest (4 LAN perms, non-exported widget receiver), unchanged LAN/SPAKE2/SQLite/backup controls, SHA-pinned env-bound CI, 0 prod logs, and 171/171 tests. |
+| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Audited v44.0 scanning concurrency, Compose animation hygiene, 143 Kotlin files <500L (max 497L), 0 lint errors, pure-Kotlin APK, 17/17 100755 scripts, 171/171 Kotlin tests (33 suites), and 55/55 Python tests. |
+| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified MIT LICENSE/MoreScreen parity, unchanged allowlists, pure Kotlin APK, 143 org.suppressingfire.wemi files, 4-permission manifest/backup exclusions, zero WeMo leaks, 3/3 governance tests, and Play assets. |
 | **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
 | **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Awaiting Stage 7 approval and GitHub Actions internal testing upload. |
 <!-- SIGN_OFF_TABLE_END -->
@@ -89,4 +89,9 @@ _Historical audit rows (`v20.0`–`v39.0`) are preserved in [`RELEASE_SIGN_OFF_A
 | 2026-12-06 09:54 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `f642cc2` | All six Round 1 domain reviews signed off cleanly for v43.0 build 44 (parallel Stages 2-6 audited in 4m10s) with 166/166 Kotlin tests, 48/48 Python tests, clean lint, pure-Kotlin APK, and validated Play assets. |
 | 2026-12-06 10:01 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `d80feba` | Promoted Play build 44 release 43.0 from internal to alpha via GitHub Actions run 47682604567. |
 | 2026-12-12 08:28 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `fde957b` | Calm sky-blue Scanning startup and reconnect state across phone, tablet, Chromebook, and Android TV; 171/171 tests, 0 lint errors, Play assets valid. |
+| 2026-12-12 08:34 PST | `1` | `discovery_and_grouping` | `SIGNED_OFF` | `telemetry_and_debugging` | `d434fea` | Verified Room v7, 3-tier identity, room grouping, CGNAT/soft-AP/Demo isolation, ScanningDeviceTracker ref-count/generation safety, rules safety, and 171/171 tests (21 Stage 2 suites, 110 tests) at d434fea. |
+| 2026-12-12 08:34 PST | `1` | `telemetry_and_debugging` | `SIGNED_OFF` | `security_and_privacy` | `d434fea` | Verified v44.0 scanning diagnostics in DeviceDiagnosticsDrawer, reset erasure, backup exclusions, telemetry redaction invariants, Stage 3 JUnit XMLs (171/171 across 33 suites), and v44.0 docs with 0 broken links. |
+| 2026-12-12 08:34 PST | `1` | `security_and_privacy` | `SIGNED_OFF` | `code_quality_and_testing` | `d434fea` | Verified v44.0 (vc 45) scanning state, manifest (4 LAN perms, non-exported widget receiver), unchanged LAN/SPAKE2/SQLite/backup controls, SHA-pinned env-bound CI, 0 prod logs, and 171/171 tests. |
+| 2026-12-12 08:34 PST | `1` | `code_quality_and_testing` | `SIGNED_OFF` | `license_governance` | `d434fea` | Audited v44.0 scanning concurrency, Compose animation hygiene, 143 Kotlin files <500L (max 497L), 0 lint errors, pure-Kotlin APK, 17/17 100755 scripts, 171/171 Kotlin tests (33 suites), and 55/55 Python tests. |
+| 2026-12-12 08:34 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `d434fea` | Verified MIT LICENSE/MoreScreen parity, unchanged allowlists, pure Kotlin APK, 143 org.suppressingfire.wemi files, 4-permission manifest/backup exclusions, zero WeMo leaks, 3/3 governance tests, and Play assets. |
 <!-- AUDIT_LOG_END -->
