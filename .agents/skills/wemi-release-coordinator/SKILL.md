@@ -41,11 +41,12 @@ Every Play Store release candidate passes 6 specialist reviews recorded in [`REL
      ```bash
      gh workflow run android-build-and-release.yml --ref main -f action=upload-to-play -f track=internal
      ```
-4. **Stage 8 (Fully Automated via `workflow_run`) — `app_promoter` ([`wemi-app-promoter`](../wemi-app-promoter/SKILL.md))**:
+4. **Stage 8 (Automated CI Promotion + Mandatory Release Email) — `app_promoter` ([`wemi-app-promoter`](../wemi-app-promoter/SKILL.md))**:
    - Triggered automatically when `Build & Release Android App` succeeds (`workflow_run` in `.github/workflows/play-store-promote.yml`) with zero Antigravity polling:
      1. `play-store`: promotes `internal` → `alpha` (Closed testing).
      2. `record-sign-off`: updates `RELEASE_SIGN_OFF.md` (`PROMOTED_TO_CLOSED_TESTING`), pushes Git tag `v<X.0>`, and publishes a GitHub Release attaching R8 `mapping.txt`.
      3. `post-rollout-sync`: waits inside GitHub Actions for `RELEASE_LIFECYCLE_STATE_PUBLISHED`, runs idempotent `sync-assets`, verifies `diff-assets`, and confirms post-sync publish status.
+     4. **Mandatory Release Email (`gmail mutate send --md`)**: Once `play-store-promote.yml` completes (checked via follow-up or `/schedule`, never a shell polling loop), send the `[Antigravity Agent] WeMi Light Control v<X.0> (build <vc>) Published on Google Play Closed Testing` notification email to `suppressingfire@gmail.com` using the exact format in [`wemi-app-promoter`](../wemi-app-promoter/SKILL.md).
 
 ---
 

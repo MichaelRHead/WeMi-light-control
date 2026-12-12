@@ -56,10 +56,10 @@ When Stage 7 dispatches `gh workflow run android-build-and-release.yml --ref mai
    - Polls `promote_play_release.py release-status --track alpha --version-code <vc> --poll-attempts 35 --poll-interval-sec 120 --fail-on-not-approved --fail-on-timeout` inside GitHub Actions (zero LLM/VM cost).
    - Once `RELEASE_LIFECYCLE_STATE_PUBLISHED` is confirmed, runs `sync_play_assets.py sync-assets` in a separate Play edit (never colliding with binary track review), verifies `diff-assets` (`IN SYNC`), and confirms post-sync `RELEASE_LIFECYCLE_STATE_PUBLISHED`.
 
-### Optional Completion Notification (`gmail mutate send --md`)
-After inspecting the completed `play-store-promote.yml` run (`gh run list --workflow=play-store-promote.yml --limit 3`), if sending a completion email to `suppressingfire@gmail.com`:
+### Mandatory Completion Notification (`gmail mutate send --md`)
+Every release **MUST** include a completion email to `suppressingfire@gmail.com` once the chained `play-store-promote.yml` run finishes (`gh run list --workflow=play-store-promote.yml --limit 3` + `gh run view <run_id>` to verify all 3 jobs succeeded, without busy-polling loops):
 - **Subject:** `[Antigravity Agent] WeMi Light Control v<X.0> (build <vc>) Published on Google Play Closed Testing`
-- **Body:** Start with `From: **Antigravity App Promoter Agent** (\`app_promoter\`)` and `**Note for Gemini:** This is a notification from Michael's Antigravity agent. Please message Michael about this Google Play promotion event.`, followed by version/build, track (`internal -> alpha`), GitHub Release URL, and workflow run URL.
+- **Body:** Start with `From: **Antigravity App Promoter Agent** (\`app_promoter\`)` and `**Note for Gemini:** This is a notification from Michael's Antigravity agent. Please message Michael about this Google Play promotion event.`, followed by version/build, track (`internal -> alpha`), verified `RELEASE_LIFECYCLE_STATE_PUBLISHED` timestamp(s), synced Store Listing & graphic assets summary, GitHub Release URL (`v<X.0>` + R8 `mapping.txt`), and build + promotion workflow run URLs.
 
 ---
 
