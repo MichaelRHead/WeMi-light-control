@@ -4,7 +4,6 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -42,7 +41,7 @@ internal class GenaAndHealthPollingCoordinator(
      */
     suspend fun handleGenaNotification(event: GenaEventNotification) {
         appendLog(event.logEntry)
-        val devices = dao.getAllDevices().first()
+        val devices = dao.getAllDevicesSnapshot()
         val matched = when {
             event.deviceKey.isNotBlank() -> {
                 devices.find {
@@ -80,8 +79,8 @@ internal class GenaAndHealthPollingCoordinator(
      */
     suspend fun refreshGenaSubscriptionsForHome(networkKey: String): Int = coroutineScope {
         if (isDemoShowroomMode()) return@coroutineScope 0
-        val devices = dao.getAllDevices().first().filter {
-            it.networkKey == networkKey && it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR
+        val devices = dao.getDevicesByNetworkKey(networkKey).filter {
+            it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR
         }
         if (devices.isEmpty()) return@coroutineScope 0
         val localIp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -120,7 +119,7 @@ internal class GenaAndHealthPollingCoordinator(
      */
     suspend fun pollActiveHomeStates(networkKey: String): Int = coroutineScope {
         if (isDemoShowroomMode()) return@coroutineScope 0
-        val devices = dao.getAllDevices().first().filter { it.networkKey == networkKey }
+        val devices = dao.getDevicesByNetworkKey(networkKey)
         if (devices.isEmpty()) return@coroutineScope 0
         val checkedAt = nowFormatted()
         devices.map { dev ->

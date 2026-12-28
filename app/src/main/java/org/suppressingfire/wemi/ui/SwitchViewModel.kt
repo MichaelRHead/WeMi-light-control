@@ -116,17 +116,21 @@ class SwitchViewModel internal constructor(
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
     private var statusBannerJob: Job? = null
 
-    private val homeAndRulesController: HomeAndRulesUiController = HomeAndRulesUiController(
-        scope = viewModelScope,
-        repository = repository,
-        onClearRoomFilterAndSelection = {
-            _selectedRoomFilter.value = null
+    private fun clearSelectionAndDialogs(dismissHouseholdSync: Boolean = true, resetExpandedAndCollapsed: Boolean = true) {
+        _selectedRoomFilter.value = null
+        if (resetExpandedAndCollapsed) {
             _collapsedRooms.value = emptySet()
             _expandedDeviceIds.value = emptySet()
             _isEditMode.value = false
-            hardwareRulesController.dismissAllDialogs()
-            householdSync.dismissAllDialogs()
-        },
+        }
+        hardwareRulesController.dismissAllDialogs()
+        if (dismissHouseholdSync) householdSync.dismissAllDialogs()
+    }
+
+    private val homeAndRulesController: HomeAndRulesUiController = HomeAndRulesUiController(
+        scope = viewModelScope,
+        repository = repository,
+        onClearRoomFilterAndSelection = { clearSelectionAndDialogs(dismissHouseholdSync = true, resetExpandedAndCollapsed = true) },
         onShowTransientStatus = ::showTransientStatus,
         initialReconnecting = !repository.isDemoShowroomMode.value
     )
@@ -157,11 +161,7 @@ class SwitchViewModel internal constructor(
         onActiveNetworkKeyUpdated = { resolvedKey ->
             homeAndRulesController.setActiveNetworkKey(resolvedKey)
             homeAndRulesController.markHomeNeedsInitialScan(resolvedKey)
-            _selectedRoomFilter.value = null
-            _collapsedRooms.value = emptySet()
-            _expandedDeviceIds.value = emptySet()
-            _isEditMode.value = false
-            hardwareRulesController.dismissAllDialogs()
+            clearSelectionAndDialogs(dismissHouseholdSync = false, resetExpandedAndCollapsed = true)
         },
         onAfterImportApplied = {
             if (!isDemoShowroomMode.value) homeAndRulesController.reconnectCurrentHomeNetwork(forceInitialScan = true)
@@ -292,16 +292,14 @@ class SwitchViewModel internal constructor(
 
     fun selectHomeNetwork(networkKey: String) =
         homeAndRulesController.selectHomeNetwork(networkKey) {
-            _selectedRoomFilter.value = null
-            hardwareRulesController.dismissAllDialogs()
+            clearSelectionAndDialogs(dismissHouseholdSync = false, resetExpandedAndCollapsed = false)
         }
     fun reconnectCurrentHomeNetwork() = homeAndRulesController.reconnectCurrentHomeNetwork()
     fun openAddHomeDialog() = homeAndRulesController.openAddHomeDialog()
     fun closeAddHomeDialog() = homeAndRulesController.closeAddHomeDialog()
     fun addWifiHomeNetwork(homeName: String, ssidLabel: String, subnetPrefix: String) =
         homeAndRulesController.addWifiHomeNetwork(homeName, ssidLabel, subnetPrefix) {
-            _selectedRoomFilter.value = null
-            hardwareRulesController.dismissAllDialogs()
+            clearSelectionAndDialogs(dismissHouseholdSync = false, resetExpandedAndCollapsed = false)
         }
     fun resetLanHomesSwitchesAndRooms(rediscoverAfterReset: Boolean = true) {
         provisionApUiController.clearDiagnosticsState()
@@ -312,17 +310,11 @@ class SwitchViewModel internal constructor(
         deviceActionsController.stepDeviceBrightness(device, deltaPercent)
 
     fun applyTvScene(sceneKey: String) =
-        homeAndRulesController.applyTvScene(
-            sceneKey = sceneKey,
-            currentDevices = { devices.value },
-            onTurnAllSwitches = { turnOn -> turnAllSwitches(turnOn) }
-        )
+        homeAndRulesController.applyTvScene(sceneKey, { devices.value }, ::turnAllSwitches)
 
     fun selectTab(tab: BottomTab) {
         _selectedTab.value = tab
-        if (tab != BottomTab.DEVICES) {
-            _isEditMode.value = false
-        }
+        if (tab != BottomTab.DEVICES) _isEditMode.value = false
     }
 
     fun toggleGroupByRoom() { _isGroupedByRoom.value = !_isGroupedByRoom.value }
@@ -332,8 +324,7 @@ class SwitchViewModel internal constructor(
         _collapsedRooms.value = if (roomName in current) current - roomName else current + roomName
     }
     fun toggleRoomPower(roomName: String) = deviceActionsController.toggleRoomPower(roomName)
-    fun updateRoomBrightness(roomName: String, brightness: Int) =
-        deviceActionsController.updateRoomBrightness(roomName, brightness)
+    fun updateRoomBrightness(roomName: String, brightness: Int) = deviceActionsController.updateRoomBrightness(roomName, brightness)
     fun toggleEditMode() { _isEditMode.value = !_isEditMode.value }
     fun setEditMode(enabled: Boolean) { _isEditMode.value = enabled }
     fun toggleExpandDevice(deviceId: Int) {
@@ -341,8 +332,7 @@ class SwitchViewModel internal constructor(
         _expandedDeviceIds.value = if (deviceId in current) current - deviceId else current + deviceId
     }
     fun toggleDevicePower(device: DeviceEntity) = deviceActionsController.toggleDevicePower(device)
-    fun updateBrightness(device: DeviceEntity, brightness: Int) =
-        deviceActionsController.updateBrightness(device, brightness)
+    fun updateBrightness(device: DeviceEntity, brightness: Int) = deviceActionsController.updateBrightness(device, brightness)
     fun simulateOrRefreshMotion(device: DeviceEntity) = deviceActionsController.simulateOrRefreshMotion(device)
     fun reconnectDevice(device: DeviceEntity) = deviceActionsController.reconnectDevice(device)
     fun pingDeviceLatency(device: DeviceEntity) = deviceActionsController.pingDeviceLatency(device)
@@ -424,16 +414,12 @@ class SwitchViewModel internal constructor(
 
     fun toggleDemoShowroomMode(enabled: Boolean = !isDemoShowroomMode.value) =
         homeAndRulesController.toggleDemoShowroomMode(enabled) {
-            _selectedRoomFilter.value = null
-            hardwareRulesController.dismissAllDialogs()
-            householdSync.dismissAllDialogs()
+            clearSelectionAndDialogs(dismissHouseholdSync = true, resetExpandedAndCollapsed = false)
         }
 
     fun resetToClassicScreenshotDevices() =
         homeAndRulesController.resetToClassicScreenshotDevices {
-            _selectedRoomFilter.value = null
-            hardwareRulesController.dismissAllDialogs()
-            householdSync.dismissAllDialogs()
+            clearSelectionAndDialogs(dismissHouseholdSync = true, resetExpandedAndCollapsed = false)
         }
 
     fun clearSoapLogs() = repository.clearLogs()

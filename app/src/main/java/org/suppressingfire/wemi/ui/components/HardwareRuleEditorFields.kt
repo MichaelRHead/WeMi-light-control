@@ -2,7 +2,6 @@ package org.suppressingfire.wemi.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +61,6 @@ internal val StringListSaver: Saver<List<String>, String> = Saver(
 internal fun normalizedUdnKey(raw: String): String =
     LanRuntimeUtils.canonicalHardwareUdn(raw).ifBlank { raw.trim() }.lowercase(Locale.US)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RuleTypeSelector(
     ruleType: HardwareRuleType,
@@ -111,7 +109,6 @@ internal fun RuleTypeSelector(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CountdownRuleFields(
     countdownMinutesText: String,
@@ -151,7 +148,6 @@ internal fun CountdownRuleFields(
     DaysOfWeekPicker(selectedDays = selectedDays, onDaysChanged = onDaysChanged)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LongPressRuleFields(
     longPressAction: HardwareLongPressAction,
@@ -211,7 +207,6 @@ internal fun LongPressRuleFields(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DaysOfWeekPicker(
     selectedDays: Set<Int>,
@@ -264,7 +259,6 @@ internal fun DaysOfWeekPicker(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TimePointPickerSection(
     title: String,

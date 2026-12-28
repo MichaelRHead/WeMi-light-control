@@ -1,8 +1,5 @@
 package org.suppressingfire.wemi
 
-import android.content.Context
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import java.io.EOFException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -18,6 +15,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,7 +28,6 @@ import org.suppressingfire.wemi.data.HardwareRulesCoordinator
 import org.suppressingfire.wemi.data.HomeNetworkEntity
 import org.suppressingfire.wemi.data.HomeProfileSanitizer
 import org.suppressingfire.wemi.data.SsdpDiscoveredDevice
-import org.suppressingfire.wemi.data.SwitchDatabase
 import org.suppressingfire.wemi.data.SwitchRepository
 import org.suppressingfire.wemi.network.GenaSubscriptionManager
 import org.suppressingfire.wemi.network.HardwareRulesBackupStore
@@ -53,22 +50,20 @@ import org.suppressingfire.wemi.widget.WidgetTargetType
 @Config(sdk = [34])
 class ReliabilityAndEdgeCaseTest {
 
-    private lateinit var context: Context
-    private lateinit var db: SwitchDatabase
+    @get:Rule
+    val dbRule = InMemorySwitchDbRule()
+
+    private val context get() = dbRule.context
+    private val db get() = dbRule.db
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        db = Room.inMemoryDatabaseBuilder(context, SwitchDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
         WidgetConfigStore.clearAll(context)
     }
 
     @After
     fun tearDown() {
         WidgetConfigStore.clearAll(context)
-        db.close()
     }
 
     @Test
@@ -252,9 +247,13 @@ class ReliabilityAndEdgeCaseTest {
             )
             try {
                 val job = async(Dispatchers.IO) { repo.toggleDevicePower(initial) }
-                delay(120)
+                val optimisticDeadline = System.currentTimeMillis() + 3000L
+                while (dao.getDeviceById(id)?.isOn != true && System.currentTimeMillis() < optimisticDeadline) {
+                    delay(10)
+                }
+                assertTrue("Expected optimistic isOn=true before cancellation", dao.getDeviceById(id)!!.isOn)
                 job.cancel(CancellationException("user cancelled"))
-                runCatching { job.await() }
+                job.join()
                 val persisted = dao.getDeviceById(id)!!
                 assertFalse("Room state must roll back to isOn=false after cancellation", persisted.isOn)
             } finally {

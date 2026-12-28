@@ -1,15 +1,12 @@
 package org.suppressingfire.wemi.ui
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.suppressingfire.wemi.data.DeviceEntity
 import org.suppressingfire.wemi.data.DeviceType
@@ -277,10 +274,7 @@ internal class DeviceActionsUiController(
         }
     }
 
-    private val scanLock = Any()
-
-    @Volatile
-    private var ssdpScanJob: Job? = null
+    private val ssdpScanSlot = SingleFlightJobSlot()
 
     fun openSsdpScannerAndScan(
         searchTarget: String = _selectedSearchTarget.value,
@@ -324,43 +318,28 @@ internal class DeviceActionsUiController(
         cancelExisting: Boolean = false,
         manualSubnetOverride: String? = null
     ) {
-        val superseded: Job?
-        val job: Job
-        synchronized(scanLock) {
-            if (!cancelExisting && (ssdpScanJob?.isActive == true || _isRefreshing.value)) {
-                return
-            }
-            superseded = ssdpScanJob
-            _isRefreshing.value = true
-            job = scope.launch(start = CoroutineStart.LAZY) {
-                val self = coroutineContext[Job]
-                try {
-                    val activeKey = activeNetworkKeyProvider()
-                    val activeSsid = currentWifiSsidProvider()
-                    val report = repository.executeSsdpScan(
-                        searchTarget = searchTarget,
-                        autoAdoptNew = autoAdoptNew,
-                        activeNetworkKey = activeKey,
-                        activeWifiSsid = activeSsid,
-                        manualSubnetOverride = manualSubnetOverride
-                    )
-                    refreshGenaIfRealLan(activeKey)
-                    onShowTransientStatus(
-                        "SSDP Scan on $activeSsid (${report.scanDurationMs}ms): Found ${report.discoveredDevices.size} UPnP smart switch devices"
-                    )
-                } finally {
-                    synchronized(scanLock) {
-                        if (ssdpScanJob === self) {
-                            ssdpScanJob = null
-                            _isRefreshing.value = false
-                        }
-                    }
-                }
-            }
-            ssdpScanJob = job
+        if (!cancelExisting && (ssdpScanSlot.isActive || _isRefreshing.value)) {
+            return
         }
-        superseded?.cancel()
-        job.start()
+        _isRefreshing.value = true
+        ssdpScanSlot.launch(
+            scope = scope,
+            onFinallyIfCurrent = { _isRefreshing.value = false }
+        ) {
+            val activeKey = activeNetworkKeyProvider()
+            val activeSsid = currentWifiSsidProvider()
+            val report = repository.executeSsdpScan(
+                searchTarget = searchTarget,
+                autoAdoptNew = autoAdoptNew,
+                activeNetworkKey = activeKey,
+                activeWifiSsid = activeSsid,
+                manualSubnetOverride = manualSubnetOverride
+            )
+            refreshGenaIfRealLan(activeKey)
+            onShowTransientStatus(
+                "SSDP Scan on $activeSsid (${report.scanDurationMs}ms): Found ${report.discoveredDevices.size} UPnP smart switch devices"
+            )
+        }
     }
 
     fun adoptSsdpDevice(discovered: SsdpDiscoveredDevice) {

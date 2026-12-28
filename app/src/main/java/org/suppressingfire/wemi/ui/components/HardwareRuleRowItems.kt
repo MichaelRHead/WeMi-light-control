@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,7 +66,6 @@ private val NeutralPillText = Color(0xFF475569)
  * Interactive row for a single native rule stored inside a switch's `rules.db` archive, providing
  * live enable/disable toggling, editing (for supported types), and backup-protected deletion.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HardwareRuleSummaryRow(
     deviceId: Int,
@@ -211,7 +209,6 @@ internal fun HardwareRuleSummaryRow(
  * Compact per-switch on-device rules readout inside [ExpandedDrawer] (placed below Dimmer
  * Brightness and Connection Telemetry so Layout Invariant 4 stays intact).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExpandedDrawerHardwareRulesSection(
     device: DeviceEntity,

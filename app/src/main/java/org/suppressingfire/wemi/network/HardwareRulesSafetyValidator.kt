@@ -1,9 +1,9 @@
 package org.suppressingfire.wemi.network
 
 import android.database.sqlite.SQLiteDatabase
-import android.util.Base64
 import java.io.File
 import java.util.Locale
+import kotlin.io.encoding.Base64
 
 /**
  * Anti-brick pre-upload validator and Belkin 9-table schema bootstrapper for on-device `rules.db`
@@ -184,7 +184,7 @@ object HardwareRulesSafetyValidator {
                 issues = verdict.issues + "Zipped archive exceeds $MAX_STORE_ZIP_BYTES byte firmware cap (${zipBytes.size} bytes)"
             )
         }
-        val b64 = Base64.encodeToString(zipBytes, Base64.NO_WRAP)
+        val b64 = Base64.Default.encode(zipBytes)
         return b64 to verdict
     }
 

@@ -1,7 +1,6 @@
 package org.suppressingfire.wemi.data
 
 import java.util.Locale
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.suppressingfire.wemi.network.HardwareRulesCapability
@@ -12,7 +11,6 @@ import org.suppressingfire.wemi.network.HouseholdSyncCodec
 import org.suppressingfire.wemi.network.LanRuntimeUtils
 import org.suppressingfire.wemi.network.SyncedDeviceProfile
 import org.suppressingfire.wemi.network.SyncedHomeProfile
-import org.suppressingfire.wemi.network.XmlAndSkuParser
 
 /**
  * Coordinates zero-cloud Household Configuration export and identity-safe Room v7 import
@@ -32,8 +30,8 @@ internal class HouseholdSyncCoordinator(
     private val nowFormatted: () -> String
 ) {
     suspend fun buildExportBundle(sourceDeviceLabel: String = "WeMi Device"): HouseholdSyncBundle {
-        val homes = dao.getAllHomeNetworks().first()
-        val devices = dao.getAllDevices().first()
+        val homes = dao.getAllHomeNetworksSnapshot()
+        val devices = dao.getAllDevicesSnapshot()
         return HouseholdSyncCodec.fromEntities(
             homes = homes,
             devices = devices,
@@ -76,11 +74,7 @@ internal class HouseholdSyncCoordinator(
 
     private suspend fun applyReplaceLocked(bundle: HouseholdSyncBundle): HouseholdImportSummary {
         onResetRuntimeState()
-        dao.deleteAllDevices()
-        dao.deleteAllHomeNetworks()
-
         val homeEntities = buildNormalizedHomeEntities(bundle)
-        dao.insertHomeNetworks(homeEntities)
         val homeKeyByImportedKey = homeEntities.associate { it.networkKey to it.networkKey }
         val defaultHomeKey = homeEntities.firstOrNull()?.networkKey ?: DEFAULT_MAIN_HOME_KEY
         val ssidByHomeKey = homeEntities.associate { it.networkKey to it.ssidLabel }
@@ -94,9 +88,7 @@ internal class HouseholdSyncCoordinator(
                 defaultSortOrder = idx
             )
         }
-        if (deviceEntities.isNotEmpty()) {
-            dao.insertDevices(deviceEntities)
-        }
+        dao.replaceAllHomesAndDevices(homeEntities, deviceEntities)
 
         val activeKey = resolvePreferredActiveHomeKey(homeEntities)
         return HouseholdImportSummary(
@@ -111,13 +103,13 @@ internal class HouseholdSyncCoordinator(
     }
 
     private suspend fun applyMergeLocked(bundle: HouseholdSyncBundle): HouseholdImportSummary {
-        val existingHomes = dao.getAllHomeNetworks().first().toMutableList()
-        val existingDevices = dao.getAllDevices().first().toMutableList()
+        val existingHomes = dao.getAllHomeNetworksSnapshot().toMutableList()
+        val existingDevices = dao.getAllDevicesSnapshot().toMutableList()
         val incomingHomes = buildNormalizedHomeEntities(bundle)
 
         val importedKeyToLocalKey = LinkedHashMap<String, String>()
-        var homesAdded = 0
-        var homesUpdated = 0
+        val homesToUpdate = mutableListOf<HomeNetworkEntity>()
+        val homesToInsert = mutableListOf<HomeNetworkEntity>()
 
         // If the receiver only has a single untouched blank-subnet placeholder home with 0 switches,
         // upgrade it cleanly into the first imported real home instead of leaving an empty shell behind.
@@ -152,16 +144,14 @@ internal class HouseholdSyncCoordinator(
                     autoReconnectOnArrival = incoming.autoReconnectOnArrival,
                     sortOrder = incoming.sortOrder
                 )
-                dao.updateHomeNetwork(updated)
+                homesToUpdate.add(updated)
                 val idx = existingHomes.indexOfFirst { it.networkKey == matched.networkKey }
                 if (idx >= 0) existingHomes[idx] = updated
                 importedKeyToLocalKey[incoming.networkKey] = updated.networkKey
-                homesUpdated++
             } else {
-                dao.insertHomeNetwork(incoming)
+                homesToInsert.add(incoming)
                 existingHomes.add(incoming)
                 importedKeyToLocalKey[incoming.networkKey] = incoming.networkKey
-                homesAdded++
             }
         }
 
@@ -171,8 +161,9 @@ internal class HouseholdSyncCoordinator(
         val ssidByHomeKey = existingHomes.associate { it.networkKey to it.ssidLabel }
 
         val matchedExistingIds = HashSet<Int>()
-        var devicesAdded = 0
-        var devicesUpdated = 0
+        val devicesToUpdate = mutableListOf<DeviceEntity>()
+        val devicesToInsert = mutableListOf<DeviceEntity>()
+        var syntheticNewId = -1
 
         // Match exact hardware identities (Tier-1 serial -> Tier-2 UDN -> Tier-3 endpoint) before
         // fuzzy friendly-name fallback so new switches never hijack existing blank-serial rows.
@@ -230,10 +221,9 @@ internal class HouseholdSyncCoordinator(
                     hardwareModel = matched.hardwareModel.ifBlank { incoming.hardwareModel },
                     sortOrder = incoming.sortOrder
                 )
-                dao.updateDevice(updated)
+                devicesToUpdate.add(updated)
                 val pos = existingDevices.indexOfFirst { it.id == matched.id }
                 if (pos >= 0) existingDevices[pos] = updated
-                devicesUpdated++
             } else {
                 val created = toNewDeviceEntity(
                     incoming = incoming,
@@ -241,14 +231,21 @@ internal class HouseholdSyncCoordinator(
                     fallbackSsid = ssidByHomeKey[targetHomeKey] ?: "Local LAN",
                     defaultSortOrder = idx
                 )
-                val insertedId = dao.insertDevice(created).toInt()
-                existingDevices.add(created.copy(id = insertedId))
-                matchedExistingIds.add(insertedId)
-                devicesAdded++
+                devicesToInsert.add(created)
+                val placeholderId = syntheticNewId--
+                existingDevices.add(created.copy(id = placeholderId))
+                matchedExistingIds.add(placeholderId)
             }
         }
 
-        val preservedCount = (existingDevices.size - devicesAdded - devicesUpdated).coerceAtLeast(0)
+        dao.applyMergedHouseholdImport(
+            homesToUpdate = homesToUpdate,
+            homesToInsert = homesToInsert,
+            devicesToUpdate = devicesToUpdate,
+            devicesToInsert = devicesToInsert
+        )
+
+        val preservedCount = (existingDevices.size - devicesToInsert.size - devicesToUpdate.size).coerceAtLeast(0)
         val activeKey = resolvePreferredActiveHomeKey(
             homes = existingHomes,
             importedHomeKeys = importedKeyToLocalKey.values.toSet(),
@@ -256,10 +253,10 @@ internal class HouseholdSyncCoordinator(
         )
         return HouseholdImportSummary(
             mode = HouseholdImportMode.MERGE,
-            homesAdded = homesAdded,
-            homesUpdated = homesUpdated,
-            devicesAdded = devicesAdded,
-            devicesUpdated = devicesUpdated,
+            homesAdded = homesToInsert.size,
+            homesUpdated = homesToUpdate.size,
+            devicesAdded = devicesToInsert.size,
+            devicesUpdated = devicesToUpdate.size,
             devicesPreserved = preservedCount,
             activeNetworkKey = activeKey
         )

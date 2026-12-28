@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +57,6 @@ import org.suppressingfire.wemi.ui.theme.WemoGreenPrimary
  * hosting the brand badge, active switch count, focused card status pill, Dimmer Adjust
  * mode toggle, 1-press TV scenes, and background LAN Rescan chip.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvTopHeaderBar(
     activeSwitchCount: Int,

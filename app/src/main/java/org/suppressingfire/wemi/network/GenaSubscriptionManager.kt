@@ -18,8 +18,6 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
@@ -96,7 +94,7 @@ class GenaSubscriptionManager(
     internal val activeSidCount: Int
         get() = deviceKeyBySid.size
 
-    private fun nowTime(): String = SimpleDateFormat("h:mm:ss a", Locale.US).format(Date())
+    private fun nowTime(): String = LanSocketUtils.nowTime()
 
     private fun generateCallbackToken(): String {
         val bytes = ByteArray(12)
@@ -110,14 +108,8 @@ class GenaSubscriptionManager(
         }
     }
 
-    private fun bindServerSocket(targetAddr: InetAddress?): ServerSocket {
-        return if (preferredListenPort > 0) {
-            runCatching { ServerSocket(preferredListenPort, 32, targetAddr) }
-                .getOrElse { ServerSocket(0, 32, targetAddr) }
-        } else {
-            ServerSocket(0, 32, targetAddr)
-        }
-    }
+    private fun bindServerSocket(targetAddr: InetAddress?): ServerSocket =
+        LanSocketUtils.bindServerSocket(preferredListenPort, targetAddr, backlog = 32)
 
     /**
      * Starts the embedded HTTP NOTIFY callback server if not already running, preferring to bind

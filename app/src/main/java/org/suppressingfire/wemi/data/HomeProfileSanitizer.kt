@@ -1,6 +1,5 @@
 package org.suppressingfire.wemi.data
 
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.suppressingfire.wemi.network.HardwareRulesCapability
@@ -21,9 +20,6 @@ internal class HomeProfileSanitizer(
     private val concurrency: DeviceConcurrencyState = DeviceConcurrencyState()
 ) {
     private val adoptMutex = Mutex()
-
-    private fun isLoopbackHost(ipAddress: String): Boolean =
-        ipAddress == "127.0.0.1" || ipAddress.equals("localhost", ignoreCase = true)
 
     fun findMatchingExistingDevice(
         existingDevices: List<DeviceEntity>,
@@ -48,7 +44,7 @@ internal class HomeProfileSanitizer(
             it.ipAddress == discovered.ipAddress && it.port == discovered.port &&
                 it.matchesDiscovered(discovered, requireSamePortWhenBlankSerial = true)
         }?.let { return it }
-        if (!isLoopbackHost(discovered.ipAddress)) {
+        if (!DeviceIdentityMatcher.isLoopbackHost(discovered.ipAddress)) {
             homeDevices.find {
                 it.ipAddress == discovered.ipAddress &&
                     it.matchesDiscovered(discovered, requireSamePortWhenBlankSerial = false)
@@ -104,7 +100,7 @@ internal class HomeProfileSanitizer(
                 existing.matchesDiscovered(it, requireSamePortWhenBlankSerial) &&
                 !isDiscoveredClaimedByOtherDevice(it, existing, homeDevices, includeEndpointClaim = false)
         }?.let { return it }
-        if (requireSamePortWhenBlankSerial && !isLoopbackHost(existing.ipAddress)) {
+        if (requireSamePortWhenBlankSerial && !DeviceIdentityMatcher.isLoopbackHost(existing.ipAddress)) {
             discoveredDevices.find {
                 it.ipAddress == existing.ipAddress &&
                     existing.matchesDiscovered(it, requireSamePortWhenBlankSerial = false) &&
@@ -121,16 +117,20 @@ internal class HomeProfileSanitizer(
         discovered: SsdpDiscoveredDevice,
         activeNetworkKey: String = DEFAULT_MAIN_HOME_KEY,
         activeWifiSsid: String = "WeMi-Home-5G"
-    ): DeviceEntity = adoptDiscoveredDeviceWithStatus(discovered, activeNetworkKey, activeWifiSsid).first
+    ): DeviceEntity = adoptMutex.withLock {
+        val currentDevices = dao.getAllDevicesSnapshot().toMutableList()
+        val (entity, _) = adoptSingleLocked(discovered, activeNetworkKey, activeWifiSsid, currentDevices)
+        syncHomeMetadataAfterAdoption(activeNetworkKey, listOf(discovered))
+        entity
+    }
 
-    private suspend fun adoptDiscoveredDeviceWithStatus(
+    private suspend fun adoptSingleLocked(
         discovered: SsdpDiscoveredDevice,
         activeNetworkKey: String,
-        activeWifiSsid: String
-    ): Pair<DeviceEntity, Boolean> = adoptMutex.withLock {
-        val currentDevices = dao.getAllDevices().first()
+        activeWifiSsid: String,
+        currentDevices: MutableList<DeviceEntity>
+    ): Pair<DeviceEntity, Boolean> {
         val existing = findMatchingExistingDevice(currentDevices, discovered, activeNetworkKey)
-
         val rawDeviceSsid = discovered.wifiSsid.trim()
         val validRouterSsid = rawDeviceSsid.takeIf {
             it.isNotEmpty() && !XmlAndSkuParser.isWemoDeviceSetupSsid(it)
@@ -145,15 +145,10 @@ internal class HomeProfileSanitizer(
             ?: existingRouterSsid
             ?: activeWifiSsid.takeIf { !XmlAndSkuParser.isWemoDeviceSetupSsid(it) }
             ?: "Local LAN"
-        if (validRouterSsid != null) {
-            syncHomeSsidFromDeviceSsid(activeNetworkKey, validRouterSsid)
-        }
-        val cleanDiscoveredSerial = discovered.serialNumber.takeIf {
-            !LanRuntimeUtils.isPlaceholderSerial(it)
-        }
+        val cleanDiscoveredSerial = discovered.serialNumber.takeIf { !LanRuntimeUtils.isPlaceholderSerial(it) }
         val cleanDiscoveredUdn = LanRuntimeUtils.canonicalHardwareUdn(discovered.usn)
         val checkedAt = nowFormatted()
-        if (existing == null) {
+        return if (existing == null) {
             val nextSortOrder = (
                 currentDevices
                     .filter { it.networkKey == activeNetworkKey }
@@ -184,8 +179,9 @@ internal class HomeProfileSanitizer(
                 hardwareRulesLongPressCapable = discovered.longPressCapableHint
             )
             val newId = dao.insertDevice(newEntity).toInt()
-            syncHomeSubnetFromIp(activeNetworkKey, discovered.ipAddress)
-            newEntity.copy(id = newId) to true
+            val persisted = newEntity.copy(id = newId)
+            currentDevices.add(persisted)
+            persisted to true
         } else {
             val updated = concurrency.mutexFor(existing).withLock {
                 val latest = if (existing.id != 0) dao.getDeviceById(existing.id) ?: existing else existing
@@ -205,9 +201,18 @@ internal class HomeProfileSanitizer(
                 dao.updateDevice(merged)
                 merged
             }
-            syncHomeSubnetFromIp(activeNetworkKey, discovered.ipAddress)
+            val pos = currentDevices.indexOfFirst { it.id == existing.id }
+            if (pos >= 0) currentDevices[pos] = updated
             updated to false
         }
+    }
+
+    private suspend fun syncHomeMetadataAfterAdoption(
+        activeNetworkKey: String,
+        discovered: List<SsdpDiscoveredDevice>
+    ) {
+        syncHomeSubnetFromDiscoveredDevices(activeNetworkKey, discovered)
+        syncFirstRouterSsid(activeNetworkKey, discovered)
     }
 
     suspend fun adoptDiscoveredDevices(
@@ -216,31 +221,34 @@ internal class HomeProfileSanitizer(
         activeWifiSsid: String = "WeMi-Home-5G"
     ): Int {
         if (discoveredList.isEmpty()) return 0
-        val existingSnapshot = dao.getAllDevices().first()
-        val homeSnapshot = existingSnapshot.filter { it.networkKey == activeNetworkKey }
-        val orderedList = discoveredList.sortedBy { item ->
-            val hasRealSerial = !LanRuntimeUtils.isPlaceholderSerial(item.serialNumber)
-            val cleanUdn = LanRuntimeUtils.canonicalHardwareUdn(item.usn)
-            when {
-                hasRealSerial && existingSnapshot.any {
-                    !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                        it.serialNumber.equals(item.serialNumber, ignoreCase = true)
-                } -> 0
-                cleanUdn.isNotEmpty() && homeSnapshot.any {
-                    LanRuntimeUtils.canonicalHardwareUdn(it.udn).equals(cleanUdn, ignoreCase = true)
-                } -> 1
-                homeSnapshot.any { it.ipAddress == item.ipAddress && it.port == item.port } -> 2
-                !isLoopbackHost(item.ipAddress) && homeSnapshot.any { it.ipAddress == item.ipAddress } -> 3
-                else -> 4
+        return adoptMutex.withLock {
+            val currentDevices = dao.getAllDevicesSnapshot().toMutableList()
+            val homeSnapshot = currentDevices.filter { it.networkKey == activeNetworkKey }
+            val orderedList = discoveredList.sortedBy { item ->
+                val hasRealSerial = !LanRuntimeUtils.isPlaceholderSerial(item.serialNumber)
+                val cleanUdn = LanRuntimeUtils.canonicalHardwareUdn(item.usn)
+                when {
+                    hasRealSerial && currentDevices.any {
+                        !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
+                            it.serialNumber.equals(item.serialNumber, ignoreCase = true)
+                    } -> 0
+                    cleanUdn.isNotEmpty() && homeSnapshot.any {
+                        LanRuntimeUtils.canonicalHardwareUdn(it.udn).equals(cleanUdn, ignoreCase = true)
+                    } -> 1
+                    homeSnapshot.any { it.ipAddress == item.ipAddress && it.port == item.port } -> 2
+                    !DeviceIdentityMatcher.isLoopbackHost(item.ipAddress) && homeSnapshot.any { it.ipAddress == item.ipAddress } -> 3
+                    else -> 4
+                }
             }
-        }
-        var newlyAdded = 0
-        for (item in orderedList) {
-            if (adoptDiscoveredDeviceWithStatus(item, activeNetworkKey, activeWifiSsid).second) {
-                newlyAdded++
+            var newlyAdded = 0
+            for (item in orderedList) {
+                if (adoptSingleLocked(item, activeNetworkKey, activeWifiSsid, currentDevices).second) {
+                    newlyAdded++
+                }
             }
+            syncHomeMetadataAfterAdoption(activeNetworkKey, orderedList)
+            newlyAdded
         }
-        return newlyAdded
     }
 
     /**
@@ -257,8 +265,8 @@ internal class HomeProfileSanitizer(
         val isCgnatLocal = LanRuntimeUtils.isCarrierGradeNatIpv4(localIp)
         val subnetPrefix = localIp.substringBeforeLast('.', "192.168.1")
 
-        val rawHomes = dao.getAllHomeNetworks().first()
-        val rawDevices = dao.getAllDevices().first()
+        val rawHomes = dao.getAllHomeNetworksSnapshot()
+        val rawDevices = dao.getAllDevicesSnapshot()
         val existingHomes = rawHomes.mapIndexed { idx, home ->
             val isCgnatHome = LanRuntimeUtils.isCarrierGradeNatIpv4(home.subnetPrefix)
             val pollutedCgnatName = isCgnatHome && home.homeName.startsWith("Home (", ignoreCase = true) &&
@@ -301,6 +309,7 @@ internal class HomeProfileSanitizer(
         }
 
         val homeByKey = existingHomes.associateBy { it.networkKey }
+        val dirtyDevices = mutableListOf<DeviceEntity>()
         rawDevices.forEach { dev ->
             val cleanSsid = if (XmlAndSkuParser.isWemoDeviceSetupSsid(dev.wifiSsid) || isCgnatLanLabel(dev.wifiSsid)) {
                 val homeSsid = homeByKey[dev.networkKey]?.ssidLabel?.takeIf {
@@ -318,8 +327,11 @@ internal class HomeProfileSanitizer(
             }
             val cleanRoom = resolveDeviceRoomAssignment(dev.roomName, dev.name, isDemoMode = false)
             if (cleanSsid != dev.wifiSsid || cleanRoom != dev.roomName) {
-                dao.updateDevice(dev.copy(wifiSsid = cleanSsid, roomName = cleanRoom))
+                dirtyDevices.add(dev.copy(wifiSsid = cleanSsid, roomName = cleanRoom))
             }
+        }
+        if (dirtyDevices.isNotEmpty()) {
+            dao.updateDevices(dirtyDevices)
         }
 
         val activeHome = if (isCgnatLocal) {
@@ -356,7 +368,7 @@ internal class HomeProfileSanitizer(
             return null
         }
         val cleanPrefix = subnetPrefix.trim().ifEmpty { "192.168.1" }
-        val existingHomes = dao.getAllHomeNetworks().first()
+        val existingHomes = dao.getAllHomeNetworksSnapshot()
         val matched = existingHomes.find { it.subnetPrefix == cleanPrefix }
         if (matched != null) return matched
 
@@ -384,8 +396,7 @@ internal class HomeProfileSanitizer(
     suspend fun syncHomeSsidFromDeviceSsid(networkKey: String, reportedSsid: String) {
         val cleanSsid = reportedSsid.trim()
         if (cleanSsid.isEmpty() || XmlAndSkuParser.isWemoDeviceSetupSsid(cleanSsid)) return
-        val homes = dao.getAllHomeNetworks().first()
-        val home = homes.find { it.networkKey == networkKey } ?: return
+        val home = dao.getHomeNetworkByKey(networkKey) ?: return
         val isGenericSsid = home.ssidLabel.startsWith("Local LAN", ignoreCase = true) ||
             home.ssidLabel.startsWith("LAN ", ignoreCase = true) ||
             home.ssidLabel.startsWith("Local Wi-Fi", ignoreCase = true)
@@ -412,7 +423,7 @@ internal class HomeProfileSanitizer(
     suspend fun syncHomeSubnetFromIp(networkKey: String, discoveredIp: String) {
         val prefix = LanRuntimeUtils.normalizeSubnetPrefixOrNull(discoveredIp) ?: return
         if (!LanRuntimeUtils.isPrivateRfc1918Ipv4(prefix)) return
-        val home = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: return
+        val home = dao.getHomeNetworkByKey(networkKey) ?: return
         if (home.subnetPrefix.isNotBlank() && !LanRuntimeUtils.isCarrierGradeNatIpv4(home.subnetPrefix)) return
         val updatedSsid = if (home.ssidLabel.equals("Local LAN", ignoreCase = true) ||
             isCgnatLanLabel(home.ssidLabel)

@@ -195,7 +195,7 @@ class NetworkClient(
                                         (!isExpectedUdn && cleanXmlUdn.contains(cleanExpected, ignoreCase = true))
                                     ))
                                 if (!matches && (realXmlSerial.isNotEmpty() || cleanXmlUdn.isNotEmpty())) {
-                                    if (ipAddress == "127.0.0.1" || ipAddress.equals("localhost", ignoreCase = true)) {
+                                    if (ipAddress == "127.0.0.1") {
                                         break
                                     }
                                     return@withContext null

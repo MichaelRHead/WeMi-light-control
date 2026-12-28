@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,7 +58,6 @@ import org.suppressingfire.wemi.ui.theme.WemoTextSecondary
  * Zero-permission, offline Solar Location editor updating `LOCATIONINFO` inside a switch's
  * `rules.db` so on-device Sunrise/Sunset schedules calculate accurate local twilight times.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HardwareLocationDialog(
     device: DeviceEntity,

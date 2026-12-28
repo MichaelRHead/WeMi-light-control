@@ -1,8 +1,6 @@
 package org.suppressingfire.wemi.ui
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,10 +49,7 @@ internal class HardwareRulesUiController(
     private val _pendingDeleteRule = MutableStateFlow<Pair<DeviceEntity, HardwareRule>?>(null)
     val pendingDeleteRule: StateFlow<Pair<DeviceEntity, HardwareRule>?> = _pendingDeleteRule.asStateFlow()
 
-    private val scanAllLock = Any()
-
-    @Volatile
-    private var scanAllJob: Job? = null
+    private val scanAllSlot = SingleFlightJobSlot()
 
     fun dismissAllDialogs() {
         _editorRequest.value = null
@@ -80,34 +75,20 @@ internal class HardwareRulesUiController(
     }
 
     fun inspectAllHomeHardwareRules(forceRecheck: Boolean = false) {
+        if (scanAllSlot.isActive || isScanningAllDeviceRules.value) return
         val targetKey = activeNetworkKeyProvider()
-        val job: Job
-        synchronized(scanAllLock) {
-            if (scanAllJob?.isActive == true || isScanningAllDeviceRules.value) return
-            job = scope.launch(start = CoroutineStart.LAZY) {
-                val self = coroutineContext[Job]
-                try {
-                    val results = repository.inspectAllHomeHardwareRules(targetKey, forceRecheck)
-                    if (results.isEmpty()) {
-                        onShowTransientStatus("No reachable switches to read — reconnect offline switches on the Devices tab")
-                        return@launch
-                    }
-                    val supportedCount = results.count { it.capability == HardwareRulesCapability.VERIFIED_SUPPORTED }
-                    val totalRules = results.sumOf { snap -> snap.rules.count { it.appliesToInspectedSwitch } }
-                    onShowTransientStatus(
-                        "Scanned ${results.size} switch(es): $supportedCount on-device ready • $totalRules rule(s) read"
-                    )
-                } finally {
-                    synchronized(scanAllLock) {
-                        if (scanAllJob === self) {
-                            scanAllJob = null
-                        }
-                    }
-                }
+        scanAllSlot.launch(scope = scope) {
+            val results = repository.inspectAllHomeHardwareRules(targetKey, forceRecheck)
+            if (results.isEmpty()) {
+                onShowTransientStatus("No reachable switches to read — reconnect offline switches on the Devices tab")
+                return@launch
             }
-            scanAllJob = job
+            val supportedCount = results.count { it.capability == HardwareRulesCapability.VERIFIED_SUPPORTED }
+            val totalRules = results.sumOf { snap -> snap.rules.count { it.appliesToInspectedSwitch } }
+            onShowTransientStatus(
+                "Scanned ${results.size} switch(es): $supportedCount on-device ready • $totalRules rule(s) read"
+            )
         }
-        job.start()
     }
 
     fun openAddHardwareRuleDialog(device: DeviceEntity? = null) {

@@ -5,7 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -18,7 +17,7 @@ import org.suppressingfire.wemi.network.XmlAndSkuParser
  * Coordinates startup state probing, 2-stage self-healing reconnects, SSDP discovery scans,
  * device adoption, and zero-permission subnet/SSID home synchronization.
  *
- * Shares the repository's single [lanSemaphore] (`Semaphore(3)`), [deviceMutexes], and
+ * Shares the repository's single [lanSemaphore] (`Semaphore(3)`), per-device mutexes, and
  * [lastSetStateTimestampMs] map so concurrent startup probes, background polls, and manual
  * toggles never exceed 3 simultaneous TCP connections against 2nd-Gen RTOS switches.
  */
@@ -45,21 +44,6 @@ internal class DiscoveryCoordinator(
         nowFormatted = nowFormatted,
         concurrency = concurrency
     )
-
-    internal fun matchesDiscoveredDevice(
-        existing: DeviceEntity,
-        discovered: SsdpDiscoveredDevice,
-        requireSamePortWhenBlankSerial: Boolean = true
-    ): Boolean = existing.matchesDiscovered(
-        discovered = discovered,
-        requireSamePortWhenBlankSerial = requireSamePortWhenBlankSerial
-    )
-
-    internal fun findMatchingExistingDevice(
-        existingDevices: List<DeviceEntity>,
-        discovered: SsdpDiscoveredDevice,
-        activeNetworkKey: String
-    ): DeviceEntity? = homeSanitizer.findMatchingExistingDevice(existingDevices, discovered, activeNetworkKey)
 
     internal fun findMatchingDiscoveredDevice(
         existing: DeviceEntity,
@@ -98,7 +82,7 @@ internal class DiscoveryCoordinator(
             lightweightDescriptorEnrichment = true
         )
         onSsdpReport(scanReport)
-        val peerDevices = dao.getAllDevices().first().filter { it.networkKey == device.networkKey }
+        val peerDevices = dao.getDevicesByNetworkKey(device.networkKey)
         val match = findMatchingDiscoveredDevice(
             existing = device,
             discoveredDevices = scanReport.discoveredDevices,
@@ -127,10 +111,12 @@ internal class DiscoveryCoordinator(
      */
     suspend fun detectStartupDeviceStates(networkKey: String): List<DeviceEntity> = coroutineScope {
         val demoMode = isDemoShowroomMode()
-        val allDevs = dao.getAllDevices().first().let {
-            if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
+        val persisted = dao.getDevicesByNetworkKey(networkKey)
+        val homeDevices = if (persisted.isEmpty() && demoMode && dao.getDeviceCount() == 0) {
+            DemoFixtures.defaultClassicDevices().filter { it.networkKey == networkKey }
+        } else {
+            persisted
         }
-        val homeDevices = allDevs.filter { it.networkKey == networkKey }
         if (homeDevices.isEmpty()) return@coroutineScope emptyList()
 
         val checkedAt = nowFormatted()
@@ -249,17 +235,19 @@ internal class DiscoveryCoordinator(
         onDevicesMarkedScanning: () -> Unit = {}
     ): HomeReconnectSummary {
         val demoMode = isDemoShowroomMode()
-        val networks = dao.getAllHomeNetworks().first().let {
+        val networks = dao.getAllHomeNetworksSnapshot().let {
             if (it.isEmpty() && demoMode) DemoFixtures.defaultHomeNetworks() else it
         }
         val homeNetwork = networks.find { it.networkKey == networkKey }
             ?: networks.firstOrNull()
             ?: HomeNetworkEntity(networkKey, "Home Wi-Fi", "Local Wi-Fi", "192.168.1")
 
-        val allDevs = dao.getAllDevices().first().let {
-            if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
+        val persistedHomeDevices = dao.getDevicesByNetworkKey(networkKey)
+        val rememberedForHome = if (persistedHomeDevices.isEmpty() && demoMode && dao.getDeviceCount() == 0) {
+            DemoFixtures.defaultClassicDevices().filter { it.networkKey == networkKey }
+        } else {
+            persistedHomeDevices
         }
-        val rememberedForHome = allDevs.filter { it.networkKey == networkKey }
         val checkedAt = nowFormatted()
         val trackedIds = when {
             demoMode -> emptyList()
@@ -295,7 +283,7 @@ internal class DiscoveryCoordinator(
                 val adoptedCount = adoptDiscoveredDevices(report.discoveredDevices, networkKey, homeNetwork.ssidLabel)
                 homeSanitizer.syncHomeSubnetFromDiscoveredDevices(networkKey, report.discoveredDevices)
                 homeSanitizer.syncFirstRouterSsid(networkKey, report.discoveredDevices)
-                val freshHome = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: homeNetwork
+                val freshHome = dao.getHomeNetworkByKey(networkKey) ?: homeNetwork
                 dao.updateHomeNetwork(freshHome.copy(lastConnectedTime = "Reconnected at $checkedAt"))
                 val avgRtt = report.discoveredDevices.map { it.responseTimeMs }.average()
                     .takeIf { !it.isNaN() }?.roundToInt() ?: 0
@@ -360,7 +348,7 @@ internal class DiscoveryCoordinator(
 
             homeSanitizer.syncHomeSubnetFromDiscoveredDevices(networkKey, report.discoveredDevices)
             homeSanitizer.syncFirstRouterSsid(networkKey, report.discoveredDevices)
-            val freshHome = dao.getAllHomeNetworks().first().find { it.networkKey == networkKey } ?: homeNetwork
+            val freshHome = dao.getHomeNetworkByKey(networkKey) ?: homeNetwork
             dao.updateHomeNetwork(freshHome.copy(lastConnectedTime = "Reconnected at $checkedAt"))
             val avgRtt = if (updatedLatencies.isNotEmpty()) updatedLatencies.average().roundToInt() else 0
 
@@ -381,11 +369,13 @@ internal class DiscoveryCoordinator(
         manualSubnetOverride: String? = null
     ): SsdpScanReport {
         val demoMode = isDemoShowroomMode()
-        val allDevs = dao.getAllDevices().first().let {
-            if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
+        val persistedHomeDevices = dao.getDevicesByNetworkKey(activeNetworkKey)
+        val currentDevicesForHome = if (persistedHomeDevices.isEmpty() && demoMode && dao.getDeviceCount() == 0) {
+            DemoFixtures.defaultClassicDevices().filter { it.networkKey == activeNetworkKey }
+        } else {
+            persistedHomeDevices
         }
-        val activeHome = dao.getAllHomeNetworks().first().find { it.networkKey == activeNetworkKey }
-        val currentDevicesForHome = allDevs.filter { it.networkKey == activeNetworkKey }
+        val activeHome = dao.getHomeNetworkByKey(activeNetworkKey)
         val scanScope = scanningTracker.acquire(
             if (demoMode) emptyList() else currentDevicesForHome.filter { !it.isReachable }.map { it.id }
         )

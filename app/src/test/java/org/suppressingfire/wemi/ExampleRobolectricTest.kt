@@ -372,7 +372,7 @@ class ExampleRobolectricTest {
         // Verify Rescan triggers non-blocking refresh without popping up touch SsdpScannerModal
         composeTestRule.onNodeWithTag("tv_scan_button").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("ssdp_scanner_modal").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("ssdp_scanner_sheet").assertDoesNotExist()
     }
 }
 

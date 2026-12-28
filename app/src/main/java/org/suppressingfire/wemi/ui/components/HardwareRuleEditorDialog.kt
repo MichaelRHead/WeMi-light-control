@@ -2,7 +2,6 @@ package org.suppressingfire.wemi.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -56,7 +55,6 @@ import org.suppressingfire.wemi.ui.theme.WemoTextSecondary
  * Create/Edit dialog for native on-device switch rules (`Long Press`, `Auto-Off Delay`,
  * `Schedule` with fixed clock or Sunrise/Sunset, and `Timed Action`).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HardwareRuleEditorDialog(
     homeDevices: List<DeviceEntity>,

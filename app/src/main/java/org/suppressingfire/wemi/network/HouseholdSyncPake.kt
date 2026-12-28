@@ -65,7 +65,7 @@ internal object HouseholdSyncPake {
 
     private val secureRandom = SecureRandom()
 
-    data class ServerChallenge(
+    class ServerChallenge(
         val nonceB64: String,
         val nonceBytes: ByteArray,
         val responseJson: String,
@@ -207,7 +207,7 @@ internal object HouseholdSyncPake {
         )
     }
 
-    data class ParsedPushV2(
+    class ParsedPushV2(
         val nonceB64: String,
         val nonceBytes: ByteArray,
         val xRawBytes: ByteArray,

@@ -3,12 +3,12 @@ package org.suppressingfire.wemi.data
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import org.suppressingfire.wemi.network.LanRuntimeUtils
 import org.suppressingfire.wemi.network.NetworkClient
+import org.suppressingfire.wemi.network.XmlAndSkuParser
 
 /**
  * Coordinates Room v7 CRUD operations, manual-IP 9-port hardware enrichment (`saveDevice`),
@@ -46,7 +46,7 @@ internal class DeviceCrudAndRulesCoordinator(
             .takeUnless { it.isEmpty() || LanRuntimeUtils.isCarrierGradeNatIpv4(it) }
             ?: "192.168.1"
         val key = existingKey ?: "wifi_custom_${cleanSubnet.replace('.', '_')}_${System.currentTimeMillis() % 10000}"
-        val currentNetworks = dao.getAllHomeNetworks().first()
+        val currentNetworks = dao.getAllHomeNetworksSnapshot()
         val existingHome = existingKey?.let { targetKey ->
             currentNetworks.find { it.networkKey == targetKey }
         }
@@ -72,13 +72,9 @@ internal class DeviceCrudAndRulesCoordinator(
         networkKey: String? = null
     ): Int = coroutineScope {
         val normalizedRoom = normalizeRoomName(roomName)
-        val demoMode = isDemoShowroomMode()
-        val currentDevices = dao.getAllDevices().first().let {
-            if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
-        }
+        val currentDevices = loadScopedDevices(networkKey)
         val roomSwitches = currentDevices.filter {
-            (networkKey == null || it.networkKey == networkKey) &&
-                it.normalizedRoomName.equals(normalizedRoom, ignoreCase = true) &&
+            it.normalizedRoomName.equals(normalizedRoom, ignoreCase = true) &&
                 it.isReachable &&
                 it.parsedType != DeviceType.MOTION_SENSOR
         }
@@ -96,13 +92,9 @@ internal class DeviceCrudAndRulesCoordinator(
     ): Int = coroutineScope {
         val normalizedRoom = normalizeRoomName(roomName)
         val clamped = newBrightness.coerceIn(1, 100)
-        val demoMode = isDemoShowroomMode()
-        val currentDevices = dao.getAllDevices().first().let {
-            if (it.isEmpty() && demoMode) DemoFixtures.defaultClassicDevices() else it
-        }
+        val currentDevices = loadScopedDevices(networkKey)
         val roomBulbs = currentDevices.filter {
-            (networkKey == null || it.networkKey == networkKey) &&
-                it.normalizedRoomName.equals(normalizedRoom, ignoreCase = true) &&
+            it.normalizedRoomName.equals(normalizedRoom, ignoreCase = true) &&
                 it.isReachable &&
                 it.parsedType == DeviceType.LIGHTBULB_DIMMER
         }
@@ -114,6 +106,20 @@ internal class DeviceCrudAndRulesCoordinator(
         roomBulbs.size
     }
 
+    private suspend fun loadScopedDevices(networkKey: String?): List<DeviceEntity> {
+        val demoMode = isDemoShowroomMode()
+        val persisted = if (networkKey == null) {
+            dao.getAllDevicesSnapshot()
+        } else {
+            dao.getDevicesByNetworkKey(networkKey)
+        }
+        return if (persisted.isEmpty() && demoMode && dao.getDeviceCount() == 0) {
+            DemoFixtures.defaultClassicDevices().filter { networkKey == null || it.networkKey == networkKey }
+        } else {
+            persisted
+        }
+    }
+
     suspend fun triggerMotionEvent(device: DeviceEntity) {
         val now = nowFormatted()
         val updated = device.copy(
@@ -123,16 +129,6 @@ internal class DeviceCrudAndRulesCoordinator(
             isReachable = true
         )
         dao.updateDevice(updated)
-    }
-
-    suspend fun setDeviceReachableState(device: DeviceEntity, reachable: Boolean) {
-        dao.updateDevice(
-            device.copy(
-                isReachable = reachable,
-                latencyMs = if (reachable) (device.latencyMs.takeIf { it > 0 } ?: 14) else 0,
-                lastCheckedTime = nowFormatted()
-            )
-        )
     }
 
     suspend fun saveDevice(
@@ -163,31 +159,13 @@ internal class DeviceCrudAndRulesCoordinator(
         }
 
         val existingMatch = if (device.id == 0 && liveDesc != null) {
-            val cleanLiveUdn = LanRuntimeUtils.canonicalHardwareUdn(liveDesc.usn)
-            val liveHasRealSerial = !LanRuntimeUtils.isPlaceholderSerial(liveDesc.serialNumber)
-            val existingInHome = dao.getAllDevices().first().filter { it.networkKey == device.networkKey }
-            existingInHome.find { existing ->
-                liveHasRealSerial &&
-                    !LanRuntimeUtils.isPlaceholderSerial(existing.serialNumber) &&
-                    existing.serialNumber.equals(liveDesc.serialNumber, ignoreCase = true)
-            } ?: existingInHome.find { existing ->
-                val serialConflict = liveHasRealSerial &&
-                    !LanRuntimeUtils.isPlaceholderSerial(existing.serialNumber) &&
-                    !existing.serialNumber.equals(liveDesc.serialNumber, ignoreCase = true)
-                !serialConflict &&
-                    cleanLiveUdn.isNotEmpty() &&
-                    cleanLiveUdn.equals(LanRuntimeUtils.canonicalHardwareUdn(existing.udn), ignoreCase = true)
-            } ?: existingInHome.find { existing ->
-                val serialConflict = liveHasRealSerial &&
-                    !LanRuntimeUtils.isPlaceholderSerial(existing.serialNumber) &&
-                    !existing.serialNumber.equals(liveDesc.serialNumber, ignoreCase = true)
-                val existingUdn = LanRuntimeUtils.canonicalHardwareUdn(existing.udn)
-                val udnConflict = cleanLiveUdn.isNotEmpty() && existingUdn.isNotEmpty() &&
-                    !existingUdn.equals(cleanLiveUdn, ignoreCase = true)
-                !serialConflict && !udnConflict &&
-                    existing.ipAddress == device.ipAddress &&
-                    existing.port == liveDesc.port
-            }
+            DeviceIdentityMatcher.findMatchByIdentityAndEndpoint(
+                candidates = dao.getDevicesByNetworkKey(device.networkKey),
+                serialNumber = liveDesc.serialNumber,
+                udn = liveDesc.usn,
+                ipAddress = device.ipAddress,
+                port = liveDesc.port
+            )
         } else {
             null
         }
@@ -216,34 +194,22 @@ internal class DeviceCrudAndRulesCoordinator(
                 } else {
                     normalizeRoomName(trimmedInputRoom.ifBlank { liveDesc.roomName.ifBlank { inferRoomFromName(resolvedName) } })
                 }
-                val resolvedType = if (device.name.isBlank()) {
-                    liveDesc.deviceType.name
-                } else {
-                    device.deviceType
-                }
+                val resolvedType = if (device.name.isBlank()) liveDesc.deviceType.name else device.deviceType
                 val cleanLiveSsid = liveDesc.wifiSsid.trim().takeIf {
-                    it.isNotEmpty() && !org.suppressingfire.wemi.network.XmlAndSkuParser.isWemoDeviceSetupSsid(it)
+                    it.isNotEmpty() && !XmlAndSkuParser.isWemoDeviceSetupSsid(it)
                 }
                 val cleanDeviceSsid = device.wifiSsid.trim().takeIf {
-                    it.isNotEmpty() && !org.suppressingfire.wemi.network.XmlAndSkuParser.isWemoDeviceSetupSsid(it)
+                    it.isNotEmpty() && !XmlAndSkuParser.isWemoDeviceSetupSsid(it)
                 }
                 val cleanBaseSsid = baseEntity.wifiSsid.trim().takeIf {
-                    it.isNotEmpty() && !org.suppressingfire.wemi.network.XmlAndSkuParser.isWemoDeviceSetupSsid(it)
+                    it.isNotEmpty() && !XmlAndSkuParser.isWemoDeviceSetupSsid(it)
                 }
                 val nextFirmware = liveDesc.firmwareVersion.ifBlank { baseEntity.firmwareVersion }
                 val keepVerifiedRulesCap = baseEntity.parsedHardwareRulesCapability.isVerified &&
                     baseEntity.hardwareRulesVerifiedFirmware.isNotBlank() &&
                     baseEntity.hardwareRulesVerifiedFirmware.equals(nextFirmware.trim(), ignoreCase = true)
-                val nextRulesCap = if (keepVerifiedRulesCap) {
-                    baseEntity.hardwareRulesCapability
-                } else {
-                    liveDesc.rulesCapabilityHint.name
-                }
-                val nextLongPress = if (keepVerifiedRulesCap) {
-                    baseEntity.hardwareRulesLongPressCapable
-                } else {
-                    liveDesc.longPressCapableHint
-                }
+                val nextRulesCap = if (keepVerifiedRulesCap) baseEntity.hardwareRulesCapability else liveDesc.rulesCapabilityHint.name
+                val nextLongPress = if (keepVerifiedRulesCap) baseEntity.hardwareRulesLongPressCapable else liveDesc.longPressCapableHint
                 baseEntity.copy(
                     name = resolvedName,
                     roomName = resolvedRoom,
@@ -266,11 +232,7 @@ internal class DeviceCrudAndRulesCoordinator(
                         .ifBlank { LanRuntimeUtils.canonicalHardwareUdn(baseEntity.udn) },
                     wifiSsid = cleanLiveSsid ?: cleanDeviceSsid ?: cleanBaseSsid ?: "Local LAN",
                     signalStrengthPercent = liveDesc.signalStrengthPercent,
-                    autoOffMinutes = if (device.id == 0 && device.autoOffMinutes == 0) {
-                        baseEntity.autoOffMinutes
-                    } else {
-                        device.autoOffMinutes
-                    },
+                    autoOffMinutes = if (device.id == 0 && device.autoOffMinutes == 0) baseEntity.autoOffMinutes else device.autoOffMinutes,
                     hardwareRulesCapability = nextRulesCap,
                     hardwareRulesLongPressCapable = nextLongPress,
                     hardwareRulesVerifiedFirmware = if (keepVerifiedRulesCap) baseEntity.hardwareRulesVerifiedFirmware else ""
@@ -306,10 +268,7 @@ internal class DeviceCrudAndRulesCoordinator(
 
             return if (enriched.id == 0) {
                 val nextSortOrder = (
-                    dao.getAllDevices().first()
-                        .filter { it.networkKey == enriched.networkKey }
-                        .maxOfOrNull { it.sortOrder }
-                        ?: -1
+                    dao.getDevicesByNetworkKey(enriched.networkKey).maxOfOrNull { it.sortOrder } ?: -1
                     ) + 1
                 val toInsert = enriched.copy(sortOrder = nextSortOrder)
                 val newId = dao.insertDevice(toInsert).toInt()
@@ -351,7 +310,7 @@ internal class DeviceCrudAndRulesCoordinator(
         }
         if (!demoMode && LanRuntimeUtils.isPrivateRfc1918Ipv4(saved.ipAddress)) {
             val prefix = LanRuntimeUtils.normalizeSubnetPrefixOrNull(saved.ipAddress)
-            val home = dao.getAllHomeNetworks().first().find { it.networkKey == saved.networkKey }
+            val home = dao.getHomeNetworkByKey(saved.networkKey)
             if (prefix != null && home != null &&
                 (home.subnetPrefix.isBlank() || LanRuntimeUtils.isCarrierGradeNatIpv4(home.subnetPrefix))
             ) {
@@ -386,12 +345,9 @@ internal class DeviceCrudAndRulesCoordinator(
         withinRoomOnly: Boolean = false
     ) {
         val targetRoom = device.normalizedRoomName
-        val homeDevices = dao.getAllDevices().first()
-            .filter { it.networkKey == device.networkKey }
-            .toMutableList()
+        val homeDevices = dao.getDevicesByNetworkKey(device.networkKey).toMutableList()
         val scopedIndices = homeDevices.indices.filter { idx ->
-            !withinRoomOnly || homeDevices[idx].normalizedRoomName
-                .equals(targetRoom, ignoreCase = true)
+            !withinRoomOnly || homeDevices[idx].normalizedRoomName.equals(targetRoom, ignoreCase = true)
         }
         val posInScope = scopedIndices.indexOfFirst { idx -> homeDevices[idx].id == device.id }
         if (posInScope == -1) return
@@ -404,10 +360,11 @@ internal class DeviceCrudAndRulesCoordinator(
         homeDevices[fromIdx] = homeDevices[toIdx]
         homeDevices[toIdx] = temp
 
-        homeDevices.forEachIndexed { normalizedOrder, entity ->
-            if (entity.sortOrder != normalizedOrder) {
-                dao.updateDevice(entity.copy(sortOrder = normalizedOrder))
-            }
+        val reordered = homeDevices.mapIndexedNotNull { normalizedOrder, entity ->
+            if (entity.sortOrder != normalizedOrder) entity.copy(sortOrder = normalizedOrder) else null
+        }
+        if (reordered.isNotEmpty()) {
+            dao.updateDevices(reordered)
         }
     }
 }

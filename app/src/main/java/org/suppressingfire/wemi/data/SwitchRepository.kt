@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -211,8 +210,7 @@ class SwitchRepository(
             DEFAULT_MAIN_HOME_KEY
         } else {
             resetRuntimeDeviceState()
-            dao.deleteAllDevices()
-            dao.deleteAllHomeNetworks()
+            dao.clearAllHomesAndDevices()
             val localIp = kotlinx.coroutines.withContext(Dispatchers.IO) { detectCurrentLanIp() }
             val activeKey = discoveryCoordinator.sanitizeAndResolveInitialLanHome(localIp)
             initialSeedDone.value = true
@@ -247,10 +245,7 @@ class SwitchRepository(
     ) {
         resetRuntimeDeviceState()
         prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, true) }
-        dao.deleteAllDevices()
-        dao.deleteAllHomeNetworks()
-        dao.insertHomeNetworks(defaultHomeNetworks())
-        dao.insertDevices(defaultClassicDevices())
+        dao.replaceAllHomesAndDevices(defaultHomeNetworks(), defaultClassicDevices())
         onActiveKeyResolved?.invoke(DEFAULT_MAIN_HOME_KEY)
         _isDemoShowroomMode.value = true
     }
@@ -335,8 +330,6 @@ class SwitchRepository(
         awaitDemoSeedIfPending().let { crudCoordinator.updateRoomBrightness(roomName, newBrightness, networkKey) }
     suspend fun triggerMotionEvent(device: DeviceEntity) =
         awaitDemoSeedIfPending().let { crudCoordinator.triggerMotionEvent(device) }
-    suspend fun setDeviceReachableState(device: DeviceEntity, reachable: Boolean) =
-        awaitDemoSeedIfPending().let { crudCoordinator.setDeviceReachableState(device, reachable) }
 
     suspend fun handleGenaNotification(event: GenaEventNotification): Unit = genaPollingCoordinator.handleGenaNotification(event)
     suspend fun refreshGenaSubscriptionsForHome(networkKey: String): Int = genaPollingCoordinator.refreshGenaSubscriptionsForHome(networkKey)
@@ -443,10 +436,10 @@ class SwitchRepository(
                 if (dao.getHomeNetworkCount() == 0) dao.insertHomeNetworks(defaultHomeNetworks())
                 if (dao.getDeviceCount() == 0) dao.insertDevices(defaultClassicDevices())
             }
-            val devices = dao.getAllDevices().first().let {
+            val devices = dao.getAllDevicesSnapshot().let {
                 if (it.isEmpty() && demoMode) defaultClassicDevices() else it
             }
-            val homes = dao.getAllHomeNetworks().first().let {
+            val homes = dao.getAllHomeNetworksSnapshot().let {
                 if (it.isEmpty() && demoMode) defaultHomeNetworks() else it
             }
             return devices to homes

@@ -3,6 +3,7 @@ package org.suppressingfire.wemi.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
@@ -15,6 +16,20 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+
+private data class TreeBulbSpec(val xFrac: Float, val yFrac: Float, val litColor: Color)
+
+private val TREE_BULB_SPECS = listOf(
+    TreeBulbSpec(0.36f, 0.34f, Color(0xFFFACC15)),
+    TreeBulbSpec(0.53f, 0.29f, Color(0xFFEF4444)),
+    TreeBulbSpec(0.63f, 0.36f, Color(0xFF38BDF8)),
+    TreeBulbSpec(0.32f, 0.51f, Color(0xFFF43F5E)),
+    TreeBulbSpec(0.49f, 0.47f, Color(0xFFFDE047)),
+    TreeBulbSpec(0.66f, 0.50f, Color(0xFF22D3EE)),
+    TreeBulbSpec(0.26f, 0.67f, Color(0xFF38BDF8)),
+    TreeBulbSpec(0.45f, 0.65f, Color(0xFFEF4444)),
+    TreeBulbSpec(0.61f, 0.70f, Color(0xFFFACC15))
+)
 
 /**
  * Custom Canvas illustration of a Holiday / Christmas Tree with string lights, star topper, and stand.
@@ -41,6 +56,10 @@ fun ChristmasTreeIllustration(
         isReachable -> 1.0f
         else -> 0.55f
     }
+    val bottomTier = remember { Path() }
+    val midTier = remember { Path() }
+    val topTier = remember { Path() }
+    val starPath = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -110,30 +129,27 @@ fun ChristmasTreeIllustration(
         }
         val strokeEffect = if (isOffline) PathEffect.dashPathEffect(floatArrayOf(w * 0.07f, w * 0.05f), 0f) else null
 
-        val bottomTier = Path().apply {
-            moveTo(w * 0.50f, h * 0.42f)
-            lineTo(w * 0.12f, h * 0.75f)
-            lineTo(w * 0.88f, h * 0.75f)
-            close()
-        }
+        bottomTier.rewind()
+        bottomTier.moveTo(w * 0.50f, h * 0.42f)
+        bottomTier.lineTo(w * 0.12f, h * 0.75f)
+        bottomTier.lineTo(w * 0.88f, h * 0.75f)
+        bottomTier.close()
         drawPath(path = bottomTier, brush = tierBrush)
         drawPath(path = bottomTier, color = tierStrokeColor, style = Stroke(width = w * 0.022f, pathEffect = strokeEffect))
 
-        val midTier = Path().apply {
-            moveTo(w * 0.50f, h * 0.27f)
-            lineTo(w * 0.18f, h * 0.56f)
-            lineTo(w * 0.82f, h * 0.56f)
-            close()
-        }
+        midTier.rewind()
+        midTier.moveTo(w * 0.50f, h * 0.27f)
+        midTier.lineTo(w * 0.18f, h * 0.56f)
+        midTier.lineTo(w * 0.82f, h * 0.56f)
+        midTier.close()
         drawPath(path = midTier, brush = tierBrush)
         drawPath(path = midTier, color = tierStrokeColor, style = Stroke(width = w * 0.022f, pathEffect = strokeEffect))
 
-        val topTier = Path().apply {
-            moveTo(w * 0.50f, h * 0.14f)
-            lineTo(w * 0.25f, h * 0.39f)
-            lineTo(w * 0.75f, h * 0.39f)
-            close()
-        }
+        topTier.rewind()
+        topTier.moveTo(w * 0.50f, h * 0.14f)
+        topTier.lineTo(w * 0.25f, h * 0.39f)
+        topTier.lineTo(w * 0.75f, h * 0.39f)
+        topTier.close()
         drawPath(path = topTier, brush = tierBrush)
         drawPath(path = topTier, color = tierStrokeColor, style = Stroke(width = w * 0.022f, pathEffect = strokeEffect))
 
@@ -155,37 +171,25 @@ fun ChristmasTreeIllustration(
             activeGlow -> Color(0xFFFACC15)
             else -> Color(0xFF64748B)
         }
-        val starPath = Path().apply {
-            val outerR = w * 0.095f
-            val innerR = w * 0.042f
-            for (i in 0 until 10) {
-                val angleRad = Math.toRadians((i * 36.0) - 90.0)
-                val r = if (i % 2 == 0) outerR else innerR
-                val px = starCenter.x + (r * kotlin.math.cos(angleRad)).toFloat()
-                val py = starCenter.y + (r * kotlin.math.sin(angleRad)).toFloat()
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
+        starPath.rewind()
+        val outerR = w * 0.095f
+        val innerR = w * 0.042f
+        for (i in 0 until 10) {
+            val angleRad = Math.toRadians((i * 36.0) - 90.0)
+            val r = if (i % 2 == 0) outerR else innerR
+            val px = starCenter.x + (r * kotlin.math.cos(angleRad)).toFloat()
+            val py = starCenter.y + (r * kotlin.math.sin(angleRad)).toFloat()
+            if (i == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
         }
+        starPath.close()
         drawPath(path = starPath, color = starColor)
 
-        val bulbPositions = listOf(
-            Offset(w * 0.36f, h * 0.34f) to Color(0xFFFACC15),
-            Offset(w * 0.53f, h * 0.29f) to Color(0xFFEF4444),
-            Offset(w * 0.63f, h * 0.36f) to Color(0xFF38BDF8),
-            Offset(w * 0.32f, h * 0.51f) to Color(0xFFF43F5E),
-            Offset(w * 0.49f, h * 0.47f) to Color(0xFFFDE047),
-            Offset(w * 0.66f, h * 0.50f) to Color(0xFF22D3EE),
-            Offset(w * 0.26f, h * 0.67f) to Color(0xFF38BDF8),
-            Offset(w * 0.45f, h * 0.65f) to Color(0xFFEF4444),
-            Offset(w * 0.61f, h * 0.70f) to Color(0xFFFACC15)
-        )
-
-        bulbPositions.forEach { (pos, litColor) ->
+        TREE_BULB_SPECS.forEach { spec ->
+            val pos = Offset(w * spec.xFrac, h * spec.yFrac)
             when {
                 activeGlow -> {
-                    drawCircle(color = litColor.copy(alpha = 0.45f), radius = w * 0.068f, center = pos)
-                    drawCircle(color = litColor, radius = w * 0.036f, center = pos)
+                    drawCircle(color = spec.litColor.copy(alpha = 0.45f), radius = w * 0.068f, center = pos)
+                    drawCircle(color = spec.litColor, radius = w * 0.036f, center = pos)
                     drawCircle(color = Color.White, radius = w * 0.015f, center = Offset(pos.x - w * 0.008f, pos.y - h * 0.006f))
                 }
                 isStandbyOff -> {

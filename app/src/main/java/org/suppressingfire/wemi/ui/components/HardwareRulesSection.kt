@@ -3,7 +3,6 @@ package org.suppressingfire.wemi.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,7 +72,6 @@ fun buildUdnToFriendlyNameMap(devices: List<DeviceEntity>): Map<String, String> 
     return map
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HardwareRulesHeaderCard(
     devices: List<DeviceEntity>,
@@ -204,7 +202,6 @@ fun HardwareRulesHeaderCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HardwareRulesDeviceCard(
     device: DeviceEntity,

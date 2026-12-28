@@ -300,12 +300,6 @@ object HardwareRulesDbCodec {
         maxRetainedPerDevice = maxRetainedPerDevice
     )
 
-    /**
-     * Lists retained raw `/rules.db` ZIP backups for [deviceKey], deterministically newest first.
-     */
-    fun listBackupsForDevice(backupRootDir: File, deviceKey: String): List<HardwareRulesBackupEntry> =
-        HardwareRulesBackupStore.listBackupsForDevice(backupRootDir, deviceKey)
-
     private data class RawRuleDeviceRow(
         val ruleId: Int,
         val deviceId: String,

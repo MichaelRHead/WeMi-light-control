@@ -2,7 +2,6 @@ package org.suppressingfire.wemi.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +59,6 @@ internal val TvDimmingCardBg = Color(0xFF232014)
 internal val TvScanningCardBg = Color(0xFF0D213B)
 internal val TvScanningSkyText = Color(0xFF7DD3FC)
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvDeviceCard(
     device: DeviceEntity,

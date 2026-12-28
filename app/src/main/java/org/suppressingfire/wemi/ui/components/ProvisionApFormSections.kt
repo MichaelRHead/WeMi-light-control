@@ -3,7 +3,6 @@ package org.suppressingfire.wemi.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +61,6 @@ private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
     else -> null
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProvisionWifiTargetSection(
     apHost: String,
@@ -298,7 +296,6 @@ internal fun ProvisionWifiTargetSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProvisionCategoryAndRoomSection(
     customDeviceName: String,
@@ -369,7 +366,6 @@ internal fun ProvisionCategoryAndRoomSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProvisionCryptoOptionsSection(
     detectedDevice: SetupDeviceDescriptor?,

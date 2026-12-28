@@ -7,7 +7,6 @@ import org.suppressingfire.wemi.network.ProvisionerClient
 import org.suppressingfire.wemi.network.ScannedAp
 import org.suppressingfire.wemi.network.SetupDeviceDescriptor
 import org.suppressingfire.wemi.network.XmlAndSkuParser
-import kotlinx.coroutines.flow.first
 
 /**
  * Coordinates zero-cloud `10.22.22.1` Belkin WeMo Setup AP probing, 2.4 GHz AP scanning,
@@ -310,9 +309,9 @@ internal class ProvisioningCoordinator(
                 roomName?.trim()?.takeIf { it.isNotEmpty() } ?: inferRoomFromName(resolvedName)
             )
             val resolvedType = deviceType ?: desc?.deviceType ?: DeviceType.SWITCH_PLUG
-            val existingDevices = dao.getAllDevices().first()
+            val existingDevices = dao.getAllDevicesSnapshot()
 
-            val homeNetworks = dao.getAllHomeNetworks().first()
+            val homeNetworks = dao.getAllHomeNetworksSnapshot()
             val matchedHomeBySsid = homeNetworks.find { it.ssidLabel.equals(ssid, ignoreCase = true) }
             val targetNetworkKey = matchedHomeBySsid?.networkKey ?: activeNetworkKey
             val homePrefix = homeNetworks.find { it.networkKey == targetNetworkKey }
@@ -337,27 +336,13 @@ internal class ProvisioningCoordinator(
             }
             val firmware = desc?.firmwareVersion?.takeIf { it.isNotBlank() } ?: "WeMo_WW_2.00.11563.PVT"
 
-            val hasRealSerial = !LanRuntimeUtils.isPlaceholderSerial(serial)
-            val existing = existingDevices.find {
-                hasRealSerial && !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                    it.serialNumber.equals(serial, ignoreCase = true)
-            } ?: udn.takeIf { it.isNotEmpty() }?.let { cleanUdn ->
-                existingDevices.find {
-                    it.networkKey == targetNetworkKey &&
-                        LanRuntimeUtils.canonicalHardwareUdn(it.udn).equals(cleanUdn, ignoreCase = true) &&
-                        !(hasRealSerial && !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                            !it.serialNumber.equals(serial, ignoreCase = true))
-                }
-            } ?: existingDevices.find {
-                val serialConflict = hasRealSerial && !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                    !it.serialNumber.equals(serial, ignoreCase = true)
-                val existingUdn = LanRuntimeUtils.canonicalHardwareUdn(it.udn)
-                val udnConflict = udn.isNotEmpty() && existingUdn.isNotEmpty() &&
-                    !existingUdn.equals(udn, ignoreCase = true)
-                !serialConflict && !udnConflict &&
-                    it.networkKey == targetNetworkKey &&
-                    it.name.equals(resolvedName, ignoreCase = true)
-            }
+            val existing = DeviceIdentityMatcher.findMatchByIdentityAndName(
+                allDevices = existingDevices,
+                targetNetworkKey = targetNetworkKey,
+                serialNumber = serial,
+                udn = udn,
+                friendlyName = resolvedName
+            )
 
             val nextOctet = (120 + (existingDevices.size % 120)).coerceIn(101, 250)
             val placeholderLanIp = "$homePrefix.$nextOctet"

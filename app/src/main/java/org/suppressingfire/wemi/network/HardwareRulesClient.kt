@@ -300,14 +300,6 @@ class HardwareRulesClient(
         ) to logs
     }
 
-    suspend fun getDeviceTime(
-        ipAddress: String,
-        port: Int,
-        nowUtcSecondsProvider: () -> Long = { System.currentTimeMillis() / 1000L }
-    ): HardwareDeviceTimeInfo? = withContext(Dispatchers.IO) {
-        HardwareRulesProtocol.executeGetDeviceTime(httpClient, ipAddress, port, nowUtcSecondsProvider)
-    }
-
     suspend fun syncDeviceTime(
         device: DeviceEntity,
         nowUtcMillis: Long = System.currentTimeMillis(),

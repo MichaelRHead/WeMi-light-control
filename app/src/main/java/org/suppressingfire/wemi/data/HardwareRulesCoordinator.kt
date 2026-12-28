@@ -7,7 +7,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -106,7 +105,7 @@ internal class HardwareRulesCoordinator(
     ): DeviceHardwareRulesSnapshot {
         val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
-            val allDevices = dao.getAllDevices().first()
+            val allDevices = dao.getAllDevicesSnapshot()
             val demoSnap = demoStore.getOrCreateSnapshot(device, allDevices)
             if (isCommitStillValid(opEpoch, device)) {
                 persistCapabilityVerdict(opEpoch, device, demoSnap.capability, demoSnap.longPressCapable)
@@ -174,8 +173,8 @@ internal class HardwareRulesCoordinator(
             epoch
         }
         return try {
-            val homeDevices = dao.getAllDevices().first()
-                .filter { it.networkKey == networkKey && it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR }
+            val homeDevices = dao.getDevicesByNetworkKey(networkKey)
+                .filter { it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR }
             coroutineScope {
                 homeDevices.map { dev ->
                     async { inspectDeviceHardwareRules(dev, forceRecheck = forceRecheck) }
@@ -340,7 +339,7 @@ internal class HardwareRulesCoordinator(
         opEpoch: Long,
         block: (List<DeviceEntity>) -> HardwareRulesWriteResult
     ): HardwareRulesWriteResult = mutexFor(device).withLock {
-        val res = block(dao.getAllDevices().first())
+        val res = block(dao.getAllDevicesSnapshot())
         if (isCommitStillValid(opEpoch, device)) {
             res.snapshot?.let { snap -> _hardwareRulesByDeviceId.update { it + (device.id to snap) } }
         }

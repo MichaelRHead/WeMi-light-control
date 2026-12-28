@@ -3,7 +3,6 @@ package org.suppressingfire.wemi.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -200,7 +199,6 @@ internal fun HouseholdSyncReceiveDialog(
  * Confirmation modal shown after decoding an imported JSON file or receiving a verified local-LAN
  * push, letting the user choose between identity-safe Merge or full Replace.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HouseholdImportConfirmDialog(
     pending: PendingHouseholdImport,

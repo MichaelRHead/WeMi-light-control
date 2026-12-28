@@ -3,7 +3,6 @@ package org.suppressingfire.wemi.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +39,6 @@ import org.suppressingfire.wemi.network.TelemetryFileExporter
  * match, AES-128-CBC encryption details, and step-by-step trace lines with privacy-safe (redacted
  * by default, opt-in Full IDs) `Copy` and `Save/Share` export to `wemi-telemetry-latest.txt`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProvisionDebugPanel(
     debugSnapshot: SetupDebugSnapshot,

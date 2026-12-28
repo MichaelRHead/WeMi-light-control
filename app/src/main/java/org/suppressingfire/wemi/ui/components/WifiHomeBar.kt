@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -214,6 +215,9 @@ fun WifiHomeBar(
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            val deviceCountByHomeKey = remember(allDevices) {
+                allDevices.groupingBy { it.networkKey }.eachCount()
+            }
             // Bottom Row: Remembered Wi-Fi Network Home Chips + Add Home
             Row(
                 modifier = Modifier
@@ -224,7 +228,7 @@ fun WifiHomeBar(
             ) {
                 homeNetworks.forEach { network ->
                     val isSelected = network.networkKey == activeNetworkKey
-                    val rememberedCount = allDevices.count { it.networkKey == network.networkKey }
+                    val rememberedCount = deviceCountByHomeKey[network.networkKey] ?: 0
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelectHomeNetwork(network.networkKey) },
@@ -295,9 +299,9 @@ fun AddWifiHomeNetworkDialog(
     } else {
         detectedLocalIp.substringBeforeLast('.', "192.168.1")
     }
-    var homeName by remember { mutableStateOf("") }
-    var ssidLabel by remember { mutableStateOf("") }
-    var subnetPrefix by remember { mutableStateOf(defaultSubnet) }
+    var homeName by rememberSaveable { mutableStateOf("") }
+    var ssidLabel by rememberSaveable { mutableStateOf("") }
+    var subnetPrefix by rememberSaveable(defaultSubnet) { mutableStateOf(defaultSubnet) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

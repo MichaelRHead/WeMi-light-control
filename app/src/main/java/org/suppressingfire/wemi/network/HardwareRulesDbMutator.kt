@@ -354,12 +354,6 @@ object HardwareRulesDbMutator {
         }
     }
 
-    /**
-     * Lists retained raw `/rules.db` ZIP backups for [deviceKey], newest first.
-     */
-    fun listBackupsForDevice(backupRootDir: File, deviceKey: String): List<HardwareRulesBackupEntry> =
-        HardwareRulesDbCodec.listBackupsForDevice(backupRootDir, deviceKey)
-
     internal fun defaultRuleName(draft: HardwareRuleDraft): String = when (draft.type) {
         HardwareRuleType.LONG_PRESS -> "Long Press ${draft.longPressAction.label}"
         HardwareRuleType.COUNTDOWN_TIMER -> "Auto-Off ${draft.countdownMinutes}m"

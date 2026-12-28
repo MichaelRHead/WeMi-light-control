@@ -60,9 +60,6 @@ class ProvisionerClient(
         preferredPort: Int = 49152
     ): SetupDeviceDescriptor? = setupApProber.probeSetupDevice(apHost, preferredPort)
 
-    suspend fun resolveSetupPort(apHost: String = defaultApHost, preferredPort: Int = 49152): Int =
-        probeSetupDevice(apHost, preferredPort)?.port ?: preferredPort
-
     suspend fun fetchAvailableApList(
         apHost: String = defaultApHost,
         apPort: Int = 49152,
