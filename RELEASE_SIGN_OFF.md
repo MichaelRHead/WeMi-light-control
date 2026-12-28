@@ -11,41 +11,41 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 ## 1. Live Release State Machine Header (Machine & Human Readable)
 
 <!-- RELEASE_STATE_BEGIN -->
-RELEASE_VERSION: v44.0
-VERSION_CODE: 45
+RELEASE_VERSION: v45.0
+VERSION_CODE: 46
 ROUND_NUMBER: 1
-RELEASE_STATUS: PROMOTED_TO_CLOSED_TESTING
-CURRENT_TURN: NONE
-CANDIDATE_BASE_SHA: fde957b
-SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (fde957b @ 2026-12-12 08:28 PST)
-SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
-SIGN_OFF_TELEMETRY_AND_DEBUGGING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
-SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
-SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
-SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (d434fea @ 2026-12-12 08:34 PST)
-SIGN_OFF_APP_PROMOTER: PROMOTED (vc=45 internal -> alpha @ 2026-12-12 08:42 PST)
-FINAL_RELEASE_SHA: 70fb9d8
-CONCLUDED_AT: 2026-12-12 08:34 PST
-PROMOTED_VERSION_CODE: 45
-PROMOTED_TRACK: alpha
-PROMOTED_AT: 2026-12-12 08:42 PST
+RELEASE_STATUS: IN_REVIEW
+CURRENT_TURN: discovery_and_grouping
+CANDIDATE_BASE_SHA: 5160753
+SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (5160753 @ 2026-12-28 01:45 PST)
+SIGN_OFF_DISCOVERY_AND_GROUPING: PENDING
+SIGN_OFF_TELEMETRY_AND_DEBUGGING: PENDING
+SIGN_OFF_SECURITY_AND_PRIVACY: PENDING
+SIGN_OFF_CODE_QUALITY_AND_TESTING: PENDING
+SIGN_OFF_LICENSE_GOVERNANCE: PENDING
+SIGN_OFF_APP_PROMOTER: PENDING
+FINAL_RELEASE_SHA: NONE
+CONCLUDED_AT: NONE
+PROMOTED_VERSION_CODE: NONE
+PROMOTED_TRACK: NONE
+PROMOTED_AT: NONE
 <!-- RELEASE_STATE_END -->
 
 ---
 
-## 2. Current Release Candidate Sign-Off Status (`v44.0` / `versionCode = 45`)
+## 2. Current Release Candidate Sign-Off Status (`v45.0` / `versionCode = 46`)
 
 <!-- SIGN_OFF_TABLE_BEGIN -->
 | Stage | Role ID | Agent | Status | Verified Commit SHA | Timestamp (PST) | Verification Summary |
 | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `fde957b` | `2026-12-12 08:28 PST` | Calm sky-blue Scanning startup and reconnect state across phone, tablet, Chromebook, and Android TV; 171/171 tests, 0 lint errors, Play assets valid. |
-| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified Room v7, 3-tier identity, room grouping, CGNAT/soft-AP/Demo isolation, ScanningDeviceTracker ref-count/generation safety, rules safety, and 171/171 tests (21 Stage 2 suites, 110 tests) at d434fea. |
-| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified v44.0 scanning diagnostics in DeviceDiagnosticsDrawer, reset erasure, backup exclusions, telemetry redaction invariants, Stage 3 JUnit XMLs (171/171 across 33 suites), and v44.0 docs with 0 broken links. |
-| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified v44.0 (vc 45) scanning state, manifest (4 LAN perms, non-exported widget receiver), unchanged LAN/SPAKE2/SQLite/backup controls, SHA-pinned env-bound CI, 0 prod logs, and 171/171 tests. |
-| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Audited v44.0 scanning concurrency, Compose animation hygiene, 143 Kotlin files <500L (max 497L), 0 lint errors, pure-Kotlin APK, 17/17 100755 scripts, 171/171 Kotlin tests (33 suites), and 55/55 Python tests. |
-| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `d434fea` | `2026-12-12 08:34 PST` | Verified MIT LICENSE/MoreScreen parity, unchanged allowlists, pure Kotlin APK, 143 org.suppressingfire.wemi files, 4-permission manifest/backup exclusions, zero WeMo leaks, 3/3 governance tests, and Play assets. |
-| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `70fb9d8` | `2026-12-12 08:34 PST` | All 6 stages signed off cleanly for v44.0 (versionCode 45) with zero blocking findings; dispatching GitHub Actions signed AAB upload to Google Play internal (auto-chaining Stage 8 Closed testing promotion, v44.0 GitHub Release, and Play asset sync). |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PROMOTED` | `6543ea4` | `2026-12-12 08:42 PST` | Promoted Play build 45 release 44.0 from internal to alpha via GitHub Actions run 48999177474. |
+| **1 (Initiate)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (UX & CUJs)** | `SIGNED_OFF` | `5160753` | `2026-12-28 01:45 PST` | Prepared v45.0 (build 46) with clean-room first-party WeMiIcons (-6.53 MiB APK), Android 13+ monochrome launcher icon, Wave 3.5 GA deps, reliability/battery hardening, and atomic Room transactions; 182/182 Kotlin tests, 55/55 Python tests, 0 lint errors, Play assets valid. |
+| **2 (Review 1)** | `discovery_and_grouping` | **Antigravity Discovery & Room Grouping Agent** | `PENDING` | `-` | `-` | Awaiting Discovery & Room Grouping Agent review. |
+| **3 (Review 2)** | `telemetry_and_debugging` | **Antigravity Telemetry & Debugging Agent** | `PENDING` | `-` | `-` | Awaiting Telemetry & Debugging Agent review. |
+| **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `PENDING` | `-` | `-` | Awaiting Security & Privacy Agent review. |
+| **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `PENDING` | `-` | `-` | Awaiting Code Quality & E2E Testing Agent review. |
+| **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `PENDING` | `-` | `-` | Awaiting License & Brand Governance Agent review. |
+| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Awaiting Stage 7 approval and GitHub Actions internal testing upload. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -96,4 +96,5 @@ _Historical audit rows (`v20.0`–`v39.0`) are preserved in [`RELEASE_SIGN_OFF_A
 | 2026-12-12 08:34 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `d434fea` | Verified MIT LICENSE/MoreScreen parity, unchanged allowlists, pure Kotlin APK, 143 org.suppressingfire.wemi files, 4-permission manifest/backup exclusions, zero WeMo leaks, 3/3 governance tests, and Play assets. |
 | 2026-12-12 08:34 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `70fb9d8` | All 6 stages signed off cleanly for v44.0 (versionCode 45) with zero blocking findings; dispatching GitHub Actions signed AAB upload to Google Play internal (auto-chaining Stage 8 Closed testing promotion, v44.0 GitHub Release, and Play asset sync). |
 | 2026-12-12 08:42 PST | `1` | `app_promoter` | `PROMOTED_TO_CLOSED_TESTING` | `NONE` | `6543ea4` | Promoted Play build 45 release 44.0 from internal to alpha via GitHub Actions run 48999177474. |
+| 2026-12-28 01:45 PST | `1` | `ux_and_cuj` | `INITIATED_RELEASE` | `discovery_and_grouping` | `5160753` | Prepared v45.0 (build 46) with clean-room first-party WeMiIcons (-6.53 MiB APK), Android 13+ monochrome launcher icon, Wave 3.5 GA deps, reliability/battery hardening, and atomic Room transactions; 182/182 Kotlin tests, 55/55 Python tests, 0 lint errors, Play assets valid. |
 <!-- AUDIT_LOG_END -->
