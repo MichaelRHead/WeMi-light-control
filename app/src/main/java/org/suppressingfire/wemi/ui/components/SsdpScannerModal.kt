@@ -16,12 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Refresh
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -156,7 +151,7 @@ private fun SsdpScannerControlsHeader(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Radar,
+                    imageVector = WeMiIcons.Radar,
                     contentDescription = null,
                     tint = WemoGreenPrimary,
                     modifier = Modifier.size(26.dp)
@@ -184,7 +179,7 @@ private fun SsdpScannerControlsHeader(
                 modifier = Modifier.testTag("close_ssdp_scanner_button")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = WeMiIcons.Close,
                     contentDescription = "Close SSDP Scanner",
                     tint = WemoTextSecondary
                 )
@@ -304,7 +299,7 @@ private fun SsdpScannerControlsHeader(
                     modifier = Modifier.testTag("trigger_ssdp_scan_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = WeMiIcons.Refresh,
                         contentDescription = null,
                         tint = WemoGreenDark,
                         modifier = Modifier.size(16.dp)
@@ -437,7 +432,7 @@ private fun SsdpDiscoveredDeviceRow(
                     modifier = Modifier.testTag("adopt_ssdp_device_${item.name}")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                        imageVector = WeMiIcons.CheckCircle,
                         contentDescription = null,
                         tint = WemoGreenDark,
                         modifier = Modifier.size(15.dp)
@@ -454,7 +449,7 @@ private fun SsdpDiscoveredDeviceRow(
                     modifier = Modifier.testTag("adopt_ssdp_device_${item.name}")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AddCircleOutline,
+                        imageVector = WeMiIcons.AddCircleOutline,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp)
                     )

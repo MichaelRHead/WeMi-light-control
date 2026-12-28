@@ -21,20 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.Bathtub
-import androidx.compose.material.icons.filled.Bed
-import androidx.compose.material.icons.filled.Chair
-import androidx.compose.material.icons.filled.Deck
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.MeetingRoom
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewAgenda
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -107,7 +94,7 @@ fun RoomFilterBar(
             onClick = onToggleGroupedByRoom,
             leadingIcon = {
                 Icon(
-                    imageVector = if (isGroupedByRoom) Icons.Default.GridView else Icons.Default.ViewAgenda,
+                    imageVector = if (isGroupedByRoom) WeMiIcons.GridView else WeMiIcons.ViewAgenda,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
@@ -331,7 +318,7 @@ fun RoomGroupHeaderCard(
                             .testTag("room_dimmer_button_$roomName")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Tune,
+                            imageVector = WeMiIcons.Tune,
                             contentDescription = "Adjust room brightness for $roomName",
                             tint = if (showRoomDimmer) WemoGreenDark else WemoTextSecondary,
                             modifier = Modifier.size(19.dp)
@@ -347,7 +334,7 @@ fun RoomGroupHeaderCard(
                             .testTag("room_pin_widget_button_$roomName")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
+                            imageVector = WeMiIcons.AddToHomeScreen,
                             contentDescription = stringResource(R.string.content_desc_pin_room_widget, roomName),
                             tint = WemoGreenDark,
                             modifier = Modifier.size(18.dp)
@@ -362,7 +349,7 @@ fun RoomGroupHeaderCard(
                         .testTag("room_collapse_button_$roomName")
                 ) {
                     Icon(
-                        imageVector = if (isCollapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                        imageVector = if (isCollapsed) WeMiIcons.KeyboardArrowDown else WeMiIcons.KeyboardArrowUp,
                         contentDescription = if (isCollapsed) "Expand $roomName" else "Collapse $roomName",
                         tint = WemoTextSecondary
                     )
@@ -402,7 +389,7 @@ fun RoomGroupHeaderCard(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Lightbulb,
+                                imageVector = WeMiIcons.Lightbulb,
                                 contentDescription = null,
                                 tint = WemoGreenDark,
                                 modifier = Modifier.size(16.dp)
@@ -453,11 +440,11 @@ fun RoomGroupHeaderCard(
 fun iconForRoom(roomName: String): ImageVector {
     val lower = roomName.lowercase()
     return when {
-        "living" in lower -> Icons.Default.Chair
-        "ensuite" in lower || "bath" in lower -> Icons.Default.Bathtub
-        "bed" in lower || "girl" in lower || "boy" in lower || "kid" in lower -> Icons.Default.Bed
-        "kitchen" in lower || "dining" in lower -> Icons.Default.Kitchen
-        "outdoor" in lower || "patio" in lower || "porch" in lower -> Icons.Default.Deck
-        else -> Icons.Default.MeetingRoom
+        "living" in lower -> WeMiIcons.Chair
+        "ensuite" in lower || "bath" in lower -> WeMiIcons.Bathtub
+        "bed" in lower || "girl" in lower || "boy" in lower || "kid" in lower -> WeMiIcons.Bed
+        "kitchen" in lower || "dining" in lower -> WeMiIcons.Kitchen
+        "outdoor" in lower || "patio" in lower || "porch" in lower -> WeMiIcons.Deck
+        else -> WeMiIcons.MeetingRoom
     }
 }

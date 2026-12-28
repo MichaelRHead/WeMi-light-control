@@ -13,13 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Refresh
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -161,7 +155,7 @@ fun HardwareRulesHeaderCard(
                             .heightIn(min = 48.dp)
                             .testTag("add_hardware_rule_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(WeMiIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(text = "New Rule", maxLines = 1, softWrap = false)
                     }
@@ -181,7 +175,7 @@ fun HardwareRulesHeaderCard(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Memory,
+                                imageVector = WeMiIcons.Memory,
                                 contentDescription = null,
                                 tint = WemoGreenDark,
                                 modifier = Modifier.size(18.dp)
@@ -281,7 +275,7 @@ fun HardwareRulesDeviceCard(
                         if (isInspecting) {
                             CircularProgressIndicator(strokeWidth = 2.dp, color = WemoGreenDark, modifier = Modifier.size(14.dp))
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(WeMiIcons.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                         }
                     },
                     colors = AssistChipDefaults.assistChipColors(
@@ -341,7 +335,7 @@ fun HardwareRulesDeviceCard(
                         onClick = onAddRuleForDevice,
                         enabled = !isInspecting,
                         label = { Text("Add Rule", fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
-                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                        leadingIcon = { Icon(WeMiIcons.Add, contentDescription = null, modifier = Modifier.size(15.dp)) },
                         colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = WemoGreenDark, labelColor = WemoGreenDark),
                         modifier = Modifier.testTag("add_device_hardware_rule_${device.id}")
                     )
@@ -357,7 +351,7 @@ fun HardwareRulesDeviceCard(
                                     softWrap = false
                                 )
                             },
-                            leadingIcon = { Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            leadingIcon = { Icon(WeMiIcons.AccessTime, contentDescription = null, modifier = Modifier.size(15.dp)) },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = if (needsClockSync) ClockWarningBg else Color.Transparent,
                                 leadingIconContentColor = if (needsClockSync) ClockWarningText else CapabilityUnsupportedText,
@@ -371,7 +365,7 @@ fun HardwareRulesDeviceCard(
                             onClick = onEditSolarLocation,
                             enabled = !isInspecting,
                             label = { Text("Solar Location", fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
-                            leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            leadingIcon = { Icon(WeMiIcons.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp)) },
                             colors = AssistChipDefaults.assistChipColors(
                                 leadingIconContentColor = CapabilityUnsupportedText,
                                 labelColor = CapabilityUnsupportedText
@@ -384,7 +378,7 @@ fun HardwareRulesDeviceCard(
                             onClick = onOpenBackups,
                             enabled = !isInspecting,
                             label = { Text("Backups ($backupCount)", fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
-                            leadingIcon = { Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            leadingIcon = { Icon(WeMiIcons.History, contentDescription = null, modifier = Modifier.size(15.dp)) },
                             colors = AssistChipDefaults.assistChipColors(leadingIconContentColor = WemoGreenDark, labelColor = WemoGreenDark),
                             modifier = Modifier.testTag("open_backup_restore_${device.id}")
                         )

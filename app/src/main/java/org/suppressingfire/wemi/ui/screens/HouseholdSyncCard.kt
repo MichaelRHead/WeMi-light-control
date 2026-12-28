@@ -14,12 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.UploadFile
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -96,7 +91,7 @@ internal fun HouseholdSyncCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Sync,
+                    imageVector = WeMiIcons.Sync,
                     contentDescription = null,
                     tint = WemoGreenPrimary
                 )
@@ -133,7 +128,7 @@ internal fun HouseholdSyncCard(
                         .testTag("more_send_lan_sync_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        imageVector = WeMiIcons.Send,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -155,7 +150,7 @@ internal fun HouseholdSyncCard(
                         .testTag("more_receive_lan_sync_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Devices,
+                        imageVector = WeMiIcons.Devices,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = WemoGreenDark
@@ -187,7 +182,7 @@ internal fun HouseholdSyncCard(
                         .testTag("more_export_household_json_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Download,
+                        imageVector = WeMiIcons.Download,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = WemoTextPrimary
@@ -213,7 +208,7 @@ internal fun HouseholdSyncCard(
                         .testTag("more_import_household_json_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.UploadFile,
+                        imageVector = WeMiIcons.UploadFile,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = WemoTextPrimary

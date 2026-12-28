@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Router
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,7 +62,7 @@ internal fun MasterSwitchControlCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Bolt,
+                    imageVector = WeMiIcons.Bolt,
                     contentDescription = null,
                     tint = WemoGreenPrimary
                 )
@@ -130,7 +127,7 @@ internal fun LocalUpnpEngineCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Default.Router,
+                    imageVector = WeMiIcons.Router,
                     contentDescription = null,
                     tint = WemoGreenPrimary
                 )
@@ -213,7 +210,7 @@ internal fun LocalUpnpEngineCard(
                             .testTag("restore_screenshot_preset_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Restore,
+                            imageVector = WeMiIcons.Restore,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = WemoTextPrimary
@@ -233,7 +230,7 @@ internal fun LocalUpnpEngineCard(
                     .testTag("more_reset_lan_homes_switches_button")
             ) {
                 Icon(
-                    imageVector = Icons.Default.Restore,
+                    imageVector = WeMiIcons.Restore,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                     tint = DestructiveActionRed

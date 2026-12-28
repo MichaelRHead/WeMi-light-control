@@ -17,8 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreHoriz
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +103,7 @@ fun BottomNavigationBar(
                     onClick = { onSelectTab(BottomTab.MORE) }
                 ) { tint ->
                     Icon(
-                        imageVector = Icons.Default.MoreHoriz,
+                        imageVector = WeMiIcons.MoreHoriz,
                         contentDescription = null,
                         tint = tint,
                         modifier = Modifier.size(30.dp)

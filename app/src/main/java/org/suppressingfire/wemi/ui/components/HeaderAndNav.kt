@@ -22,10 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -270,7 +267,7 @@ fun TopHeader(
                             )
                         ) {
                             Icon(
-                                imageVector = Icons.Default.PowerSettingsNew,
+                                imageVector = WeMiIcons.PowerSettingsNew,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(15.dp)
@@ -358,7 +355,7 @@ fun TopHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = WeMiIcons.Add,
                                 contentDescription = null,
                                 tint = WemoGreenDark,
                                 modifier = Modifier.size(22.dp)
@@ -388,7 +385,7 @@ private fun RefreshActionIcon(isRefreshing: Boolean) {
         null
     }
     Icon(
-        imageVector = Icons.Default.Refresh,
+        imageVector = WeMiIcons.Refresh,
         contentDescription = null,
         tint = Color.White,
         modifier = Modifier

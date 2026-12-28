@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WifiOff
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -185,7 +184,7 @@ fun OfflineStatePill(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.WifiOff,
+                imageVector = WeMiIcons.WifiOff,
                 contentDescription = null,
                 tint = StatusOfflineRed,
                 modifier = Modifier.size(11.dp)

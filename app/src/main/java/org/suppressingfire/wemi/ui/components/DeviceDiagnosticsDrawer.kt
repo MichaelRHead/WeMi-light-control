@@ -13,13 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.NetworkCheck
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.WifiOff
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
@@ -221,7 +215,7 @@ internal fun ExpandedDrawer(
                         label = { Text("Ping RTT", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.NetworkCheck,
+                                imageVector = WeMiIcons.NetworkCheck,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -271,7 +265,7 @@ internal fun ExpandedDrawer(
                             label = { Text("Reconnect", maxLines = 1, softWrap = false) },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Refresh,
+                                    imageVector = WeMiIcons.Refresh,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -294,7 +288,7 @@ internal fun ExpandedDrawer(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Sensors,
+                                    imageVector = WeMiIcons.Sensors,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -316,7 +310,7 @@ internal fun ExpandedDrawer(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
+                                    imageVector = WeMiIcons.AddToHomeScreen,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -335,7 +329,7 @@ internal fun ExpandedDrawer(
                         label = { Text("Configure IP", maxLines = 1, softWrap = false) },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (device.isReachable || isScanning) Icons.Default.Edit else Icons.Default.WifiOff,
+                                imageVector = if (device.isReachable || isScanning) WeMiIcons.Edit else WeMiIcons.WifiOff,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )

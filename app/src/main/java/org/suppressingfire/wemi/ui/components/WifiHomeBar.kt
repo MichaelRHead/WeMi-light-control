@@ -16,13 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddHome
-import androidx.compose.material.icons.filled.Cottage
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.Work
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -120,7 +114,7 @@ fun WifiHomeBar(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Wifi,
+                                imageVector = WeMiIcons.Wifi,
                                 contentDescription = null,
                                 tint = if (scanningCount > 0) StatusScanningBlue else WemoGreenDark,
                                 modifier = Modifier.size(16.dp)
@@ -197,7 +191,7 @@ fun WifiHomeBar(
                         .testTag("reconnect_home_wifi_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Sync,
+                        imageVector = WeMiIcons.Sync,
                         contentDescription = "Reconnect and rediscover switches on this Wi-Fi home",
                         modifier = Modifier.size(14.dp)
                     )
@@ -265,7 +259,7 @@ fun WifiHomeBar(
                     onClick = onOpenAddHomeDialog,
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.AddHome,
+                            imageVector = WeMiIcons.AddHome,
                             contentDescription = "Add Wi-Fi Home Network",
                             modifier = Modifier.size(14.dp)
                         )
@@ -370,8 +364,8 @@ fun AddWifiHomeNetworkDialog(
 
 private fun iconForHomeNetwork(networkKey: String): ImageVector {
     return when (networkKey) {
-        DEFAULT_CABIN_HOME_KEY -> Icons.Default.Cottage
-        DEFAULT_OFFICE_HOME_KEY -> Icons.Default.Work
-        else -> Icons.Default.Home
+        DEFAULT_CABIN_HOME_KEY -> WeMiIcons.Cottage
+        DEFAULT_OFFICE_HOME_KEY -> WeMiIcons.Work
+        else -> WeMiIcons.Home
     }
 }

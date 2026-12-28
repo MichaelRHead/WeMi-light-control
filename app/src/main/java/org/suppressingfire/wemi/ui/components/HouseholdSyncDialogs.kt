@@ -20,10 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tv
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -238,7 +235,7 @@ internal fun HouseholdSyncSendDialog(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Scanning...")
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(WeMiIcons.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Scan")
                         }
@@ -393,7 +390,7 @@ private fun SyncPeerRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
-                imageVector = if (peer.isTv) Icons.Default.Tv else Icons.Default.Devices,
+                imageVector = if (peer.isTv) WeMiIcons.Tv else WeMiIcons.Devices,
                 contentDescription = null,
                 tint = WemoGreenDark,
                 modifier = Modifier.size(20.dp)

@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -210,7 +208,7 @@ internal fun ProvisionWifiTargetSection(
                     .testTag("toggle_provision_password_visibility")
             ) {
                 Icon(
-                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    imageVector = if (passwordVisible) WeMiIcons.VisibilityOff else WeMiIcons.Visibility,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password"
                 )
             }

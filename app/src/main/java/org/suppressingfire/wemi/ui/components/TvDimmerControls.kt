@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Tune
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -138,7 +135,7 @@ internal fun TvDeviceCardDimmerStrip(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TvDimmerStepCircleButton(
-                    icon = Icons.Default.Remove,
+                    icon = WeMiIcons.Remove,
                     contentDescription = "Decrease brightness",
                     tint = if (isFocused) TvDimmerGold else Color.White,
                     testTag = "tv_card_dim_minus_${device.id}",
@@ -168,7 +165,7 @@ internal fun TvDeviceCardDimmerStrip(
                 )
 
                 TvDimmerStepCircleButton(
-                    icon = Icons.Default.Add,
+                    icon = WeMiIcons.Add,
                     contentDescription = "Increase brightness",
                     tint = if (isFocused) TvDimmerGold else Color.White,
                     testTag = "tv_card_dim_plus_${device.id}",
@@ -199,7 +196,7 @@ internal fun TvDeviceCardDimmerStrip(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Tune,
+                        imageVector = WeMiIcons.Tune,
                         contentDescription = null,
                         tint = TvTextSecondary,
                         modifier = Modifier.size(11.dp)

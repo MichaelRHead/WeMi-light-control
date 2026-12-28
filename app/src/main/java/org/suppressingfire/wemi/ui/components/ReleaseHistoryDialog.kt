@@ -19,9 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -116,7 +114,7 @@ fun ReleaseHistoryDialog(
                                     .background(Color.White.copy(alpha = 0.18f), CircleShape)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.History,
+                                    imageVector = WeMiIcons.History,
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
@@ -168,7 +166,7 @@ fun ReleaseHistoryDialog(
                                 .testTag("close_release_history_icon_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Close,
+                                imageVector = WeMiIcons.Close,
                                 contentDescription = closeText,
                                 tint = Color.White
                             )

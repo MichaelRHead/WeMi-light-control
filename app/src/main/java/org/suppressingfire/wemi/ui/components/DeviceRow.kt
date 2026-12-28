@@ -19,13 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -251,9 +245,9 @@ fun DeviceRow(
                                 )
                                 Icon(
                                     imageVector = if (isExpanded) {
-                                        Icons.Default.KeyboardArrowUp
+                                        WeMiIcons.KeyboardArrowUp
                                     } else {
-                                        Icons.Default.KeyboardArrowDown
+                                        WeMiIcons.KeyboardArrowDown
                                     },
                                     contentDescription = stringResource(
                                         R.string.content_desc_expand_dimmer,
@@ -311,7 +305,7 @@ fun DeviceRow(
                                 .testTag("move_up_${device.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ArrowUpward,
+                                imageVector = WeMiIcons.ArrowUpward,
                                 contentDescription = "Move ${device.name} up",
                                 tint = WemoTextSecondary,
                                 modifier = Modifier.size(20.dp)
@@ -324,7 +318,7 @@ fun DeviceRow(
                                 .testTag("move_down_${device.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ArrowDownward,
+                                imageVector = WeMiIcons.ArrowDownward,
                                 contentDescription = "Move ${device.name} down",
                                 tint = WemoTextSecondary,
                                 modifier = Modifier.size(20.dp)
@@ -337,7 +331,7 @@ fun DeviceRow(
                                 .testTag("edit_device_${device.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Edit,
+                                imageVector = WeMiIcons.Edit,
                                 contentDescription = "Configure ${device.name}",
                                 tint = WemoGreenDark
                             )
@@ -349,7 +343,7 @@ fun DeviceRow(
                                 .testTag("delete_device_${device.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.DeleteOutline,
+                                imageVector = WeMiIcons.DeleteOutline,
                                 contentDescription = "Delete ${device.name}",
                                 tint = StatusOfflineRed
                             )

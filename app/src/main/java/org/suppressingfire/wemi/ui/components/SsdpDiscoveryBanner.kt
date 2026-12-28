@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.WifiFind
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,7 +91,7 @@ fun SsdpDiscoveryBanner(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Default.Radar,
+                                imageVector = WeMiIcons.Radar,
                                 contentDescription = null,
                                 tint = WemoGreenDark,
                                 modifier = Modifier.size(18.dp)
@@ -141,7 +139,7 @@ fun SsdpDiscoveryBanner(
                     .testTag("open_ssdp_scanner_button")
             ) {
                 Icon(
-                    imageVector = Icons.Default.WifiFind,
+                    imageVector = WeMiIcons.WifiFind,
                     contentDescription = null,
                     modifier = Modifier.size(15.dp)
                 )

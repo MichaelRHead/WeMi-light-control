@@ -15,10 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.WifiOff
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -353,9 +350,9 @@ internal fun TvDeviceCard(
                                 } else {
                                     Icon(
                                         imageVector = when {
-                                            !device.isReachable -> Icons.Default.WifiOff
-                                            type == DeviceType.MOTION_SENSOR -> Icons.Default.Sensors
-                                            else -> Icons.Default.PowerSettingsNew
+                                            !device.isReachable -> WeMiIcons.WifiOff
+                                            type == DeviceType.MOTION_SENSOR -> WeMiIcons.Sensors
+                                            else -> WeMiIcons.PowerSettingsNew
                                         },
                                         contentDescription = when {
                                             !device.isReachable -> "Reconnect ${device.name}"

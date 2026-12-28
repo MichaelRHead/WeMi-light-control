@@ -1,8 +1,7 @@
 package org.suppressingfire.wemi
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bathtub
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import java.net.InetAddress
@@ -431,7 +430,7 @@ class DiscoveryAndGroupingIntegrationTest {
             listOf("Front Street Light", "Holiday Motion").forEach {
                 assertFalse(it, org.suppressingfire.wemi.data.isHolidayLightDevice(DeviceEntity(name = it)))
             }
-            assertEquals(Icons.Default.Bathtub, org.suppressingfire.wemi.ui.components.iconForRoom("Kids Bath"))
+            assertEquals(WeMiIcons.Bathtub, org.suppressingfire.wemi.ui.components.iconForRoom("Kids Bath"))
 
             // 2. Non-loopback blank-serial port hop upgrades in place without duplicating
             val dao = database.switchDao()

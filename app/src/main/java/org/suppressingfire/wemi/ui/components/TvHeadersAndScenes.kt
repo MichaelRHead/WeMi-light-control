@@ -14,13 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.Park
-import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tv
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -213,7 +207,7 @@ private fun TvBrandAndCountBadges(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         ) {
-            Icon(Icons.Default.Tv, contentDescription = "Android TV Mode", tint = TvCyanFocusBorder, modifier = Modifier.size(16.dp))
+            Icon(WeMiIcons.Tv, contentDescription = "Android TV Mode", tint = TvCyanFocusBorder, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "wemi TV",
@@ -259,7 +253,7 @@ private fun TvTopRightActionChips(
 ) {
     TvSceneChip(
         title = "Movie 20%",
-        icon = Icons.Default.Movie,
+        icon = WeMiIcons.Movie,
         focusRequester = topActionFocusRequesters.getOrNull(0),
         onFocusGained = { onSelectTopActionFocus(0) },
         onNavigateLeft = { true },
@@ -271,7 +265,7 @@ private fun TvTopRightActionChips(
     if (showHolidayScene) {
         TvSceneChip(
             title = "Holiday ON",
-            icon = Icons.Default.Park,
+            icon = WeMiIcons.Park,
             focusRequester = topActionFocusRequesters.getOrNull(1),
             onFocusGained = { onSelectTopActionFocus(1) },
             onNavigateLeft = { onNavigateTopActionHorizontal(0) },
@@ -283,7 +277,7 @@ private fun TvTopRightActionChips(
     }
     TvSceneChip(
         title = "All OFF",
-        icon = Icons.Default.Bedtime,
+        icon = WeMiIcons.Bedtime,
         focusRequester = topActionFocusRequesters.getOrNull(2),
         onFocusGained = { onSelectTopActionFocus(2) },
         onNavigateLeft = { onNavigateTopActionHorizontal(if (showHolidayScene) 1 else 0) },
@@ -295,7 +289,7 @@ private fun TvTopRightActionChips(
 
     TvSceneChip(
         title = if (isRefreshing) "Scanning..." else "Rescan",
-        icon = Icons.Default.Radar,
+        icon = WeMiIcons.Radar,
         iconContentDescription = "Rescan LAN Switches",
         focusRequester = topActionFocusRequesters.getOrNull(3),
         onFocusGained = { onSelectTopActionFocus(3) },
@@ -314,7 +308,7 @@ private fun TvTopRightActionChips(
 
     TvSceneChip(
         title = "Sync",
-        icon = Icons.Default.Sync,
+        icon = WeMiIcons.Sync,
         iconContentDescription = "Pair and Sync from Phone",
         focusRequester = topActionFocusRequesters.getOrNull(4),
         onFocusGained = { onSelectTopActionFocus(4) },

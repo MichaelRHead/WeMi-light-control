@@ -30,12 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.MeetingRoom
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -228,7 +223,7 @@ internal fun WidgetConfigureScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
+                        imageVector = WeMiIcons.AddToHomeScreen,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(24.dp)
@@ -256,7 +251,7 @@ internal fun WidgetConfigureScreen(
                             .testTag("widget_config_cancel_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = WeMiIcons.Close,
                             contentDescription = stringResource(R.string.action_cancel),
                             tint = Color.White
                         )
@@ -288,7 +283,7 @@ internal fun WidgetConfigureScreen(
                         onClick = { selectedTab = WidgetTargetType.ROOM },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.MeetingRoom,
+                                imageVector = WeMiIcons.MeetingRoom,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -315,7 +310,7 @@ internal fun WidgetConfigureScreen(
                         onClick = { selectedTab = WidgetTargetType.DEVICE },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.Lightbulb,
+                                imageVector = WeMiIcons.Lightbulb,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -352,7 +347,7 @@ internal fun WidgetConfigureScreen(
                                 onClick = { selectedHomeKey = home.networkKey },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.Home,
+                                        imageVector = WeMiIcons.Home,
                                         contentDescription = null,
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -447,7 +442,7 @@ internal fun WidgetConfigureScreen(
                                     isOn = device.isReachable && device.isOn,
                                     isReachable = device.isReachable,
                                     stateLabel = stateLabel,
-                                    leadingIcon = Icons.Default.Lightbulb,
+                                    leadingIcon = WeMiIcons.Lightbulb,
                                     testTag = "widget_config_device_${device.id}",
                                     onClick = { onSelectDevice(device) }
                                 )

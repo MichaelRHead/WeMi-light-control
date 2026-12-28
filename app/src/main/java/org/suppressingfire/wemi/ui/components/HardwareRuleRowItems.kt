@@ -15,18 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TouchApp
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
@@ -169,7 +158,7 @@ internal fun HardwareRuleSummaryRow(
                             modifier = Modifier.testTag("edit_hardware_rule_${deviceId}_${rule.ruleId}")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Edit,
+                                imageVector = WeMiIcons.Edit,
                                 contentDescription = "Edit ${rule.name}",
                                 tint = if (controlsEnabled) WemoGreenDark else WemoTextSecondary.copy(alpha = 0.38f),
                                 modifier = Modifier.size(19.dp)
@@ -182,7 +171,7 @@ internal fun HardwareRuleSummaryRow(
                         modifier = Modifier.testTag("delete_hardware_rule_${deviceId}_${rule.ruleId}")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.DeleteOutline,
+                            imageVector = WeMiIcons.DeleteOutline,
                             contentDescription = "Delete ${rule.name}",
                             tint = if (canMutateRule) WemoTextSecondary else WemoTextSecondary.copy(alpha = 0.38f),
                             modifier = Modifier.size(19.dp)
@@ -291,7 +280,7 @@ internal fun ExpandedDrawerHardwareRulesSection(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Default.Memory,
+                            imageVector = WeMiIcons.Memory,
                             contentDescription = null,
                             modifier = Modifier.size(15.dp)
                         )
@@ -313,7 +302,7 @@ internal fun ExpandedDrawerHardwareRulesSection(
                             enabled = !isInspecting,
                             label = { Text("Add Rule", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                             leadingIcon = {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(WeMiIcons.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                             },
                             colors = AssistChipDefaults.assistChipColors(
                                 leadingIconContentColor = WemoGreenDark,
@@ -328,7 +317,7 @@ internal fun ExpandedDrawerHardwareRulesSection(
                             enabled = !isInspecting,
                             label = { Text("Sync Clock", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                             leadingIcon = {
-                                Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(WeMiIcons.AccessTime, contentDescription = null, modifier = Modifier.size(14.dp))
                             },
                             colors = AssistChipDefaults.assistChipColors(
                                 containerColor = Color(0xFFFEF3C7),
@@ -344,7 +333,7 @@ internal fun ExpandedDrawerHardwareRulesSection(
                             label = { Text("Manage Rules", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    imageVector = WeMiIcons.OpenInNew,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -473,9 +462,9 @@ internal fun HardwareRuleBadgePill(
 }
 
 internal fun iconForHardwareRuleType(type: HardwareRuleType): ImageVector = when (type) {
-    HardwareRuleType.LONG_PRESS -> Icons.Default.TouchApp
-    HardwareRuleType.COUNTDOWN_TIMER -> Icons.Default.Timer
-    HardwareRuleType.AWAY_MODE -> Icons.AutoMirrored.Filled.DirectionsWalk
-    HardwareRuleType.SENSOR_TRIGGER, HardwareRuleType.MAKER_SENSOR -> Icons.Default.Sensors
-    else -> Icons.Default.Schedule
+    HardwareRuleType.LONG_PRESS -> WeMiIcons.TouchApp
+    HardwareRuleType.COUNTDOWN_TIMER -> WeMiIcons.Timer
+    HardwareRuleType.AWAY_MODE -> WeMiIcons.DirectionsWalk
+    HardwareRuleType.SENSOR_TRIGGER, HardwareRuleType.MAKER_SENSOR -> WeMiIcons.Sensors
+    else -> WeMiIcons.Schedule
 }

@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Tune
+import org.suppressingfire.wemi.ui.icons.WeMiIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -344,7 +342,7 @@ internal fun TvFocusedStatusPill(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.PowerSettingsNew,
+                imageVector = WeMiIcons.PowerSettingsNew,
                 contentDescription = null,
                 tint = if (isDimmingFocused) TvDeepBackground else TvCyanFocusBorder,
                 modifier = Modifier.size(14.dp)
@@ -394,7 +392,7 @@ internal fun TvDimmerModeChip(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.Tune,
+                imageVector = WeMiIcons.Tune,
                 contentDescription = "Toggle Dimmer Adjust Mode",
                 tint = if (isDimmingFocused) TvDeepBackground else TvDimmerGold,
                 modifier = Modifier.size(13.dp)
