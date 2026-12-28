@@ -144,7 +144,12 @@ internal class HouseholdSyncCoordinator(
                     autoReconnectOnArrival = incoming.autoReconnectOnArrival,
                     sortOrder = incoming.sortOrder
                 )
-                homesToUpdate.add(updated)
+                val pendingInsertIdx = homesToInsert.indexOfFirst { it.networkKey == updated.networkKey }
+                if (pendingInsertIdx >= 0) {
+                    homesToInsert[pendingInsertIdx] = updated
+                } else {
+                    homesToUpdate.add(updated)
+                }
                 val idx = existingHomes.indexOfFirst { it.networkKey == matched.networkKey }
                 if (idx >= 0) existingHomes[idx] = updated
                 importedKeyToLocalKey[incoming.networkKey] = updated.networkKey

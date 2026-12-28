@@ -89,6 +89,7 @@ class HouseholdSyncLanServer(
     private val authLock = Any()
     private val pendingChallenges = LinkedHashMap<String, HouseholdSyncPake.ServerChallenge>()
     private var helloChallengesIssued = 0
+    private var inFlightPushAttempts = 0
     private var sessionEpoch = 0L
 
     @Volatile private var isClosed: Boolean = false
@@ -153,6 +154,7 @@ class HouseholdSyncLanServer(
             sessionEpoch++
             pendingChallenges.clear()
             helloChallengesIssued = 0
+            inFlightPushAttempts = 0
             activePairingCode = pin
             activeExpiresAtMs = expiresAt
             payloadAccepted.set(false)
@@ -247,6 +249,7 @@ class HouseholdSyncLanServer(
             activeExpiresAtMs = 0L
             pendingChallenges.clear()
             helloChallengesIssued = 0
+            inFlightPushAttempts = 0
         }
         activeSession = null
         expiryJob?.cancel()
@@ -391,28 +394,31 @@ class HouseholdSyncLanServer(
         var shouldLockOut = false
         var burnedChallenge: HouseholdSyncPake.ServerChallenge? = null
         var reservedEpoch = -1L
+        var reservedAttempt = false
+        fun lockOutUnderLock(): Pair<String, String> {
+            shouldLockOut = isRunning.compareAndSet(true, false)
+            sessionEpoch++
+            inFlightPushAttempts = 0
+            pendingChallenges.clear()
+            return "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
+        }
         val preAuthError: Pair<String, String>? = synchronized(authLock) {
             when {
                 payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
                 !isRunning.get() || activePairingCode.length != 6 || System.currentTimeMillis() >= activeExpiresAtMs ->
                     "410 Gone" to """{"ok":false,"error":"session_closed"}"""
-                failedAuthAttempts.get() >= MAX_FAILED_AUTH_ATTEMPTS ->
+                failedAuthAttempts.get() + inFlightPushAttempts >= MAX_FAILED_AUTH_ATTEMPTS ->
                     "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
                 else -> {
-                    // Single-use nonce: burn immediately under authLock before unlocked decryption.
                     val challenge = pendingChallenges.remove(parsedPush.nonceB64)
                     if (challenge == null) {
-                        val failures = failedAuthAttempts.incrementAndGet()
-                        if (failures >= MAX_FAILED_AUTH_ATTEMPTS) {
-                            isRunning.set(false)
-                            shouldLockOut = true
-                            "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
-                        } else {
-                            "401 Unauthorized" to """{"ok":false,"error":"invalid_handshake"}"""
-                        }
+                        if (failedAuthAttempts.incrementAndGet() >= MAX_FAILED_AUTH_ATTEMPTS) lockOutUnderLock()
+                        else "401 Unauthorized" to """{"ok":false,"error":"invalid_handshake"}"""
                     } else {
                         burnedChallenge = challenge
                         reservedEpoch = sessionEpoch
+                        inFlightPushAttempts++
+                        reservedAttempt = true
                         null
                     }
                 }
@@ -422,52 +428,54 @@ class HouseholdSyncLanServer(
         val (status, body) = if (preAuthError != null) {
             preAuthError
         } else {
-            val decryptedOutcome = try {
-                val (senderLabel, plaintextJson) = HouseholdSyncPake.decryptPushV2(parsedPush, burnedChallenge!!)
-                val bundle = HouseholdSyncCodec.decodeFromJson(
-                    plaintextJson,
-                    allowLoopback = allowLoopbackForTests
-                )
-                Result.success(senderLabel to bundle)
-            } catch (e: SecurityException) {
-                Result.failure(e)
-            } catch (e: IllegalArgumentException) {
-                Result.failure(e)
-            }
-
-            synchronized(authLock) {
-                if (sessionEpoch != reservedEpoch) {
-                    "410 Gone" to """{"ok":false,"error":"session_closed"}"""
-                } else if (decryptedOutcome.isSuccess) {
-                    val (senderLabel, bundle) = decryptedOutcome.getOrThrow()
-                    when {
-                        payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
-                        !isRunning.get() || System.currentTimeMillis() >= activeExpiresAtMs ->
-                            "410 Gone" to """{"ok":false,"error":"session_closed"}"""
-                        else -> {
-                            payloadAccepted.set(true)
-                            isRunning.set(false)
-                            acceptedPayload = ReceivedHouseholdSync(
-                                sourceIp = sourceIp,
-                                senderLabel = bundle.sourceDeviceLabel.ifBlank { senderLabel },
-                                bundle = bundle
-                            )
-                            "200 OK" to """{"ok":true,"homes":${bundle.homes.size},"devices":${bundle.devices.size}}"""
-                        }
+            try {
+                val decryptedOutcome = try {
+                    val (senderLabel, plaintextJson) = HouseholdSyncPake.decryptPushV2(parsedPush, burnedChallenge!!)
+                    val bundle = HouseholdSyncCodec.decodeFromJson(plaintextJson, allowLoopback = allowLoopbackForTests)
+                    Result.success(senderLabel to bundle)
+                } catch (e: SecurityException) {
+                    Result.failure(e)
+                } catch (e: IllegalArgumentException) {
+                    Result.failure(e)
+                }
+                synchronized(authLock) {
+                    if (reservedAttempt && sessionEpoch == reservedEpoch && inFlightPushAttempts > 0) {
+                        inFlightPushAttempts--
                     }
-                } else {
-                    when (decryptedOutcome.exceptionOrNull()) {
-                        is SecurityException -> {
-                            val failures = failedAuthAttempts.incrementAndGet()
-                            if (failures >= MAX_FAILED_AUTH_ATTEMPTS) {
+                    reservedAttempt = false
+                    if (sessionEpoch != reservedEpoch) {
+                        "410 Gone" to """{"ok":false,"error":"session_closed"}"""
+                    } else if (decryptedOutcome.isSuccess) {
+                        val (senderLabel, bundle) = decryptedOutcome.getOrThrow()
+                        when {
+                            payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
+                            !isRunning.get() || System.currentTimeMillis() >= activeExpiresAtMs ->
+                                "410 Gone" to """{"ok":false,"error":"session_closed"}"""
+                            else -> {
+                                payloadAccepted.set(true)
                                 isRunning.set(false)
-                                shouldLockOut = true
-                                "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
-                            } else {
-                                "401 Unauthorized" to """{"ok":false,"error":"invalid_code"}"""
+                                sessionEpoch++
+                                inFlightPushAttempts = 0
+                                pendingChallenges.clear()
+                                acceptedPayload = ReceivedHouseholdSync(
+                                    sourceIp = sourceIp,
+                                    senderLabel = bundle.sourceDeviceLabel.ifBlank { senderLabel },
+                                    bundle = bundle
+                                )
+                                "200 OK" to """{"ok":true,"homes":${bundle.homes.size},"devices":${bundle.devices.size}}"""
                             }
                         }
-                        else -> "400 Bad Request" to """{"ok":false,"error":"invalid_household_json"}"""
+                    } else if (decryptedOutcome.exceptionOrNull() is SecurityException) {
+                        if (failedAuthAttempts.incrementAndGet() >= MAX_FAILED_AUTH_ATTEMPTS) lockOutUnderLock()
+                        else "401 Unauthorized" to """{"ok":false,"error":"invalid_code"}"""
+                    } else {
+                        "400 Bad Request" to """{"ok":false,"error":"invalid_household_json"}"""
+                    }
+                }
+            } finally {
+                if (reservedAttempt) {
+                    synchronized(authLock) {
+                        if (sessionEpoch == reservedEpoch && inFlightPushAttempts > 0) inFlightPushAttempts--
                     }
                 }
             }

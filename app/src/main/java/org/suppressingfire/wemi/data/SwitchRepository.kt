@@ -245,9 +245,9 @@ class SwitchRepository(
     ) {
         resetRuntimeDeviceState()
         prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, true) }
+        _isDemoShowroomMode.value = true
         dao.replaceAllHomesAndDevices(defaultHomeNetworks(), defaultClassicDevices())
         onActiveKeyResolved?.invoke(DEFAULT_MAIN_HOME_KEY)
-        _isDemoShowroomMode.value = true
     }
 
     fun detectCurrentLanIp(): String = networkClient.resolveLocalIpv4Address()

@@ -47,7 +47,7 @@ import org.suppressingfire.wemi.widget.WidgetTargetType
  * cancellation rollback, and backup/widget safety invariants.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class ReliabilityAndEdgeCaseTest {
 
     @get:Rule
@@ -289,5 +289,183 @@ class ReliabilityAndEdgeCaseTest {
         coordinator.clearRuntimeState()
         assertTrue(coordinator.hardwareRulesByDeviceId.value.isEmpty())
         assertFalse(coordinator.isScanningAll.value)
+    }
+
+    @Test
+    fun householdSyncMergePersistsUpdatedMetadataWhenIncomingHomesShareNewSubnet() = runBlocking {
+        val dao = db.switchDao()
+        val coordinator = org.suppressingfire.wemi.data.HouseholdSyncCoordinator(
+            dao = dao,
+            seedAndModeMutex = kotlinx.coroutines.sync.Mutex(),
+            isDemoShowroomMode = { false },
+            detectLocalLanIp = { "192.168.1.10" },
+            onExitDemoModeForImport = {},
+            onResetRuntimeState = {},
+            appendLog = {},
+            nowFormatted = { "12:00:00 PM" }
+        )
+        val bundle = org.suppressingfire.wemi.network.HouseholdSyncBundle(
+            exportedAtEpochMs = 1_700_000_000_000L,
+            sourceDeviceLabel = "Pixel",
+            homes = listOf(
+                org.suppressingfire.wemi.network.SyncedHomeProfile(
+                    networkKey = "home_subnet_a",
+                    homeName = "Initial Name",
+                    ssidLabel = "Local LAN",
+                    subnetPrefix = "192.168.42.",
+                    gatewayIp = "",
+                    autoReconnectOnArrival = false,
+                    sortOrder = 0
+                ),
+                org.suppressingfire.wemi.network.SyncedHomeProfile(
+                    networkKey = "home_subnet_b",
+                    homeName = "Merged Cabin Name",
+                    ssidLabel = "CabinWiFi",
+                    subnetPrefix = "192.168.42.",
+                    gatewayIp = "192.168.42.1",
+                    autoReconnectOnArrival = true,
+                    sortOrder = 1
+                )
+            ),
+            devices = emptyList()
+        )
+        val summary = coordinator.importHouseholdBundle(bundle, org.suppressingfire.wemi.network.HouseholdImportMode.MERGE)
+        val homes = dao.getAllHomeNetworksSnapshot()
+        assertEquals(1, summary.homesAdded)
+        assertEquals(1, homes.size)
+        assertEquals("home_subnet_a", homes.single().networkKey)
+        assertEquals("Merged Cabin Name", homes.single().homeName)
+        assertEquals("CabinWiFi", homes.single().ssidLabel)
+        assertEquals("192.168.42.1", homes.single().gatewayIp)
+    }
+
+    @Test
+    fun hardwareRulesWriteEngineRejectsMaliciousSqliteViewBeforeMutation() = runBlocking {
+        val workDir = java.io.File(context.cacheDir, "rules_malicious_view_test").apply { mkdirs() }
+        val backupDir = java.io.File(context.noBackupFilesDir, "rules_malicious_view_backups").apply { mkdirs() }
+        val maliciousDb = java.io.File(workDir, "malicious.db")
+        try {
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(maliciousDb, null).use { sdb ->
+                sdb.execSQL("CREATE TABLE RULES (RuleID INTEGER PRIMARY KEY, Name TEXT, Type TEXT, State TEXT)")
+                sdb.execSQL("CREATE VIEW EVIL_VIEW AS SELECT 1")
+            }
+            val zipBytes = org.suppressingfire.wemi.network.HardwareRulesDbCodec.packFileToZipBytes(maliciousDb)
+            FakeHardwareRulesServer(initialRulesZipBytes = zipBytes).use { server ->
+                val device = DeviceEntity(
+                    id = 42,
+                    name = "Malicious Switch",
+                    roomName = "Lab",
+                    ipAddress = "127.0.0.1",
+                    port = server.port,
+                    udn = server.udn,
+                    serialNumber = server.serialNumber,
+                    firmwareVersion = "WeMo_WW_2.00.11532.PVT-OWRT-LS",
+                    isReachable = true
+                )
+                val httpClient = LanHttpClient(allowLoopbackForTests = true)
+                val probe = org.suppressingfire.wemi.network.RulesCapabilityProbeResult(
+                    capability = HardwareRulesCapability.VERIFIED_SUPPORTED,
+                    resolvedPort = server.port,
+                    scpdActions = setOf("FetchRules", "StoreRules"),
+                    fetchRulesResponse = org.suppressingfire.wemi.network.FetchRulesSoapResponse(3, "/rules.db", ""),
+                    reason = "ok",
+                    logEntry = org.suppressingfire.wemi.data.SoapLogEntry(
+                        timestamp = "12:00:00",
+                        deviceName = device.name,
+                        endpoint = "http://127.0.0.1:${server.port}/upnp/control/rules1",
+                        soapAction = "rules1#FetchRules",
+                        statusText = "200 OK",
+                        xmlSnippet = "",
+                        isLiveLanSuccess = true
+                    )
+                )
+                var mutateCalled = false
+                val outcome = org.suppressingfire.wemi.network.HardwareRulesWriteEngine.executeMutateAndStoreRulesDb(
+                    httpClient = httpClient,
+                    storeHttpClient = httpClient,
+                    device = device,
+                    probe = probe,
+                    workDir = workDir,
+                    backupRootDir = backupDir,
+                    autoSyncClockIfNeeded = false,
+                    nowUtcMillisProvider = { 1_700_000_000_000L },
+                    timeZone = java.util.TimeZone.getTimeZone("UTC"),
+                    mutateDb = { mutateCalled = true }
+                )
+                assertFalse("Mutation must fail closed on malicious VIEW", outcome.storeResult.success)
+                assertFalse("mutateDb must not run on unvalidated malicious SQLite DB", mutateCalled)
+            }
+        } finally {
+            workDir.deleteRecursively()
+            backupDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun householdSyncServerCapsConcurrentAttemptsAtFiveAndFiresSingleLockout() = runBlocking {
+        val server = org.suppressingfire.wemi.network.HouseholdSyncLanServer(
+            localIpProvider = { "127.0.0.1" },
+            preferredListenPort = 0,
+            discoveryUdpPort = 0,
+            allowLoopbackForTests = true
+        )
+        val lockouts = java.util.concurrent.atomic.AtomicInteger(0)
+        try {
+            val session = server.startSession(
+                deviceLabel = "TV",
+                isTv = true,
+                onPayloadReceived = {},
+                onSessionExpired = {},
+                onSessionLockedOut = { lockouts.incrementAndGet() }
+            )!!
+            val wrongCode = if (session.pairingCode == "000000") "999999" else "000000"
+            val client = org.suppressingfire.wemi.network.HouseholdSyncLanClient(allowLoopbackForTests = true)
+            val bundle = org.suppressingfire.wemi.network.HouseholdSyncBundle(
+                exportedAtEpochMs = 1_700_000_000_000L,
+                sourceDeviceLabel = "Phone",
+                homes = emptyList(),
+                devices = emptyList()
+            )
+            // 4 sequential wrong-PIN pushes bring failedAuthAttempts to 4 (one below lockout).
+            repeat(4) {
+                val res = client.pushHouseholdBundle(
+                    targetIp = session.ipAddress,
+                    targetPort = session.port,
+                    pairingCode = wrongCode,
+                    bundle = bundle,
+                    senderLabel = "Phone"
+                )
+                assertFalse("Wrong-PIN attempt must fail", res.success)
+            }
+            // 4 concurrent wrong-PIN pushes (within Semaphore(4)) race for the single 5th slot.
+            val burst = (1..4).map {
+                async(Dispatchers.IO) {
+                    client.pushHouseholdBundle(
+                        targetIp = session.ipAddress,
+                        targetPort = session.port,
+                        pairingCode = wrongCode,
+                        bundle = bundle,
+                        senderLabel = "Phone"
+                    )
+                }
+            }.map { it.await() }
+            assertTrue("All concurrent post-4th wrong-PIN pushes must fail", burst.all { !it.success })
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (lockouts.get() == 0 && System.currentTimeMillis() < deadline) {
+                delay(15)
+            }
+            delay(50)
+            assertEquals("Lockout callback must fire exactly once", 1, lockouts.get())
+            val afterLockout = client.pushHouseholdBundle(
+                targetIp = session.ipAddress,
+                targetPort = session.port,
+                pairingCode = session.pairingCode,
+                bundle = bundle,
+                senderLabel = "Phone"
+            )
+            assertFalse("Valid PIN must be rejected once session is locked out", afterLockout.success)
+        } finally {
+            server.close()
+        }
     }
 }

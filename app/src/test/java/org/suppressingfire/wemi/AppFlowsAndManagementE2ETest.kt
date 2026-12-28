@@ -2,6 +2,7 @@ package org.suppressingfire.wemi
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -351,7 +352,13 @@ class AppFlowsAndManagementE2ETest {
                     // 3. Toggle Demo Showroom Mode ON (14 devices) and back OFF (clean Real LAN Mode)
                     awaitListTag("more_screen_list", "demo_showroom_mode_switch")
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo { runBlocking { dao().getDeviceCount() == 14 } }
+                    composeRule.awaitLoopbackIo {
+                        runBlocking { dao().getDeviceCount() == 14 } &&
+                            runCatching {
+                                composeRule.onNodeWithTag("demo_showroom_mode_switch").assertIsOn()
+                                true
+                            }.getOrDefault(false)
+                    }
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
                     composeRule.awaitLoopbackIo { runBlocking { dao().getDeviceCount() == 0 } }
                 }

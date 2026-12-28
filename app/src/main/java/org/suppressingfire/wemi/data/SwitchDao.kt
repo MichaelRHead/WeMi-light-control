@@ -94,15 +94,9 @@ interface SwitchDao {
         devicesToUpdate: List<DeviceEntity>,
         devicesToInsert: List<DeviceEntity>
     ) {
-        for (home in homesToUpdate) updateHomeNetwork(home)
         if (homesToInsert.isNotEmpty()) insertHomeNetworks(homesToInsert)
+        for (home in homesToUpdate) updateHomeNetwork(home)
         if (devicesToUpdate.isNotEmpty()) updateDevices(devicesToUpdate)
         if (devicesToInsert.isNotEmpty()) insertDevices(devicesToInsert)
-    }
-
-    @Transaction
-    suspend fun swapDeviceSortOrders(first: DeviceEntity, second: DeviceEntity) {
-        updateDevice(first)
-        updateDevice(second)
     }
 }

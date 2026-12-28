@@ -178,9 +178,15 @@ internal object HardwareRulesWriteEngine {
                 }
             }
 
-            val preRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile)
+            val mutatedRuleIds: Set<Int>
             try {
+                val preRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile, zipEntryName, device.udn)
                 mutateDb(workingDbFile)
+                val postRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile, zipEntryName, device.udn)
+                mutatedRuleIds = postRuleFingerprints.entries
+                    .filter { (id, fp) -> preRuleFingerprints[id] != fp }
+                    .map { it.key }
+                    .toSet()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -200,12 +206,6 @@ internal object HardwareRulesWriteEngine {
                     clockSynced, null, logs
                 )
             }
-
-            val postRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile)
-            val mutatedRuleIds = postRuleFingerprints.entries
-                .filter { (id, fp) -> preRuleFingerprints[id] != fp }
-                .map { it.key }
-                .toSet()
             val storeResult = HardwareRulesProtocol.executeStoreValidatedRulesDb(
                 httpClient = httpClient, storeHttpClient = storeHttpClient, device = device,
                 activePort = probe.resolvedPort, sqliteFile = workingDbFile, zipEntryName = zipEntryName,
@@ -327,32 +327,18 @@ internal object HardwareRulesWriteEngine {
         )
     }.getOrNull()
 
-    private fun readRuleFingerprintsSnapshot(sqliteFile: File): Map<Int, String> = runCatching {
-        val db = android.database.sqlite.SQLiteDatabase.openDatabase(
-            sqliteFile.absolutePath, null,
-            android.database.sqlite.SQLiteDatabase.OPEN_READONLY or android.database.sqlite.SQLiteDatabase.NO_LOCALIZED_COLLATORS
-        )
-        db.use { conn ->
-            val map = LinkedHashMap<Int, StringBuilder>()
-            fun appendTable(sql: String) {
-                runCatching {
-                    conn.rawQuery(sql, null).use { c ->
-                        val cols = c.columnCount
-                        while (c.moveToNext()) {
-                            val id = c.getInt(0)
-                            val sb = map.getOrPut(id) { StringBuilder() }
-                            for (i in 1 until cols) sb.append(c.getString(i).orEmpty()).append('|')
-                            sb.append(';')
-                        }
-                    }
-                }
-            }
-            appendTable("SELECT RuleID, Name, Type, State FROM RULES ORDER BY RuleID")
-            appendTable("SELECT RuleID, DeviceID, DayID, StartTime, RuleDuration, StartAction, EndAction, Value FROM RULEDEVICES ORDER BY RuleID, DeviceID, DayID")
-            appendTable("SELECT RuleID, DeviceID, DeviceIndex FROM TARGETDEVICES ORDER BY RuleID, DeviceIndex")
-            map.mapValues { it.value.toString() }
-        }
-    }.getOrDefault(emptyMap())
+    private fun readRuleFingerprintsSnapshot(
+        sqliteFile: File,
+        zipEntryName: String,
+        inspectedDeviceUdn: String
+    ): Map<Int, List<HardwareRule>> {
+        if (!sqliteFile.exists() || sqliteFile.length() == 0L) return emptyMap()
+        return HardwareRulesDbCodec.parseSqliteFileReadOnly(
+            sqliteFile = sqliteFile,
+            zipEntryName = zipEntryName,
+            inspectedDeviceUdn = inspectedDeviceUdn
+        ).rules.groupBy { it.ruleId }
+    }
 
     private fun failedRestoreOutcome(
         device: DeviceEntity, endpoint: String, currentDbVersion: Int, message: String, logs: MutableList<SoapLogEntry>
