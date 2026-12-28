@@ -204,19 +204,19 @@ class SwitchRepository(
         enabled: Boolean,
         onActiveKeyResolved: ((String) -> Unit)? = null
     ): String = seedAndModeMutex.withLock {
-        prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, enabled) }
         if (enabled) {
             resetToClassicScreenshotPresetLocked(onActiveKeyResolved)
             DEFAULT_MAIN_HOME_KEY
         } else {
             resetRuntimeDeviceState()
-            dao.clearAllHomesAndDevices()
             val localIp = kotlinx.coroutines.withContext(Dispatchers.IO) { detectCurrentLanIp() }
-            val activeKey = discoveryCoordinator.sanitizeAndResolveInitialLanHome(localIp)
+            val initialHome = HomeProfileSanitizer.buildDefaultLanHome(localIp)
+            prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, false) }
             initialSeedDone.value = true
-            onActiveKeyResolved?.invoke(activeKey)
             _isDemoShowroomMode.value = false
-            activeKey
+            onActiveKeyResolved?.invoke(initialHome.networkKey)
+            dao.replaceAllHomesAndDevices(listOf(initialHome), emptyList())
+            initialHome.networkKey
         }
     }
 
@@ -245,9 +245,10 @@ class SwitchRepository(
     ) {
         resetRuntimeDeviceState()
         prefs?.edit { putBoolean(KEY_DEMO_SHOWROOM_MODE, true) }
+        initialSeedDone.value = true
         _isDemoShowroomMode.value = true
-        dao.replaceAllHomesAndDevices(defaultHomeNetworks(), defaultClassicDevices())
         onActiveKeyResolved?.invoke(DEFAULT_MAIN_HOME_KEY)
+        dao.replaceAllHomesAndDevices(defaultHomeNetworks(), defaultClassicDevices())
     }
 
     fun detectCurrentLanIp(): String = networkClient.resolveLocalIpv4Address()
@@ -292,7 +293,9 @@ class SwitchRepository(
     ): Int = discoveryCoordinator.adoptDiscoveredDevices(discoveredList, activeNetworkKey, activeWifiSsid)
 
     suspend fun resolveOrCreateHomeForSubnet(subnetPrefix: String, gatewayIp: String = "$subnetPrefix.1"): HomeNetworkEntity? =
-        discoveryCoordinator.resolveOrCreateHomeForSubnet(subnetPrefix, gatewayIp)
+        seedAndModeMutex.withLock {
+            discoveryCoordinator.resolveOrCreateHomeForSubnet(subnetPrefix, gatewayIp)
+        }
 
     suspend fun saveOrUpdateHomeNetwork(existingKey: String?, homeName: String, ssidLabel: String, subnetPrefix: String): HomeNetworkEntity =
         crudCoordinator.saveOrUpdateHomeNetwork(existingKey, homeName, ssidLabel, subnetPrefix)

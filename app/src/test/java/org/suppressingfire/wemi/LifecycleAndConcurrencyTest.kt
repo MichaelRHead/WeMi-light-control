@@ -454,6 +454,31 @@ class LifecycleAndConcurrencyTest {
                 withTimeout(8000L) { while (homeController.isReconnectingHome.value) delay(25L) }
                 assertEquals("home_beta", homeController.activeNetworkKey.value)
                 assertFalse(homeController.isReconnectingHome.value)
+
+                // Rapid back-to-back Demo <-> Real LAN toggles serialize cleanly and settle on final mode
+                homeController.toggleDemoShowroomMode(true) {}
+                homeController.toggleDemoShowroomMode(false) {}
+                homeController.toggleDemoShowroomMode(true) {}
+                homeController.toggleDemoShowroomMode(false) {}
+                withTimeout(8000L) {
+                    while (
+                        lanRepo.isDemoShowroomMode.value ||
+                        database.switchDao().getDeviceCount() != 0 ||
+                        homeController.activeNetworkKey.value == DEFAULT_MAIN_HOME_KEY ||
+                        homeController.isReconnectingHome.value
+                    ) delay(25L)
+                }
+                assertEquals(0, database.switchDao().getDeviceCount())
+                assertEquals(1, database.switchDao().getHomeNetworkCount())
+
+                var modeAtOnCallback = false
+                lanRepo.setDemoShowroomMode(true) { modeAtOnCallback = lanRepo.isDemoShowroomMode.value }
+                assertTrue("isDemoShowroomMode must flip true before Room/home-key update", modeAtOnCallback)
+                var modeAtOffCallback = true
+                val finalLanKey = lanRepo.setDemoShowroomMode(false) { modeAtOffCallback = lanRepo.isDemoShowroomMode.value }
+                assertFalse("isDemoShowroomMode must flip false before Room/home-key update", modeAtOffCallback)
+                assertTrue(finalLanKey != DEFAULT_MAIN_HOME_KEY)
+                assertEquals(emptyList<DeviceEntity>(), lanRepo.allDevices.first())
             } finally {
                 controllerScope.cancel()
                 lanRepo.close()

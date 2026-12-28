@@ -334,23 +334,13 @@ internal class HomeProfileSanitizer(
             dao.updateDevices(dirtyDevices)
         }
 
-        val activeHome = if (isCgnatLocal) {
+        val activeHome = (if (isCgnatLocal) {
             existingHomes.firstOrNull { LanRuntimeUtils.isPrivateRfc1918Ipv4(it.subnetPrefix) }
                 ?: existingHomes.firstOrNull()
-                ?: HomeNetworkEntity(
-                    networkKey = "wifi_lan_chromeos_default", homeName = "My Home", ssidLabel = "Local LAN",
-                    subnetPrefix = "", gatewayIp = "", lastConnectedTime = "Connected now",
-                    autoReconnectOnArrival = true, sortOrder = 0
-                ).also { dao.insertHomeNetwork(it) }
         } else {
             existingHomes.find { it.subnetPrefix == subnetPrefix }
                 ?: existingHomes.firstOrNull()
-                ?: HomeNetworkEntity(
-                    networkKey = "wifi_lan_${subnetPrefix.replace('.', '_')}", homeName = "My Home",
-                    ssidLabel = "LAN $subnetPrefix.0/24", subnetPrefix = subnetPrefix, gatewayIp = "$subnetPrefix.1",
-                    lastConnectedTime = "Connected now", autoReconnectOnArrival = true, sortOrder = 0
-                ).also { dao.insertHomeNetwork(it) }
-        }
+        }) ?: buildDefaultLanHome(localIp).also { dao.insertHomeNetwork(it) }
         return activeHome.networkKey
     }
 
@@ -487,6 +477,20 @@ internal class HomeProfileSanitizer(
             base.parsedHardwareRulesCapability.isVerified ->
                 Triple(HardwareRulesCapability.UNKNOWN.name, base.hardwareRulesLongPressCapable, "")
             else -> Triple(base.hardwareRulesCapability, base.hardwareRulesLongPressCapable, "")
+        }
+    }
+
+    companion object {
+        internal fun buildDefaultLanHome(localIp: String): HomeNetworkEntity {
+            val isCgnat = LanRuntimeUtils.isCarrierGradeNatIpv4(localIp)
+            val prefix = if (isCgnat) "" else localIp.substringBeforeLast('.', "192.168.1")
+            return HomeNetworkEntity(
+                networkKey = if (isCgnat) "wifi_lan_chromeos_default" else "wifi_lan_${prefix.replace('.', '_')}",
+                homeName = "My Home",
+                ssidLabel = if (isCgnat) "Local LAN" else "LAN $prefix.0/24",
+                subnetPrefix = prefix, gatewayIp = if (isCgnat) "" else "$prefix.1",
+                lastConnectedTime = "Connected now", autoReconnectOnArrival = true, sortOrder = 0
+            )
         }
     }
 }

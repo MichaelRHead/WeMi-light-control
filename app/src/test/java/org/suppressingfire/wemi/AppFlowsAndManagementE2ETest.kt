@@ -2,6 +2,7 @@ package org.suppressingfire.wemi
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -104,6 +105,12 @@ class AppFlowsAndManagementE2ETest {
         val vm = viewModelFor(scenario)
         vm.resetLanHomesSwitchesAndRooms(rediscoverAfterReset = false)
         awaitListTag("devices_list", "empty_devices_state_card")
+        composeRule.awaitLoopbackIo {
+            !vm.isDemoShowroomMode.value &&
+                vm.activeNetworkKey.value != DEFAULT_MAIN_HOME_KEY &&
+                vm.devices.value.isEmpty() &&
+                runBlocking { dao().getDeviceCount() == 0 }
+        }
         return vm
     }
 
@@ -327,7 +334,9 @@ class AppFlowsAndManagementE2ETest {
                         !vm.isRefreshing.value && spotServer.receivedSsdpSearches.size > searchesBeforeRescan
                     }
                     composeRule.onNodeWithTag("sync_all_ssdp_button").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo { runBlocking { dao().getDeviceCount() == 2 } }
+                    composeRule.awaitLoopbackIo {
+                        vm.devices.value.size == 2 && runBlocking { dao().getDeviceCount() == 2 }
+                    }
                     composeRule.onNodeWithTag("close_ssdp_scanner_button").performScrollTo().performClick()
                     composeRule.waitForIdle()
 
@@ -335,10 +344,18 @@ class AppFlowsAndManagementE2ETest {
                     composeRule.onNodeWithTag("nav_tab_more").performClick()
                     awaitListTag("more_screen_list", "all_switches_on_button")
                     composeRule.onNodeWithTag("all_switches_on_button").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo { spotServer.relayStateOn.get() && accentServer.relayStateOn.get() }
+                    composeRule.awaitLoopbackIo {
+                        spotServer.relayStateOn.get() && accentServer.relayStateOn.get() &&
+                            vm.togglingDeviceIds.value.isEmpty() &&
+                            vm.devices.value.count { it.isOn } == 2
+                    }
 
                     composeRule.onNodeWithTag("all_switches_off_button").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo { !spotServer.relayStateOn.get() && !accentServer.relayStateOn.get() }
+                    composeRule.awaitLoopbackIo {
+                        !spotServer.relayStateOn.get() && !accentServer.relayStateOn.get() &&
+                            vm.togglingDeviceIds.value.isEmpty() &&
+                            vm.devices.value.none { it.isOn }
+                    }
 
                     awaitListTag("more_screen_list", "clear_soap_logs_button")
                     composeRule.onNodeWithTag("clear_soap_logs_button").performScrollTo().performClick()
@@ -353,14 +370,23 @@ class AppFlowsAndManagementE2ETest {
                     awaitListTag("more_screen_list", "demo_showroom_mode_switch")
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
                     composeRule.awaitLoopbackIo {
-                        runBlocking { dao().getDeviceCount() == 14 } &&
+                        vm.isDemoShowroomMode.value &&
+                            runBlocking { dao().getDeviceCount() == 14 } &&
                             runCatching {
                                 composeRule.onNodeWithTag("demo_showroom_mode_switch").assertIsOn()
                                 true
                             }.getOrDefault(false)
                     }
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo { runBlocking { dao().getDeviceCount() == 0 } }
+                    composeRule.awaitLoopbackIo {
+                        !vm.isDemoShowroomMode.value &&
+                            vm.devices.value.isEmpty() &&
+                            runBlocking { dao().getDeviceCount() == 0 } &&
+                            runCatching {
+                                composeRule.onNodeWithTag("demo_showroom_mode_switch").assertIsOff()
+                                true
+                            }.getOrDefault(false)
+                    }
                 }
             }
         }

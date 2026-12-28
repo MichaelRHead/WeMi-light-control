@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.suppressingfire.wemi.data.DEFAULT_MAIN_HOME_KEY
 import org.suppressingfire.wemi.data.DeviceEntity
@@ -44,6 +45,7 @@ internal class HomeAndRulesUiController(
 
     private val reconnectLock = Any()
     private val verifiedHomeKeys = HashSet<String>()
+    private val modeTransitionSlot = SingleFlightJobSlot()
 
     @Volatile
     private var reconnectJob: Job? = null
@@ -169,10 +171,11 @@ internal class HomeAndRulesUiController(
         cancelActiveReconnect()
         synchronized(reconnectLock) { verifiedHomeKeys.clear() }
         onClearRoomFilterAndSelection()
-        scope.launch {
+        modeTransitionSlot.launch(scope) {
             val freshKey = repository.resetLanHomesSwitchesAndRooms { resolvedKey ->
-                _activeNetworkKey.value = resolvedKey
+                if (isActive) _activeNetworkKey.value = resolvedKey
             }
+            if (!isActive) return@launch
             _activeNetworkKey.value = freshKey
             if (rediscoverAfterReset) {
                 onShowTransientStatus("Reset Wi-Fi Homes, switches & rooms • Scanning local LAN...")
@@ -189,10 +192,11 @@ internal class HomeAndRulesUiController(
     ) {
         cancelActiveReconnect()
         synchronized(reconnectLock) { verifiedHomeKeys.clear() }
-        scope.launch {
+        modeTransitionSlot.launch(scope) {
             val nextKey = repository.setDemoShowroomMode(enabled) { resolvedKey ->
-                _activeNetworkKey.value = resolvedKey
+                if (isActive) _activeNetworkKey.value = resolvedKey
             }
+            if (!isActive) return@launch
             _activeNetworkKey.value = nextKey
             onResetRoomFilter()
             if (enabled) {
@@ -209,8 +213,9 @@ internal class HomeAndRulesUiController(
         cancelActiveReconnect()
         _activeNetworkKey.value = DEFAULT_MAIN_HOME_KEY
         onResetRoomFilter()
-        scope.launch {
+        modeTransitionSlot.launch(scope) {
             repository.resetToClassicScreenshotPreset()
+            if (!isActive) return@launch
             onShowTransientStatus("Restored remembered Wi-Fi Homes and classic devices")
         }
     }

@@ -71,12 +71,6 @@ interface SwitchDao {
     suspend fun deleteAllHomeNetworks()
 
     @Transaction
-    suspend fun clearAllHomesAndDevices() {
-        deleteAllDevices()
-        deleteAllHomeNetworks()
-    }
-
-    @Transaction
     suspend fun replaceAllHomesAndDevices(
         homes: List<HomeNetworkEntity>,
         devices: List<DeviceEntity>

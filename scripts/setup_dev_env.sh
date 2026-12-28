@@ -597,24 +597,31 @@ fi
 
 # Ensure forked Gradle Test JVMs (e.g., Robolectric on a cache miss) inherit proxy & trustStore props,
 # and prefer Google's Maven Central GCS mirror ahead of repo.maven.apache.org ONLY when reachable
-# (some environments deny GCS mirror with HTTP 403 while allowing standard Maven Central).
+# (some environments deny *.storage-download.googleapis.com with HTTP 403 while permitting
+# storage.googleapis.com/maven-central/maven2/ or standard Maven Central).
 GRADLE_INIT_DIR="$GRADLE_DIR/init.d"
 GRADLE_INIT_SCRIPT="$GRADLE_INIT_DIR/00-proxy-and-certs.gradle"
 mkdir -p "$GRADLE_INIT_DIR"
-USE_GCS_MAVEN_MIRROR=0
+GCS_MAVEN_MIRROR_URL=""
 if [ "${WEMI_USE_GCS_MAVEN_MIRROR:-auto}" = "1" ]; then
-  USE_GCS_MAVEN_MIRROR=1
+  GCS_MAVEN_MIRROR_URL="https://maven-central.storage-download.googleapis.com/maven2/"
 elif [ "${WEMI_USE_GCS_MAVEN_MIRROR:-auto}" != "0" ] && command -v curl >/dev/null 2>&1; then
-  if curl -fsSI --max-time 3 "https://maven-central.storage-download.googleapis.com/maven2/org/jetbrains/kotlin/kotlin-stdlib/maven-metadata.xml" >/dev/null 2>&1; then
-    USE_GCS_MAVEN_MIRROR=1
-  fi
+  for _candidate_mirror in \
+    "https://maven-central.storage-download.googleapis.com/maven2/" \
+    "https://storage.googleapis.com/maven-central/maven2/"; do
+    if curl -fsSI --max-time 3 "${_candidate_mirror}org/jetbrains/kotlin/kotlin-stdlib/maven-metadata.xml" >/dev/null 2>&1; then
+      GCS_MAVEN_MIRROR_URL="$_candidate_mirror"
+      break
+    fi
+  done
+  unset _candidate_mirror
 fi
 TMP_INIT="${GRADLE_INIT_SCRIPT}.tmp.$$"
 : > "$TMP_INIT"
-if [ "$USE_GCS_MAVEN_MIRROR" -eq 1 ]; then
-  cat <<'EOF' >> "$TMP_INIT"
+if [ -n "$GCS_MAVEN_MIRROR_URL" ]; then
+  cat <<EOF >> "$TMP_INIT"
 beforeSettings { settings ->
-    def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+    def mirrorUrl = "${GCS_MAVEN_MIRROR_URL}"
     [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
         repos.all { repo ->
             if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
@@ -647,13 +654,13 @@ allprojects {
     }
 }
 EOF
-if [ "$USE_GCS_MAVEN_MIRROR" -eq 1 ]; then
-  cat <<'EOF' >> "$TMP_INIT"
+if [ -n "$GCS_MAVEN_MIRROR_URL" ]; then
+  cat <<EOF >> "$TMP_INIT"
 
 allprojects {
     tasks.withType(Test).configureEach {
         if (System.getProperty("robolectric.dependency.repo.url") == null) {
-            systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+            systemProperty("robolectric.dependency.repo.url", "${GCS_MAVEN_MIRROR_URL}")
         }
     }
 }
