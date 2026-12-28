@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v44.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v45.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `44.0` (`versionCode = 45`)
+- **Version:** `45.0` (`versionCode = 46`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,11 +17,11 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 44.0
-- **Calm Scanning State on Launch & Reconnect:** Switches now begin in a calm sky-blue **Scanning...** state during startup, home switches, Household Sync imports, and reconnections across phones, tablets, Chromebooks, and Android TV—replacing alarming red **Not Detected** flashes while probes run and settling individually as each switch answers.
-- **Cleaner, Uncluttered Switch Cards:** Clean power states, dimmer levels, and offline indicators across phones, tablets, Chromebooks, and Android TV—with on-demand Ping RTT diagnostics inside each switch's expanded drawer.
-- **Crisp Unified App Icons & Native Theme:** Lossless Ocean Teal launcher artwork and crisp anti-aliased icons across all Android versions and screen densities (API 24+), paired with a clean native theme.
-- **Reliable Startup & Resume Reconnect on Mesh Wi-Fi:** Reconnects switches consistently on busy 2.4 GHz mesh networks with ARP/SYN-safe timeouts, 3-burst SSDP discovery, targeted `/24` subnet sweeps, and instant wall-switch push re-subscription.
+### What's New in Version 45.0
+- **Clean-Room First-Party Icons & Android 13+ Monochrome Icon:** Replaced bundled Material icon libraries with 58 crisp first-party vector icons and added a themed monochrome adaptive launcher icon—trimming app size by over 6.5 MB while keeping zero native or font bloat.
+- **Lower Idle Battery Use & Stronger Core Reliability:** Paused idle 60–120 Hz animations, shared switch concurrency protection across the app and Home Screen widgets, moved multi-step database updates into atomic transactions, and hardened local Wi-Fi, GENA, Household Sync, and widget stability.
+- **Calm Scanning State on Launch & Reconnect:** Switches start in a calm sky-blue **Scanning...** state during startup, home switches, Household Sync imports, and reconnections across phones, tablets, Chromebooks, and Android TV—settling individually as each switch answers.
+- **Cleaner Switch Cards & Mesh Wi-Fi Resilience:** Clean power states, dimmer levels, and offline indicators paired with ARP/SYN-safe timeouts, 3-burst SSDP discovery, targeted `/24` subnet sweeps, and instant wall-switch push re-subscription.
 - **Live On-Device Rules, Zero-Cloud Household Sync, Home Screen Widgets & Context-Aware TV (`wemi TV`):** Create and back up native On-Switch schedules and Long Press rules, share homes via JSON or 6-digit PIN local pairing, toggle lights from Home Screen widgets, and control rooms seamlessly on Android TV and Chromebooks.
 
 ### Key Features
