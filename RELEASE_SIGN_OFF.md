@@ -14,8 +14,8 @@ This file is the live synchronization state machine for the **7-Agent / 8-Stage 
 RELEASE_VERSION: v46.0
 VERSION_CODE: 47
 ROUND_NUMBER: 1
-RELEASE_STATUS: AWAITING_FINAL_CONCLUSION
-CURRENT_TURN: ux_and_cuj
+RELEASE_STATUS: APPROVED_FOR_PLAY_STORE
+CURRENT_TURN: NONE
 CANDIDATE_BASE_SHA: 66fbbfa
 SIGN_OFF_UX_AND_CUJ: SIGNED_OFF (66fbbfa @ 2026-12-28 13:22 PST)
 SIGN_OFF_DISCOVERY_AND_GROUPING: SIGNED_OFF (c4be69f @ 2026-12-28 13:26 PST)
@@ -24,8 +24,8 @@ SIGN_OFF_SECURITY_AND_PRIVACY: SIGNED_OFF (c4be69f @ 2026-12-28 13:26 PST)
 SIGN_OFF_CODE_QUALITY_AND_TESTING: SIGNED_OFF (c4be69f @ 2026-12-28 13:26 PST)
 SIGN_OFF_LICENSE_GOVERNANCE: SIGNED_OFF (c4be69f @ 2026-12-28 13:26 PST)
 SIGN_OFF_APP_PROMOTER: PENDING
-FINAL_RELEASE_SHA: NONE
-CONCLUDED_AT: NONE
+FINAL_RELEASE_SHA: 9a26766
+CONCLUDED_AT: 2026-12-28 13:26 PST
 PROMOTED_VERSION_CODE: NONE
 PROMOTED_TRACK: NONE
 PROMOTED_AT: NONE
@@ -44,8 +44,8 @@ PROMOTED_AT: NONE
 | **4 (Review 3)** | `security_and_privacy` | **Antigravity Security & Privacy Agent** | `SIGNED_OFF` | `c4be69f` | `2026-12-28 13:26 PST` | Verified v46.0 build 47 at 66fbbfa across merged manifest (4 normal LAN permissions, non-exported WeMiWidgetActionReceiver, zero FileProvider), atomic mode-switch and complete reset erasure in SwitchRepository/HomeProfileSanitizer/SwitchDao/HomeAndRulesUiController, intact 4-domain cloud Auto-Backup exclusions and LAN/SSRF/SPAKE2/SQLite rules guards, zero production logging calls, HTTPS-only injection-safe GCS Maven mirror fallback in scripts/setup_dev_env.sh, untouched SHA-pinned contents: read CI workflows and hash-locked Play tooling, and Stage 1 JUnit XMLs (185/185 passing across 35 suites including SecurityAndPrivacyHardeningTest 5/5, HouseholdSyncSecurityTest 7/7, ReliabilityAndEdgeCaseTest 13/13, HardwareRulesTest 6/6, and HardwareRulesMutationTest 5/5). |
 | **5 (Review 4)** | `code_quality_and_testing` | **Antigravity Code Quality & E2E Testing Agent** | `SIGNED_OFF` | `c4be69f` | `2026-12-28 13:26 PST` | Verified v46.0 build 47 at 66fbbfa with 157/157 Kotlin files under 500 lines (max 497L), atomic SwitchDao.replaceAllHomesAndDevices Demo and Real LAN transitions, deadlock-free seedAndModeMutex and SingleFlightJobSlot serialization, deterministic AppFlowsAndManagementE2ETest and LifecycleAndConcurrencyTest checks on unified Robolectric SDK 36, 185/185 passing Kotlin tests across 35 suites, 55/55 Python tests, 0 lint errors, pure-Kotlin 13.6 MB APK with 0 native or font binaries, clean setup_dev_env.sh bash -n, and 17/17 executable scripts. |
 | **6 (Review 5)** | `license_governance` | **Antigravity License & Brand Governance Agent** | `SIGNED_OFF` | `c4be69f` | `2026-12-28 13:26 PST` | Verified v46.0 build 47 at 66fbbfa across unchanged MIT LICENSE to MoreScreen.kt parity and Belkin non-affiliation notice, unchanged Apache-2.0/MIT Gradle allowlists and 11 SHA-256 hash-locked CI Play packages, app/build.gradle.kts namespace/versionCode 47/versionName 46.0/includeInApk false/libandroidx.graphics.path.so exclusion, pure-Kotlin 13.6 MB debug APK with 0 native or font binaries, 157 org.suppressingfire.wemi Kotlin files, 4-permission manifest and 4-domain cloud backup exclusions, zero WeMo trademark leaks in v46.0 diffs and Play assets, sync_play_assets.py validate-local passing (title 19/30, short 75/80, full 3672/4000, notes 465/500, 16 PNGs), and Stage 1 JUnit XMLs for LicenseAndBrandGovernanceTest 3/3 and WeMiIconsTest 1/1. |
-| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `PENDING` | `-` | `-` | Awaiting Stages 1-6 sign-off. |
-| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Awaiting Stage 7 approval and GitHub Actions internal testing upload. |
+| **7 (Conclude)** | `ux_and_cuj` | **Antigravity UX & CUJ Agent (Final Conclusion)** | `SIGNED_OFF` | `9a26766` | `2026-12-28 13:26 PST` | All 6 Round 1 domain reviews signed off cleanly in parallel for v46.0 (versionCode 47) with zero blocking findings (185/185 Kotlin tests, 55/55 Python tests, 0 lint errors, 13.6 MB pure-Kotlin APK, Play assets valid); dispatching GitHub Actions signed AAB upload to Google Play internal (auto-chaining Stage 8 Closed testing promotion, v46.0 GitHub Release, and Play asset sync). |
+| **8 (Promote)** | `app_promoter` | **Antigravity App Promoter Agent (Closed Testing)** | `PENDING` | `-` | `-` | Ready for GitHub Actions internal upload and Closed testing promotion. |
 <!-- SIGN_OFF_TABLE_END -->
 
 ---
@@ -110,4 +110,5 @@ _Historical audit rows (`v20.0`–`v39.0`) are preserved in [`RELEASE_SIGN_OFF_A
 | 2026-12-28 13:26 PST | `1` | `security_and_privacy` | `SIGNED_OFF` | `code_quality_and_testing` | `c4be69f` | Verified v46.0 build 47 at 66fbbfa across merged manifest (4 normal LAN permissions, non-exported WeMiWidgetActionReceiver, zero FileProvider), atomic mode-switch and complete reset erasure in SwitchRepository/HomeProfileSanitizer/SwitchDao/HomeAndRulesUiController, intact 4-domain cloud Auto-Backup exclusions and LAN/SSRF/SPAKE2/SQLite rules guards, zero production logging calls, HTTPS-only injection-safe GCS Maven mirror fallback in scripts/setup_dev_env.sh, untouched SHA-pinned contents: read CI workflows and hash-locked Play tooling, and Stage 1 JUnit XMLs (185/185 passing across 35 suites including SecurityAndPrivacyHardeningTest 5/5, HouseholdSyncSecurityTest 7/7, ReliabilityAndEdgeCaseTest 13/13, HardwareRulesTest 6/6, and HardwareRulesMutationTest 5/5). |
 | 2026-12-28 13:26 PST | `1` | `code_quality_and_testing` | `SIGNED_OFF` | `license_governance` | `c4be69f` | Verified v46.0 build 47 at 66fbbfa with 157/157 Kotlin files under 500 lines (max 497L), atomic SwitchDao.replaceAllHomesAndDevices Demo and Real LAN transitions, deadlock-free seedAndModeMutex and SingleFlightJobSlot serialization, deterministic AppFlowsAndManagementE2ETest and LifecycleAndConcurrencyTest checks on unified Robolectric SDK 36, 185/185 passing Kotlin tests across 35 suites, 55/55 Python tests, 0 lint errors, pure-Kotlin 13.6 MB APK with 0 native or font binaries, clean setup_dev_env.sh bash -n, and 17/17 executable scripts. |
 | 2026-12-28 13:26 PST | `1` | `license_governance` | `SIGNED_OFF` | `ux_and_cuj` | `c4be69f` | Verified v46.0 build 47 at 66fbbfa across unchanged MIT LICENSE to MoreScreen.kt parity and Belkin non-affiliation notice, unchanged Apache-2.0/MIT Gradle allowlists and 11 SHA-256 hash-locked CI Play packages, app/build.gradle.kts namespace/versionCode 47/versionName 46.0/includeInApk false/libandroidx.graphics.path.so exclusion, pure-Kotlin 13.6 MB debug APK with 0 native or font binaries, 157 org.suppressingfire.wemi Kotlin files, 4-permission manifest and 4-domain cloud backup exclusions, zero WeMo trademark leaks in v46.0 diffs and Play assets, sync_play_assets.py validate-local passing (title 19/30, short 75/80, full 3672/4000, notes 465/500, 16 PNGs), and Stage 1 JUnit XMLs for LicenseAndBrandGovernanceTest 3/3 and WeMiIconsTest 1/1. |
+| 2026-12-28 13:26 PST | `1` | `ux_and_cuj` | `APPROVED_FOR_PLAY_STORE` | `NONE` | `9a26766` | All 6 Round 1 domain reviews signed off cleanly in parallel for v46.0 (versionCode 47) with zero blocking findings (185/185 Kotlin tests, 55/55 Python tests, 0 lint errors, 13.6 MB pure-Kotlin APK, Play assets valid); dispatching GitHub Actions signed AAB upload to Google Play internal (auto-chaining Stage 8 Closed testing promotion, v46.0 GitHub Release, and Play asset sync). |
 <!-- AUDIT_LOG_END -->
