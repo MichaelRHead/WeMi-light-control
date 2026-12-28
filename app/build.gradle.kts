@@ -67,10 +67,12 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
-        it.systemProperty(
-          "robolectric.dependency.repo.url",
-          "https://maven-central.storage-download.googleapis.com/maven2/"
-        )
+        val customRobolectricRepo =
+          (findProperty("robolectric.dependency.repo.url") as? String)?.takeIf { it.isNotBlank() }
+            ?: System.getProperty("robolectric.dependency.repo.url")?.takeIf { it.isNotBlank() }
+        if (customRobolectricRepo != null) {
+          it.systemProperty("robolectric.dependency.repo.url", customRobolectricRepo)
+        }
         it.maxHeapSize = "1536m"
         it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
         it.jvmArgs("-XX:+UseParallelGC")

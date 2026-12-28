@@ -596,12 +596,23 @@ else
 fi
 
 # Ensure forked Gradle Test JVMs (e.g., Robolectric on a cache miss) inherit proxy & trustStore props,
-# and prefer Google's Maven Central GCS mirror ahead of repo.maven.apache.org to avoid HTTP 429 rate limits on cloud VMs.
+# and prefer Google's Maven Central GCS mirror ahead of repo.maven.apache.org ONLY when reachable
+# (some environments deny GCS mirror with HTTP 403 while allowing standard Maven Central).
 GRADLE_INIT_DIR="$GRADLE_DIR/init.d"
 GRADLE_INIT_SCRIPT="$GRADLE_INIT_DIR/00-proxy-and-certs.gradle"
 mkdir -p "$GRADLE_INIT_DIR"
+USE_GCS_MAVEN_MIRROR=0
+if [ "${WEMI_USE_GCS_MAVEN_MIRROR:-auto}" = "1" ]; then
+  USE_GCS_MAVEN_MIRROR=1
+elif [ "${WEMI_USE_GCS_MAVEN_MIRROR:-auto}" != "0" ] && command -v curl >/dev/null 2>&1; then
+  if curl -fsSI --max-time 3 "https://maven-central.storage-download.googleapis.com/maven2/org/jetbrains/kotlin/kotlin-stdlib/maven-metadata.xml" >/dev/null 2>&1; then
+    USE_GCS_MAVEN_MIRROR=1
+  fi
+fi
 TMP_INIT="${GRADLE_INIT_SCRIPT}.tmp.$$"
-cat <<'EOF' > "$TMP_INIT"
+: > "$TMP_INIT"
+if [ "$USE_GCS_MAVEN_MIRROR" -eq 1 ]; then
+  cat <<'EOF' >> "$TMP_INIT"
 beforeSettings { settings ->
     def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
     [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
@@ -613,6 +624,9 @@ beforeSettings { settings ->
     }
 }
 
+EOF
+fi
+cat <<'EOF' >> "$TMP_INIT"
 allprojects {
     tasks.withType(Test).configureEach {
         [
@@ -633,6 +647,18 @@ allprojects {
     }
 }
 EOF
+if [ "$USE_GCS_MAVEN_MIRROR" -eq 1 ]; then
+  cat <<'EOF' >> "$TMP_INIT"
+
+allprojects {
+    tasks.withType(Test).configureEach {
+        if (System.getProperty("robolectric.dependency.repo.url") == null) {
+            systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
+        }
+    }
+}
+EOF
+fi
 if [ -f "$GRADLE_INIT_SCRIPT" ] && cmp -s "$TMP_INIT" "$GRADLE_INIT_SCRIPT"; then
   rm -f "$TMP_INIT"
 else
