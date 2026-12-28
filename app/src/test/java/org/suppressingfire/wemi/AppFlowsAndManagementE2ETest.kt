@@ -366,7 +366,7 @@ class AppFlowsAndManagementE2ETest {
                         }.getOrDefault(false)
                     }
 
-                    // 3. Toggle Demo Showroom Mode ON (14 devices) and back OFF (clean Real LAN Mode)
+                    // 3. Toggle Demo Showroom Mode ON (14 devices) and back OFF (Real LAN Mode auto-rediscovers both live switches)
                     awaitListTag("more_screen_list", "demo_showroom_mode_switch")
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
                     composeRule.awaitLoopbackIo {
@@ -378,10 +378,12 @@ class AppFlowsAndManagementE2ETest {
                             }.getOrDefault(false)
                     }
                     composeRule.onNodeWithTag("demo_showroom_mode_switch").performScrollTo().performClick()
-                    composeRule.awaitLoopbackIo {
+                    composeRule.awaitLoopbackIo(timeoutMs = 8_000L) {
+                        val liveNames = vm.devices.value.map { it.name }.toSet()
                         !vm.isDemoShowroomMode.value &&
-                            vm.devices.value.isEmpty() &&
-                            runBlocking { dao().getDeviceCount() == 0 } &&
+                            !vm.isReconnectingHome.value &&
+                            liveNames == setOf("Porch Spot", "Porch Accent") &&
+                            runBlocking { dao().getDeviceCount() == 2 } &&
                             runCatching {
                                 composeRule.onNodeWithTag("demo_showroom_mode_switch").assertIsOff()
                                 true
