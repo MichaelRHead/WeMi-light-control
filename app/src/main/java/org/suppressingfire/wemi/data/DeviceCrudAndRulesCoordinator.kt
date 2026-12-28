@@ -1,12 +1,10 @@
 package org.suppressingfire.wemi.data
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import org.suppressingfire.wemi.network.LanRuntimeUtils
@@ -20,16 +18,16 @@ import org.suppressingfire.wemi.network.NetworkClient
 internal class DeviceCrudAndRulesCoordinator(
     private val dao: SwitchDao,
     private val networkClient: NetworkClient,
-    private val lanSemaphore: Semaphore,
-    private val deviceMutexes: ConcurrentHashMap<String, Mutex>,
+    private val concurrency: DeviceConcurrencyState,
     private val isDemoShowroomMode: () -> Boolean,
     private val appendLog: (SoapLogEntry) -> Unit,
     private val nowFormatted: () -> String,
     private val setDevicePowerExplicit: suspend (DeviceEntity, Boolean) -> DeviceEntity,
     private val updateDeviceBrightness: suspend (DeviceEntity, Int) -> DeviceEntity
 ) {
-    private fun mutexFor(device: DeviceEntity): Mutex =
-        deviceMutexes.getOrPut(device.concurrencyKey()) { Mutex() }
+    private val lanSemaphore get() = concurrency.lanSemaphore
+
+    private fun mutexFor(device: DeviceEntity): Mutex = concurrency.mutexFor(device)
 
     suspend fun saveOrUpdateHomeNetwork(
         existingKey: String?,

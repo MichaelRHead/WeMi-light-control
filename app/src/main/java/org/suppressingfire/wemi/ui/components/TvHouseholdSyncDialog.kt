@@ -109,11 +109,11 @@ internal fun TvHouseholdSyncOverlay(
     val newCodeRequester = remember { FocusRequester() }
     val cancelRequester = remember { FocusRequester() }
 
-    LaunchedEffect(pending != null, session != null) {
+    LaunchedEffect(pending != null, session != null, state.isStartingReceiveSession) {
         runCatching {
             when {
                 pending != null -> mergeRequester.requestFocus()
-                session == null -> newCodeRequester.requestFocus()
+                session == null && !state.isStartingReceiveSession -> newCodeRequester.requestFocus()
                 else -> cancelRequester.requestFocus()
             }
         }

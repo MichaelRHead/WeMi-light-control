@@ -71,6 +71,7 @@ object WidgetConfigStore {
 
     private fun prefix(appWidgetId: Int): String = "widget_${appWidgetId}_"
 
+    @Synchronized
     fun save(context: Context, config: WidgetTargetConfig) {
         if (config.appWidgetId <= 0) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -89,6 +90,7 @@ object WidgetConfigStore {
         }
     }
 
+    @Synchronized
     fun load(context: Context, appWidgetId: Int): WidgetTargetConfig? {
         if (appWidgetId <= 0) return null
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -106,6 +108,7 @@ object WidgetConfigStore {
         )
     }
 
+    @Synchronized
     fun delete(context: Context, appWidgetId: Int) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val existingIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toMutableSet()
@@ -123,6 +126,7 @@ object WidgetConfigStore {
         }
     }
 
+    @Synchronized
     fun remapIds(context: Context, oldIds: IntArray, newIds: IntArray) {
         val count = minOf(oldIds.size, newIds.size)
         val remapped = (0 until count).mapNotNull { i ->
@@ -131,17 +135,40 @@ object WidgetConfigStore {
             if (oldId <= 0 || newId <= 0 || oldId == newId) return@mapNotNull null
             load(context, oldId)?.let { existing -> oldId to existing.copy(appWidgetId = newId) }
         }
+        if (remapped.isEmpty()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existingIds = prefs.getStringSet(KEY_IDS, emptySet()).orEmpty().toMutableSet()
         val destinationIds = remapped.map { it.second.appWidgetId }.toSet()
-        remapped.forEach { (oldId, _) ->
-            if (oldId !in destinationIds) {
-                delete(context, oldId)
+        prefs.edit {
+            remapped.forEach { (oldId, _) ->
+                if (oldId !in destinationIds) {
+                    existingIds.remove(oldId.toString())
+                    val p = prefix(oldId)
+                    remove("${p}type")
+                    remove("${p}device_id")
+                    remove("${p}serial")
+                    remove("${p}udn")
+                    remove("${p}room_name")
+                    remove("${p}network_key")
+                    remove("${p}display_name")
+                }
             }
-        }
-        remapped.forEach { (_, updatedConfig) ->
-            save(context, updatedConfig)
+            remapped.forEach { (_, config) ->
+                existingIds.add(config.appWidgetId.toString())
+                val p = prefix(config.appWidgetId)
+                putString("${p}type", config.targetType.name)
+                putInt("${p}device_id", config.deviceId)
+                putString("${p}serial", config.serialNumber)
+                putString("${p}udn", LanRuntimeUtils.canonicalHardwareUdn(config.udn))
+                putString("${p}room_name", config.roomName)
+                putString("${p}network_key", config.networkKey)
+                putString("${p}display_name", config.displayName)
+            }
+            putStringSet(KEY_IDS, existingIds)
         }
     }
 
+    @Synchronized
     fun allConfiguredWidgetIds(context: Context): List<Int> {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getStringSet(KEY_IDS, emptySet())
@@ -153,6 +180,7 @@ object WidgetConfigStore {
     fun loadAll(context: Context): List<WidgetTargetConfig> =
         allConfiguredWidgetIds(context).sorted().mapNotNull { load(context, it) }
 
+    @Synchronized
     fun clearAll(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit { clear() }

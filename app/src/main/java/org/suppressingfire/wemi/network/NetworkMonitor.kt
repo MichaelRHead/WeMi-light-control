@@ -48,12 +48,16 @@ class NetworkMonitor(
     private val fallbackIpResolver: () -> String = { "192.168.1.50" },
     private val interfaceIpResolver: () -> Pair<String, String> = {
         LanRuntimeUtils.resolvePreferredLanInterfaceIpv4(fallbackIp = fallbackIpResolver())
-    }
+    },
+    eagerInitialSnapshot: Boolean = true
 ) {
     private val connectivityManager =
         context?.applicationContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-    private val _networkState = MutableStateFlow(computeSnapshotFromInterfaces())
+    private val _networkState = MutableStateFlow(
+        activeLanBindingOverrideForTests?.invoke()?.let(::snapshotFromBinding)
+            ?: if (eagerInitialSnapshot) computeSnapshotFromInterfaces() else LanNetworkSnapshot()
+    )
     val networkState: StateFlow<LanNetworkSnapshot> = _networkState.asStateFlow()
 
     private var registeredCallback: ConnectivityManager.NetworkCallback? = null
@@ -70,11 +74,12 @@ class NetworkMonitor(
 
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (isEligibleLanNetwork(cm, network)) {
+                val eligible = isEligibleLanNetwork(cm, network)
+                if (eligible) {
                     lastCallbackWifiNetwork = network
                 }
                 val prevSubnet = _networkState.value.subnetPrefix
-                val next = computeSnapshot(if (isEligibleLanNetwork(cm, network)) network else null)
+                val next = computeSnapshot(if (eligible) network else null)
                 _networkState.value = next
                 if (next.subnetPrefix != prevSubnet) {
                     onSubnetChanged?.invoke(next)
@@ -283,15 +288,23 @@ class NetworkMonitor(
                 }
 
                 // 4. Any eligible TRANSPORT_WIFI, then any eligible TRANSPORT_ETHERNET
-                networks.firstOrNull { net ->
-                    val caps = cm.getNetworkCapabilities(net)
-                    caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                        isEligibleLanNetwork(cm, net)
-                } ?: networks.firstOrNull { net ->
-                    val caps = cm.getNetworkCapabilities(net)
-                    caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) &&
-                        isEligibleLanNetwork(cm, net)
+                var fallbackEthernet: Network? = null
+                for (net in networks) {
+                    val caps = cm.getNetworkCapabilities(net) ?: continue
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                    val isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    val isEth = !isWifi && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    if (!isWifi && !isEth) continue
+                    val lp = runCatching { cm.getLinkProperties(net) }.getOrNull()
+                    if (lp?.interfaceName.equals("arc0", ignoreCase = true) ||
+                        LanRuntimeUtils.isArcVmManagementIpv4(extractUsableIpv4(lp))
+                    ) {
+                        continue
+                    }
+                    if (isWifi) return@runCatching net
+                    if (fallbackEthernet == null) fallbackEthernet = net
                 }
+                fallbackEthernet
             }.getOrElse { cached }
         }
 

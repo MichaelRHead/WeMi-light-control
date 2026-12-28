@@ -1,13 +1,11 @@
 package org.suppressingfire.wemi.data
 
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import org.suppressingfire.wemi.network.GenaEventNotification
@@ -17,26 +15,23 @@ import org.suppressingfire.wemi.network.NetworkClient
 
 /**
  * Coordinates UPnP GENA `<100ms` push event notifications (`1200ms` echo suppression),
- * concurrent `Semaphore(3)` GENA subscription renewals, concurrent `Semaphore(3)` 30-second
- * health polling (`2000ms` pre/post-probe echo guard), and Dimmer `ConfigureNightMode` state
- * transitions on behalf of [SwitchRepository].
+ * concurrent `Semaphore(3)` GENA subscription renewals, and concurrent `Semaphore(3)` 30-second
+ * health polling (`2000ms` pre/post-probe echo guard) on behalf of [SwitchRepository].
  */
 internal class GenaAndHealthPollingCoordinator(
     private val dao: SwitchDao,
     private val networkClient: NetworkClient,
     private val genaManager: GenaSubscriptionManager,
-    private val lanSemaphore: Semaphore,
-    private val deviceMutexes: ConcurrentHashMap<String, Mutex>,
-    private val lastSetStateTimestampMs: ConcurrentHashMap<Int, Long>,
+    private val concurrency: DeviceConcurrencyState,
     private val isDemoShowroomMode: () -> Boolean,
-    private val attemptTwoStageReconnect: suspend (DeviceEntity) -> DeviceEntity?,
     private val appendLog: (SoapLogEntry) -> Unit,
     private val nowFormatted: () -> String
 ) {
+    private val lanSemaphore get() = concurrency.lanSemaphore
+    private val lastSetStateTimestampMs get() = concurrency.lastSetStateTimestampMs
     private val lastLoggedCgnatGenaSkipIp = AtomicReference<String?>(null)
 
-    private fun mutexFor(device: DeviceEntity): Mutex =
-        deviceMutexes.getOrPut(device.concurrencyKey()) { Mutex() }
+    private fun mutexFor(device: DeviceEntity): Mutex = concurrency.mutexFor(device)
 
     /**
      * Handles incoming UPnP GENA `<e:propertyset>` push events from physical wall switches
@@ -169,80 +164,5 @@ internal class GenaAndHealthPollingCoordinator(
                 }
             }
         }.awaitAll().count { it }
-    }
-
-    /**
-     * Toggles Smart Dimmer hardware Night Mode (`20%` soft cap via `ConfigureNightMode`) with
-     * 2-stage self-healing port/IP recovery and Real-LAN offline rollback.
-     */
-    suspend fun toggleDimmerNightMode(device: DeviceEntity): DeviceEntity {
-        return mutexFor(device).withLock {
-            val baseDevice = if (device.id != 0) dao.getDeviceById(device.id) ?: device else device
-            val priorNightMode = baseDevice.nightModeEnabled
-            val priorBrightness = baseDevice.brightness
-            val targetNightMode = !priorNightMode
-            val nextBrightness = if (targetNightMode && priorBrightness > 20) 20 else priorBrightness
-
-            var activeDevice = baseDevice
-            var result = lanSemaphore.withPermit {
-                networkClient.configureNightMode(
-                    device = activeDevice,
-                    enabled = targetNightMode,
-                    nightBrightness = 20
-                )
-            }
-
-            if (!result.reachableOnLan && !isDemoShowroomMode()) {
-                val healedDevice = attemptTwoStageReconnect(activeDevice)
-                if (healedDevice != null) {
-                    activeDevice = healedDevice
-                    result = lanSemaphore.withPermit {
-                        networkClient.configureNightMode(
-                            device = activeDevice,
-                            enabled = targetNightMode,
-                            nightBrightness = 20
-                        )
-                    }
-                }
-            }
-
-            appendLog(result.logEntry)
-            val updated = when {
-                result.reachableOnLan -> {
-                    lastSetStateTimestampMs[baseDevice.id] = System.currentTimeMillis()
-                    activeDevice.copy(
-                        nightModeEnabled = targetNightMode,
-                        brightness = nextBrightness,
-                        isReachable = true,
-                        port = result.resolvedPort,
-                        latencyMs = result.latencyMs.coerceAtLeast(1),
-                        lastCheckedTime = nowFormatted()
-                    )
-                }
-                isDemoShowroomMode() -> {
-                    lastSetStateTimestampMs[baseDevice.id] = System.currentTimeMillis()
-                    activeDevice.copy(
-                        nightModeEnabled = targetNightMode,
-                        brightness = nextBrightness,
-                        isReachable = true,
-                        port = result.resolvedPort,
-                        latencyMs = baseDevice.latencyMs.takeIf { it > 0 } ?: 14,
-                        lastCheckedTime = nowFormatted()
-                    )
-                }
-                else -> {
-                    lastSetStateTimestampMs.remove(baseDevice.id)
-                    activeDevice.copy(
-                        nightModeEnabled = priorNightMode,
-                        brightness = priorBrightness,
-                        isReachable = false,
-                        latencyMs = 0,
-                        lastCheckedTime = "Offline • Timeout"
-                    )
-                }
-            }
-            dao.updateDevice(updated)
-            updated
-        }
     }
 }

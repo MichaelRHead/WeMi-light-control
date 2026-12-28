@@ -178,7 +178,7 @@ internal object HardwareRulesWriteEngine {
                 }
             }
 
-            val preRuleIds = readRuleIdsSnapshot(workingDbFile)
+            val preRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile)
             try {
                 mutateDb(workingDbFile)
             } catch (e: CancellationException) {
@@ -201,12 +201,16 @@ internal object HardwareRulesWriteEngine {
                 )
             }
 
-            val addedRuleIds = readRuleIdsSnapshot(workingDbFile) - preRuleIds
+            val postRuleFingerprints = readRuleFingerprintsSnapshot(workingDbFile)
+            val mutatedRuleIds = postRuleFingerprints.entries
+                .filter { (id, fp) -> preRuleFingerprints[id] != fp }
+                .map { it.key }
+                .toSet()
             val storeResult = HardwareRulesProtocol.executeStoreValidatedRulesDb(
                 httpClient = httpClient, storeHttpClient = storeHttpClient, device = device,
                 activePort = probe.resolvedPort, sqliteFile = workingDbFile, zipEntryName = zipEntryName,
                 currentDbVersion = fetchInfo.ruleDbVersion, isRawBackupRestore = false,
-                mutatedRuleIds = addedRuleIds, inspectedOwnerUdn = device.udn, actionLabelPrefix = "rules1#StoreRules"
+                mutatedRuleIds = mutatedRuleIds, inspectedOwnerUdn = device.udn, actionLabelPrefix = "rules1#StoreRules"
             )
             logs += storeResult.logEntry
             val localSnap = if (storeResult.success) {
@@ -238,7 +242,15 @@ internal object HardwareRulesWriteEngine {
             return failedRestoreOutcome(device, backupFile.name, fetchInfo.ruleDbVersion, confineErr ?: "Invalid backup", logs)
         }
 
-        val extracted = HardwareRulesDbCodec.extractSingleSqliteEntry(canonicalBackup.readBytes())
+        val rawBackupBytes = try {
+            canonicalBackup.readBytes()
+        } catch (e: Exception) {
+            return failedRestoreOutcome(
+                device, canonicalBackup.name, fetchInfo.ruleDbVersion,
+                "Unable to read backup archive: ${e.message ?: e.javaClass.simpleName}", logs
+            )
+        }
+        val extracted = HardwareRulesDbCodec.extractSingleSqliteEntry(rawBackupBytes)
             ?: return failedRestoreOutcome(
                 device, canonicalBackup.name, fetchInfo.ruleDbVersion,
                 "Backup archive is corrupted or lacks a valid SQLite 3 rules DB", logs
@@ -315,10 +327,32 @@ internal object HardwareRulesWriteEngine {
         )
     }.getOrNull()
 
-    private fun readRuleIdsSnapshot(sqliteFile: File): Set<Int> = runCatching {
-        HardwareRulesDbCodec.parseSqliteFileReadOnly(sqliteFile, HardwareRulesDbCodec.DEFAULT_ZIP_ENTRY_NAME, "")
-            .rules.map { it.ruleId }.toSet()
-    }.getOrDefault(emptySet())
+    private fun readRuleFingerprintsSnapshot(sqliteFile: File): Map<Int, String> = runCatching {
+        val db = android.database.sqlite.SQLiteDatabase.openDatabase(
+            sqliteFile.absolutePath, null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READONLY or android.database.sqlite.SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        )
+        db.use { conn ->
+            val map = LinkedHashMap<Int, StringBuilder>()
+            fun appendTable(sql: String) {
+                runCatching {
+                    conn.rawQuery(sql, null).use { c ->
+                        val cols = c.columnCount
+                        while (c.moveToNext()) {
+                            val id = c.getInt(0)
+                            val sb = map.getOrPut(id) { StringBuilder() }
+                            for (i in 1 until cols) sb.append(c.getString(i).orEmpty()).append('|')
+                            sb.append(';')
+                        }
+                    }
+                }
+            }
+            appendTable("SELECT RuleID, Name, Type, State FROM RULES ORDER BY RuleID")
+            appendTable("SELECT RuleID, DeviceID, DayID, StartTime, RuleDuration, StartAction, EndAction, Value FROM RULEDEVICES ORDER BY RuleID, DeviceID, DayID")
+            appendTable("SELECT RuleID, DeviceID, DeviceIndex FROM TARGETDEVICES ORDER BY RuleID, DeviceIndex")
+            map.mapValues { it.value.toString() }
+        }
+    }.getOrDefault(emptyMap())
 
     private fun failedRestoreOutcome(
         device: DeviceEntity, endpoint: String, currentDbVersion: Int, message: String, logs: MutableList<SoapLogEntry>

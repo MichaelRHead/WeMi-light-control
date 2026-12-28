@@ -59,13 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.suppressingfire.wemi.R
 import org.suppressingfire.wemi.data.DeviceEntity
 import org.suppressingfire.wemi.data.DeviceType
 import org.suppressingfire.wemi.data.HomeNetworkEntity
-import org.suppressingfire.wemi.data.SwitchDatabase
 import org.suppressingfire.wemi.data.SwitchRepository
 import org.suppressingfire.wemi.network.LanRuntimeUtils
 import org.suppressingfire.wemi.ui.components.iconForRoom
@@ -129,18 +127,7 @@ class SwitchWidgetConfigureActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     val loaded = withContext(Dispatchers.IO) {
-                        val repo = SwitchRepository(
-                            dao = SwitchDatabase.getDatabase(applicationContext).switchDao(),
-                            context = applicationContext
-                        )
-                        try {
-                            if (repo.isDemoShowroomMode.value) {
-                                repo.ensureSeeded()
-                            }
-                            Pair(repo.allDevices.first(), repo.allHomeNetworks.first())
-                        } finally {
-                            repo.close()
-                        }
+                        SwitchRepository.loadPersistedSnapshotForRead(applicationContext)
                     }
                     devices = loaded.first
                     homes = loaded.second

@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.suppressingfire.wemi.data.DeviceEntity
 import org.suppressingfire.wemi.data.DeviceType
-import org.suppressingfire.wemi.data.SoapLogEntry
 
 internal val TvDeepBackground = Color(0xFF060E1A)
 internal val TvSurfaceCard = Color(0xFF0C1829)
@@ -61,13 +60,10 @@ internal val TvTextSecondary = Color(0xFF94A3B8)
 @Composable
 fun TvDashboardScreen(
     devices: List<DeviceEntity>,
-    rooms: List<String>,
     selectedRoomFilter: String?,
     isRefreshing: Boolean,
     togglingDeviceIds: Set<Int>,
     togglingRooms: Set<String>,
-    latestSoapLog: SoapLogEntry?,
-    onSelectRoomFilter: (String?) -> Unit,
     onToggleDevicePower: (DeviceEntity) -> Unit,
     onStepDeviceBrightness: (DeviceEntity, Int) -> Unit,
     onTriggerMotion: (DeviceEntity) -> Unit,

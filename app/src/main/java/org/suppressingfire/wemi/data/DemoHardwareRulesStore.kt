@@ -84,6 +84,9 @@ internal class DemoHardwareRulesStore(
         enabled: Boolean
     ): HardwareRulesWriteResult {
         val current = getOrCreateSnapshot(device, allDevices)
+        if (current.capability != HardwareRulesCapability.VERIFIED_SUPPORTED) {
+            return HardwareRulesWriteResult(false, current, "Demo RTOS switch does not support on-device rules")
+        }
         pushDemoBackup(device.id, current)
         val updated = current.rules.map { if (it.ruleId == ruleId) it.copy(isEnabled = enabled) else it }
         val synced = enabled && current.deviceTimeInfo?.needsTimeSync == true
@@ -105,6 +108,9 @@ internal class DemoHardwareRulesStore(
         ruleId: Int
     ): HardwareRulesWriteResult {
         val current = getOrCreateSnapshot(device, allDevices)
+        if (current.capability != HardwareRulesCapability.VERIFIED_SUPPORTED) {
+            return HardwareRulesWriteResult(false, current, "Demo RTOS switch does not support on-device rules")
+        }
         pushDemoBackup(device.id, current)
         val updated = current.rules.filterNot { it.ruleId == ruleId }
         val nextSnap = current.copy(
@@ -136,6 +142,9 @@ internal class DemoHardwareRulesStore(
         location: HardwareLocationInfo
     ): HardwareRulesWriteResult {
         val current = getOrCreateSnapshot(device, allDevices)
+        if (current.capability != HardwareRulesCapability.VERIFIED_SUPPORTED) {
+            return HardwareRulesWriteResult(false, current, "Demo RTOS switch does not support on-device rules")
+        }
         val latNum = location.latitude.trim().toDoubleOrNull()
         val lonNum = location.longitude.trim().toDoubleOrNull()
         if (latNum == null || latNum !in -90.0..90.0 || lonNum == null || lonNum !in -180.0..180.0) {
@@ -167,6 +176,9 @@ internal class DemoHardwareRulesStore(
         backupFilePath: String
     ): HardwareRulesWriteResult {
         val current = getOrCreateSnapshot(device, allDevices)
+        if (current.capability != HardwareRulesCapability.VERIFIED_SUPPORTED) {
+            return HardwareRulesWriteResult(false, current, "Demo RTOS switch does not support on-device rules")
+        }
         val match = synchronized(backupLock) {
             backupHistoryByDeviceId[device.id]?.firstOrNull { it.first.filePath == backupFilePath }
         } ?: return HardwareRulesWriteResult(false, current, "Backup not found")

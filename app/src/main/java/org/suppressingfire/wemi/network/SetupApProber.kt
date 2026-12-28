@@ -30,9 +30,13 @@ internal class SetupApProber(
     var lastApScanDiagnosticSummary: String = "Not scanned yet"
         private set
 
+    private val xmlTagRegexCache = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+
     internal fun extractXmlTag(xml: String, tag: String): String? {
-        return Regex("<$tag>([\\s\\S]*?)</$tag>", RegexOption.IGNORE_CASE)
-            .find(xml)?.groupValues?.getOrNull(1)?.trim()
+        val regex = xmlTagRegexCache.computeIfAbsent(tag) {
+            Regex("<$it>([\\s\\S]*?)</$it>", RegexOption.IGNORE_CASE)
+        }
+        return regex.find(xml)?.groupValues?.getOrNull(1)?.trim()
     }
 
     /**
@@ -43,8 +47,9 @@ internal class SetupApProber(
         apHost: String,
         preferredPort: Int = 49152
     ): SetupDeviceDescriptor? = withContext(Dispatchers.IO) {
-        val isLoopback = apHost == "127.0.0.1" || apHost.equals("localhost", ignoreCase = true)
-        val effectiveHost = if (apHost.equals("localhost", ignoreCase = true)) "127.0.0.1" else apHost.trim()
+        val trimmedHost = apHost.trim()
+        val isLoopback = trimmedHost == "127.0.0.1" || trimmedHost.equals("localhost", ignoreCase = true)
+        val effectiveHost = if (trimmedHost.equals("localhost", ignoreCase = true)) "127.0.0.1" else trimmedHost
         if (!LanEndpointPolicy.isAllowedLanHost(effectiveHost, allowLoopback = LanRuntimeUtils.isRunningInRobolectric())) {
             lastProbeDiagnosticSummary = "Rejected non-LAN Setup AP host '$apHost'"
             return@withContext null
@@ -64,7 +69,7 @@ internal class SetupApProber(
             val tcpStartMs = System.currentTimeMillis()
             try {
                 wifiSocketFactory.createSocket().use { sock ->
-                    sock.connect(InetSocketAddress(apHost, port), tcpConnectTimeoutMs)
+                    sock.connect(InetSocketAddress(effectiveHost, port), tcpConnectTimeoutMs)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -91,7 +96,7 @@ internal class SetupApProber(
                 val reqStartMs = System.currentTimeMillis()
                 try {
                     val resp = httpClient.get(
-                        url = "http://$apHost:$port$path",
+                        url = "http://$effectiveHost:$port$path",
                         headers = mapOf("User-Agent" to "WeMiSwitchControl/1.0 UPnP/1.1")
                     )
                     val elapsed = System.currentTimeMillis() - reqStartMs
@@ -141,20 +146,20 @@ internal class SetupApProber(
         val binaryOption = extractXmlTag(xml, "binaryOption") == "1"
         val newAlgo = extractXmlTag(xml, "new_algo") == "1"
 
-        val (rawMetaString, meta) = fetchSetupMetaInfo(apHost, resolvedPort)
+        val (rawMetaString, meta) = fetchSetupMetaInfo(effectiveHost, resolvedPort)
         val metaMac = meta?.macAddress?.replace(":", "")?.replace("-", "")?.trim()?.ifBlank { null }
         val rawMetaSerial = meta?.serialNumber?.trim()?.ifBlank { null }
         val metaSerial = rawMetaSerial?.takeIf { !LanRuntimeUtils.isPlaceholderSerial(it) }
         val validXmlSerial = xmlSerial.takeIf { !LanRuntimeUtils.isPlaceholderSerial(it) }
 
         val basicMac = if (metaMac == null && xmlMac.isBlank()) {
-            fetchBasicEventTag(apHost, resolvedPort, "GetMacAddr", "MacAddr")
+            fetchBasicEventTag(effectiveHost, resolvedPort, "GetMacAddr", "MacAddr")
                 ?.replace(":", "")?.replace("-", "")?.trim()?.ifBlank { null }
         } else {
             null
         }
         val basicSerial = if (metaSerial == null && validXmlSerial == null) {
-            fetchBasicEventTag(apHost, resolvedPort, "GetSerialNo", "SerialNo")
+            fetchBasicEventTag(effectiveHost, resolvedPort, "GetSerialNo", "SerialNo")
                 ?.trim()
                 ?.takeIf { !LanRuntimeUtils.isPlaceholderSerial(it) }
         } else {
@@ -199,7 +204,7 @@ internal class SetupApProber(
         val recommendedAddLengths = recommendedMethod != 2
 
         SetupDeviceDescriptor(
-            host = apHost,
+            host = effectiveHost,
             port = resolvedPort,
             friendlyName = friendlyName,
             modelName = modelName,
@@ -270,7 +275,10 @@ internal class SetupApProber(
         apPort: Int = 49152,
         knownDescriptor: SetupDeviceDescriptor? = null
     ): List<ScannedAp> = withContext(Dispatchers.IO) {
-        val descriptor = knownDescriptor ?: probeSetupDevice(apHost, apPort)
+        val trimmedHost = apHost.trim()
+        val effectiveHost = if (trimmedHost.equals("localhost", ignoreCase = true)) "127.0.0.1" else trimmedHost
+        val descriptor = knownDescriptor ?: probeSetupDevice(effectiveHost, apPort)
+        val resolvedHost = descriptor?.host?.trim()?.ifEmpty { effectiveHost } ?: effectiveHost
         val resolvedPort = descriptor?.port ?: apPort
         val actions = listOf("GetApList", "GetNetworkList")
         val actionLogs = mutableListOf<String>()
@@ -283,7 +291,7 @@ internal class SetupApProber(
             val startMs = System.currentTimeMillis()
             try {
                 val resp = httpClient.postXml(
-                    url = "http://$apHost:$resolvedPort/upnp/control/WiFiSetup1",
+                    url = "http://$resolvedHost:$resolvedPort/upnp/control/WiFiSetup1",
                     soapBody = soapBody,
                     soapAction = XmlAndSkuParser.soapActionHeader(XmlAndSkuParser.URN_WIFI_SETUP, action)
                 )

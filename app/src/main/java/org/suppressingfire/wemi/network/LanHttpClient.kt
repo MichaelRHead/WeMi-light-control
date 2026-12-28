@@ -267,7 +267,8 @@ internal class LanHttpClient(
         var trailerCount = 0
         while (true) {
             checkDeadline(deadlineNs)
-            val sizeLine = readHeaderLine(input, deadlineNs)?.trim() ?: break
+            val sizeLine = readHeaderLine(input, deadlineNs)?.trim()
+                ?: throw EOFException("Truncated chunked HTTP response before terminating chunk")
             if (sizeLine.isEmpty()) continue
             val chunkSize = sizeLine.substringBefore(';').trim().toIntOrNull(16)
                 ?: throw IOException("Malformed HTTP chunk size: $sizeLine")
@@ -289,6 +290,7 @@ internal class LanHttpClient(
             val chunk = readExactBytes(input, chunkSize, deadlineNs)
             out.write(chunk)
             readHeaderLine(input, deadlineNs)
+                ?: throw EOFException("Truncated chunked HTTP response after chunk payload")
         }
         return out.toByteArray()
     }

@@ -102,7 +102,6 @@ fun WeMiSwitchApp(
     val isPreparingHomeReconnect by viewModel.isPreparingHomeReconnect.collectAsStateWithLifecycle()
     val scanningDeviceIds by viewModel.scanningDeviceIds.collectAsStateWithLifecycle()
     val lanNetworkState by viewModel.lanNetworkState.collectAsStateWithLifecycle()
-    val soapLogs by viewModel.soapLogs.collectAsStateWithLifecycle()
     val latestSsdpReport by viewModel.latestSsdpReport.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val isGroupedByRoom by viewModel.isGroupedByRoom.collectAsStateWithLifecycle()
@@ -111,23 +110,12 @@ fun WeMiSwitchApp(
     val togglingRooms by viewModel.togglingRooms.collectAsStateWithLifecycle()
     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val showSsdpScannerSheet by viewModel.showSsdpScannerSheet.collectAsStateWithLifecycle()
-    val showAddDeviceDialog by viewModel.showAddDeviceDialog.collectAsStateWithLifecycle()
-    val editingDevice by viewModel.editingDevice.collectAsStateWithLifecycle()
-    val showAddHomeDialog by viewModel.showAddHomeDialog.collectAsStateWithLifecycle()
-    val showProvisionApDialog by viewModel.showProvisionApDialog.collectAsStateWithLifecycle()
-    val hardwareRuleEditorRequest by viewModel.hardwareRuleEditorRequest.collectAsStateWithLifecycle()
-    val solarLocationDialogDevice by viewModel.solarLocationDialogDevice.collectAsStateWithLifecycle()
-    val backupRestoreDialogDevice by viewModel.backupRestoreDialogDevice.collectAsStateWithLifecycle()
-    val pendingDeleteHardwareRule by viewModel.pendingDeleteHardwareRule.collectAsStateWithLifecycle()
     val expandedDeviceIds by viewModel.expandedDeviceIds.collectAsStateWithLifecycle()
     val togglingDeviceIds by viewModel.togglingDeviceIds.collectAsStateWithLifecycle()
     val statusBannerMessage by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
     val isDemoShowroomMode by viewModel.isDemoShowroomMode.collectAsStateWithLifecycle()
-    val setupDebugSnapshot by viewModel.setupDebugSnapshot.collectAsStateWithLifecycle()
     val hardwareRulesByDeviceId by viewModel.hardwareRulesByDeviceId.collectAsStateWithLifecycle()
     val inspectingRuleDeviceIds by viewModel.inspectingRuleDeviceIds.collectAsStateWithLifecycle()
-    val isScanningAllDeviceRules by viewModel.isScanningAllDeviceRules.collectAsStateWithLifecycle()
     val householdSyncState by viewModel.householdSyncState.collectAsStateWithLifecycle()
     var showReleaseHistoryDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -160,35 +148,14 @@ fun WeMiSwitchApp(
         org.suppressingfire.wemi.data.groupDevicesByCanonicalRoom(filteredDevices)
     }
 
-    val hasHardwareRuleDialog = hardwareRuleEditorRequest != null ||
-        solarLocationDialogDevice != null ||
-        backupRestoreDialogDevice != null ||
-        pendingDeleteHardwareRule != null
-
     BackHandler(
         enabled = showReleaseHistoryDialog ||
-            householdSyncState.hasAnyDialogOpen ||
-            hasHardwareRuleDialog ||
-            showAddDeviceDialog ||
-            editingDevice != null ||
-            showSsdpScannerSheet ||
-            showAddHomeDialog ||
-            showProvisionApDialog ||
             isEditMode ||
             selectedRoomFilter != null ||
             selectedTab != BottomTab.DEVICES
     ) {
         when {
             showReleaseHistoryDialog -> showReleaseHistoryDialog = false
-            householdSyncState.hasAnyDialogOpen -> viewModel.householdSync.dismissAllDialogs()
-            hasHardwareRuleDialog -> viewModel.dismissHardwareRuleDialogs()
-            showAddDeviceDialog || editingDevice != null -> {
-                viewModel.closeAddDeviceDialog()
-                viewModel.closeEditDeviceDialog()
-            }
-            showSsdpScannerSheet -> viewModel.closeSsdpScanner()
-            showAddHomeDialog -> viewModel.closeAddHomeDialog()
-            showProvisionApDialog -> viewModel.closeProvisionApDialog()
             isEditMode -> viewModel.setEditMode(false)
             selectedRoomFilter != null -> viewModel.selectRoomFilter(null)
             else -> viewModel.selectTab(BottomTab.DEVICES)
@@ -264,13 +231,10 @@ fun WeMiSwitchApp(
             if (isTvMode) {
                 TvDashboardScreen(
                     devices = homeDevices,
-                    rooms = availableRooms,
                     selectedRoomFilter = selectedRoomFilter,
                     isRefreshing = isRefreshing,
                     togglingDeviceIds = togglingDeviceIds,
                     togglingRooms = togglingRooms,
-                    latestSoapLog = soapLogs.firstOrNull(),
-                    onSelectRoomFilter = { viewModel.selectRoomFilter(it) },
                     onToggleDevicePower = { viewModel.toggleDevicePower(it) },
                     onStepDeviceBrightness = { dev, delta -> viewModel.stepDeviceBrightness(dev, delta) },
                     onTriggerMotion = { viewModel.simulateOrRefreshMotion(it) },
@@ -373,6 +337,7 @@ fun WeMiSwitchApp(
                         }
 
                         BottomTab.RULES -> {
+                            val isScanningAllDeviceRules by viewModel.isScanningAllDeviceRules.collectAsStateWithLifecycle()
                             RulesScreen(
                                 homeDevices = homeDevices,
                                 hardwareRulesByDeviceId = hardwareRulesByDeviceId,
@@ -400,6 +365,8 @@ fun WeMiSwitchApp(
                         }
 
                         BottomTab.MORE -> {
+                            val soapLogs by viewModel.soapLogs.collectAsStateWithLifecycle()
+                            val setupDebugSnapshot by viewModel.setupDebugSnapshot.collectAsStateWithLifecycle()
                             MoreScreen(
                                 devices = homeDevices,
                                 soapLogs = soapLogs,

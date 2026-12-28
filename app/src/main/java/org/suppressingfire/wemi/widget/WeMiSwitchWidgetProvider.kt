@@ -74,7 +74,8 @@ class WeMiSwitchWidgetProvider : AppWidgetProvider() {
         const val EXTRA_DISPLAY_NAME = "extra_widget_display_name"
 
         private const val BROADCAST_TIMEOUT_MS = 8_500L
-        private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val widgetExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+        private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + widgetExceptionHandler)
 
         @Volatile
         internal var broadcastTimeoutMs: Long = BROADCAST_TIMEOUT_MS
@@ -118,6 +119,21 @@ class WeMiSwitchWidgetProvider : AppWidgetProvider() {
                             )
                         )
                     }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (e: Throwable) {
+                    SharedSoapLogStore.append(
+                        context = appCtx,
+                        entry = SoapLogEntry(
+                            timestamp = SimpleDateFormat("h:mm:ss a", Locale.US).format(Date()),
+                            deviceName = "Home Screen Widget",
+                            endpoint = "widget://$actionLabel",
+                            soapAction = "Widget#$actionLabel",
+                            statusText = "ERR ${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}",
+                            xmlSnippet = "",
+                            isLiveLanSuccess = false
+                        )
+                    )
                 } finally {
                     pendingResult?.finish()
                 }

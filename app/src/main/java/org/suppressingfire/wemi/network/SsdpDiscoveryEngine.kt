@@ -156,10 +156,6 @@ internal class SsdpDiscoveryEngine(
             setReferenceCounted(false)
             runCatching { acquire() }
         }
-        if (!fastMode && isArcVm && multicastLock != null) {
-            delay(100L) // Allow ChromeOS patchpanel Mojo IPC to enable bidirectional Wi-Fi multicast
-        }
-
         val receiveTimeoutMs = when {
             hasLoopbackTargets -> 250
             fastMode -> 90
@@ -180,6 +176,9 @@ internal class SsdpDiscoveryEngine(
         val probeSemaphore = Semaphore(3)
 
         try {
+            if (!fastMode && isArcVm && multicastLock != null) {
+                delay(100L) // Allow ChromeOS patchpanel Mojo IPC to enable bidirectional Wi-Fi multicast
+            }
             MulticastSocket(null).use { socket ->
                 socket.reuseAddress = true
                 runCatching { socket.receiveBufferSize = 256 * 1024 }
@@ -309,17 +308,18 @@ internal class SsdpDiscoveryEngine(
         val stageACount = liveDiscovered.size
 
         val unseenKnown = knownLocalDevices.filter { known ->
+            val knownSerial = known.serialNumber.takeUnless { LanRuntimeUtils.isPlaceholderSerial(it) }.orEmpty()
+            val knownUdn = LanRuntimeUtils.canonicalHardwareUdn(known.udn)
             known.ipAddress.isNotBlank() &&
                 !LanRuntimeUtils.isCarrierGradeNatIpv4(known.ipAddress) &&
-                liveDiscovered.none {
-                    (it.ipAddress == known.ipAddress && it.port == known.port) ||
-                        (!LanRuntimeUtils.isPlaceholderSerial(known.serialNumber) &&
-                            !LanRuntimeUtils.isPlaceholderSerial(it.serialNumber) &&
-                            it.serialNumber.equals(known.serialNumber, ignoreCase = true)) ||
-                        (LanRuntimeUtils.canonicalHardwareUdn(known.udn).let { cleanKnownUdn ->
-                            cleanKnownUdn.isNotEmpty() &&
-                                cleanKnownUdn.equals(LanRuntimeUtils.canonicalHardwareUdn(it.usn), ignoreCase = true)
-                        })
+                liveDiscovered.none { disc ->
+                    val discSerial = disc.serialNumber.takeUnless { LanRuntimeUtils.isPlaceholderSerial(it) }.orEmpty()
+                    val discUdn = LanRuntimeUtils.canonicalHardwareUdn(disc.usn)
+                    when {
+                        knownSerial.isNotEmpty() && discSerial.isNotEmpty() -> discSerial.equals(knownSerial, ignoreCase = true)
+                        knownUdn.isNotEmpty() && discUdn.isNotEmpty() -> discUdn.equals(knownUdn, ignoreCase = true)
+                        else -> disc.ipAddress == known.ipAddress && disc.port == known.port
+                    }
                 }
         }
         val stageBDescriptors = coroutineScope {

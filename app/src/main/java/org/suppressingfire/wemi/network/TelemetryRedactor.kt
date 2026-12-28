@@ -27,6 +27,11 @@ internal class TelemetryRedactionSession(
     private val macReplacements = LinkedHashMap<String, String>()
     private val serialReplacements = LinkedHashMap<String, String>()
     private val udnReplacements = LinkedHashMap<String, String>()
+    private var replacementsDirty: Boolean = false
+    private var sortedUdnEntries: List<Pair<String, String>> = emptyList()
+    private var sortedSerialEntries: List<Pair<String, String>> = emptyList()
+    private var sortedMacEntries: List<Pair<String, String>> = emptyList()
+    private var sortedSsidEntries: List<Pair<String, String>> = emptyList()
 
     companion object {
         private val GENERIC_SSID_LABELS = setOf(
@@ -113,7 +118,10 @@ internal class TelemetryRedactionSession(
             return clean
         }
         val key = clean.lowercase(Locale.US)
-        return ssidAliases.getOrPut(key) { "SSID#${ssidAliases.size + 1}" }
+        return ssidAliases.getOrPut(key) {
+            replacementsDirty = true
+            "SSID#${ssidAliases.size + 1}"
+        }
     }
 
     fun redactMac(raw: String): String {
@@ -123,8 +131,8 @@ internal class TelemetryRedactionSession(
         }
         val hex = clean.replace(":", "").replace("-", "")
         val redacted = if (hex.length >= 4) "****${hex.takeLast(4).uppercase(Locale.US)}" else "****"
-        macReplacements[clean] = redacted
-        if (hex.length == 12) macReplacements[hex] = redacted
+        if (macReplacements.put(clean, redacted) != redacted) replacementsDirty = true
+        if (hex.length == 12 && macReplacements.put(hex, redacted) != redacted) replacementsDirty = true
         return redacted
     }
 
@@ -134,7 +142,7 @@ internal class TelemetryRedactionSession(
             return clean
         }
         val redacted = if (clean.length > 4) "***${clean.takeLast(4)}" else "****"
-        serialReplacements[clean] = redacted
+        if (serialReplacements.put(clean, redacted) != redacted) replacementsDirty = true
         return redacted
     }
 
@@ -153,7 +161,7 @@ internal class TelemetryRedactionSession(
         } else {
             "****"
         }
-        udnReplacements[clean] = redacted
+        if (udnReplacements.put(clean, redacted) != redacted) replacementsDirty = true
         return redacted
     }
 
@@ -182,36 +190,48 @@ internal class TelemetryRedactionSession(
         }.joinToString("|")
     }
 
+    private fun refreshSortedReplacementsIfDirty() {
+        if (!replacementsDirty) return
+        sortedUdnEntries = udnReplacements.entries
+            .filter { it.key.length >= 6 }
+            .sortedByDescending { it.key.length }
+            .map { it.key to it.value }
+        sortedSerialEntries = serialReplacements.entries
+            .filter { it.key.length >= 5 }
+            .sortedByDescending { it.key.length }
+            .map { it.key to it.value }
+        sortedMacEntries = macReplacements.entries
+            .filter { it.key.length >= 8 }
+            .sortedByDescending { it.key.length }
+            .map { it.key to it.value }
+        sortedSsidEntries = ssidAliases.entries
+            .filter { it.key.length >= 3 }
+            .sortedByDescending { it.key.length }
+            .map { it.key to it.value }
+        replacementsDirty = false
+    }
+
     /**
      * Replaces any known SSIDs, UDNs, serial numbers, and MAC addresses inside free-form trace
      * lines or SOAP packet snippets when `includeSensitiveIdentifiers` is `false`.
      */
     fun scrubFreeText(text: String): String {
         if (includeSensitiveIdentifiers || text.isEmpty()) return text
+        refreshSortedReplacementsIfDirty()
         var result = text
         // Replace longest tokens first so full UDNs match before bare serials
-        udnReplacements.entries
-            .sortedByDescending { it.key.length }
-            .forEach { (raw, masked) ->
-                if (raw.length >= 6) result = result.replace(raw, masked, ignoreCase = true)
-            }
-        serialReplacements.entries
-            .sortedByDescending { it.key.length }
-            .forEach { (raw, masked) ->
-                if (raw.length >= 5) result = result.replace(raw, masked, ignoreCase = true)
-            }
-        macReplacements.entries
-            .sortedByDescending { it.key.length }
-            .forEach { (raw, masked) ->
-                if (raw.length >= 8) result = result.replace(raw, masked, ignoreCase = true)
-            }
-        ssidAliases.entries
-            .sortedByDescending { it.key.length }
-            .forEach { (rawKey, alias) ->
-                if (rawKey.length >= 3) {
-                    result = Regex(Regex.escape(rawKey), RegexOption.IGNORE_CASE).replace(result, alias)
-                }
-            }
+        for ((raw, masked) in sortedUdnEntries) {
+            result = result.replace(raw, masked, ignoreCase = true)
+        }
+        for ((raw, masked) in sortedSerialEntries) {
+            result = result.replace(raw, masked, ignoreCase = true)
+        }
+        for ((raw, masked) in sortedMacEntries) {
+            result = result.replace(raw, masked, ignoreCase = true)
+        }
+        for ((rawKey, alias) in sortedSsidEntries) {
+            result = result.replace(rawKey, alias, ignoreCase = true)
+        }
         result = XML_SSID_REGEX.replace(result) { m ->
             val inner = m.groupValues[2].trim()
             if (inner.startsWith("SSID#")) m.value else "${m.groupValues[1]}${redactSsid(inner)}${m.groupValues[3]}"

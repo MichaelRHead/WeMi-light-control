@@ -62,14 +62,16 @@ object LanRuntimeUtils {
         return canonicalHardwareUdn(udn)
     }
 
+    private val cachedIsRobolectric: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        (Build.FINGERPRINT ?: "").contains("robolectric", ignoreCase = true) ||
+            runCatching { Class.forName("org.robolectric.Robolectric"); true }.getOrDefault(false)
+    }
+
     /**
      * Returns true when executing inside a local JVM Robolectric test runner rather than on
      * physical Android / Android TV hardware.
      */
-    fun isRunningInRobolectric(): Boolean {
-        return (Build.FINGERPRINT ?: "").contains("robolectric", ignoreCase = true) ||
-            runCatching { Class.forName("org.robolectric.Robolectric"); true }.getOrDefault(false)
-    }
+    fun isRunningInRobolectric(): Boolean = cachedIsRobolectric
 
     private fun parseIpv4OctetsOrNull(raw: String?): List<Int>? {
         val cleaned = raw?.trim()

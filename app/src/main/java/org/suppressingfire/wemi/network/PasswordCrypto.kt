@@ -52,7 +52,7 @@ object PasswordCrypto {
             val md5 = MessageDigest.getInstance("MD5")
             md5.update(keyBytes)
             md5.update(saltBytes)
-            derivedKey = md5.digest().copyOfRange(0, 16)
+            derivedKey = md5.digest()
 
             val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding")
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(derivedKey, "AES"), IvParameterSpec(ivBytes))
@@ -93,7 +93,7 @@ object PasswordCrypto {
             val md5 = MessageDigest.getInstance("MD5")
             md5.update(keyBytes)
             md5.update(saltBytes)
-            derivedKey = md5.digest().copyOfRange(0, 16)
+            derivedKey = md5.digest()
 
             val base64Part = if (hasLengthSuffix && encryptedPayload.length > 4) {
                 encryptedPayload.substring(0, encryptedPayload.length - 4)

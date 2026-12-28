@@ -7,7 +7,6 @@ import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,10 +38,11 @@ internal class HouseholdSyncUiController(
         appContext = appContext,
         localIpProvider = { repository.detectCurrentLanIp() }
     )
+    @Volatile
     private var lanServer: HouseholdSyncLanServer? = null
-    private var discoverJob: Job? = null
-    private var pushJob: Job? = null
-    private var receiveJob: Job? = null
+    private val discoverSlot = SingleFlightJobSlot()
+    private val pushSlot = SingleFlightJobSlot()
+    private val receiveSlot = SingleFlightJobSlot()
     private val receiveSessionEpoch = java.util.concurrent.atomic.AtomicInteger(0)
 
     private val _uiState = MutableStateFlow(HouseholdSyncUiState())
@@ -126,10 +126,8 @@ internal class HouseholdSyncUiController(
     }
 
     fun closeSendDialog() {
-        discoverJob?.cancel()
-        discoverJob = null
-        pushJob?.cancel()
-        pushJob = null
+        discoverSlot.cancel()
+        pushSlot.cancel()
         _uiState.update {
             it.copy(
                 showSendDialog = false,
@@ -142,10 +140,11 @@ internal class HouseholdSyncUiController(
     }
 
     fun discoverLanPeers(discoveryUdpPort: Int = HouseholdSyncLanServer.DEFAULT_DISCOVERY_UDP_PORT) {
-        discoverJob?.cancel()
         _uiState.update { it.copy(isDiscoveringPeers = true, sendErrorMessage = null) }
-        lateinit var jobRef: Job
-        jobRef = scope.launch {
+        discoverSlot.launch(
+            scope = scope,
+            onFinallyIfCurrent = { _uiState.update { it.copy(isDiscoveringPeers = false) } }
+        ) {
             try {
                 val peers = lanClient.discoverPeers(discoveryUdpPort = discoveryUdpPort)
                 _uiState.update { state ->
@@ -176,14 +175,8 @@ internal class HouseholdSyncUiController(
                         )
                     }
                 }
-            } finally {
-                if (discoverJob === jobRef) {
-                    discoverJob = null
-                    _uiState.update { it.copy(isDiscoveringPeers = false) }
-                }
             }
         }
-        discoverJob = jobRef
     }
 
     fun pushToLanPeer(
@@ -192,9 +185,7 @@ internal class HouseholdSyncUiController(
         pairingCode: String,
         isTvSender: Boolean = false
     ) {
-        discoverJob?.cancel()
-        discoverJob = null
-        pushJob?.cancel()
+        discoverSlot.cancel()
         _uiState.update {
             it.copy(
                 isDiscoveringPeers = false,
@@ -203,8 +194,10 @@ internal class HouseholdSyncUiController(
                 sendStatusMessage = "Encrypting & sending..."
             )
         }
-        lateinit var jobRef: Job
-        jobRef = scope.launch {
+        pushSlot.launch(
+            scope = scope,
+            onFinallyIfCurrent = { _uiState.update { it.copy(isPushingToPeer = false) } }
+        ) {
             try {
                 val label = deviceDisplayLabel(isTvSender)
                 val bundle = withContext(Dispatchers.IO) {
@@ -228,8 +221,7 @@ internal class HouseholdSyncUiController(
                     senderLabel = label
                 )
                 if (result.success) {
-                    discoverJob?.cancel()
-                    discoverJob = null
+                    discoverSlot.cancel()
                     _uiState.update {
                         it.copy(
                             showSendDialog = false,
@@ -259,14 +251,8 @@ internal class HouseholdSyncUiController(
                         sendErrorMessage = "Could not send household config: ${e.message ?: "error"}"
                     )
                 }
-            } finally {
-                if (pushJob === jobRef) {
-                    pushJob = null
-                    _uiState.update { it.copy(isPushingToPeer = false) }
-                }
             }
         }
-        pushJob = jobRef
     }
 
     fun openReceiveDialog(
@@ -285,7 +271,7 @@ internal class HouseholdSyncUiController(
                 receiveStatusMessage = "Starting local Wi-Fi pairing receiver..."
             )
         }
-        receiveJob = scope.launch {
+        receiveSlot.launch(scope = scope) {
             val server = HouseholdSyncLanServer(
                 localIpProvider = { repository.detectCurrentLanIp() },
                 appContext = appContext,
@@ -383,7 +369,7 @@ internal class HouseholdSyncUiController(
     fun pauseReceiveSessionForBackground() {
         val current = _uiState.value
         if (!current.showReceiveDialog || current.pendingImport != null) return
-        if (current.activeReceiveSession == null && lanServer == null && receiveJob == null) return
+        if (current.activeReceiveSession == null && lanServer == null && !receiveSlot.isActive) return
         stopLanServer()
         _uiState.update {
             if (!it.showReceiveDialog || it.pendingImport != null) it else it.copy(
@@ -438,10 +424,8 @@ internal class HouseholdSyncUiController(
     }
 
     fun dismissAllDialogs() {
-        discoverJob?.cancel()
-        discoverJob = null
-        pushJob?.cancel()
-        pushJob = null
+        discoverSlot.cancel()
+        pushSlot.cancel()
         stopLanServer()
         _uiState.update { HouseholdSyncUiState() }
     }
@@ -452,8 +436,7 @@ internal class HouseholdSyncUiController(
 
     private fun stopLanServer() {
         receiveSessionEpoch.incrementAndGet()
-        receiveJob?.cancel()
-        receiveJob = null
+        receiveSlot.cancel()
         val active = lanServer
         lanServer = null
         active?.close()

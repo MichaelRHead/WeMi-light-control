@@ -1,8 +1,5 @@
 package org.suppressingfire.wemi.data
 
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -13,7 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import org.suppressingfire.wemi.network.DeviceHardwareRulesSnapshot
@@ -36,16 +32,16 @@ import org.suppressingfire.wemi.network.LanRuntimeUtils
 internal class HardwareRulesCoordinator(
     private val dao: SwitchDao,
     private val hardwareRulesClient: HardwareRulesClient,
-    private val lanSemaphore: Semaphore,
-    private val deviceMutexes: ConcurrentHashMap<String, Mutex>,
+    private val concurrency: DeviceConcurrencyState,
     private val isDemoShowroomMode: () -> Boolean,
     private val appendLog: (SoapLogEntry) -> Unit,
     private val nowFormatted: () -> String
 ) {
+    private val lanSemaphore get() = concurrency.lanSemaphore
     private val demoStore = DemoHardwareRulesStore(nowFormatted)
-    private val stateEpoch = AtomicLong(0L)
-    private val scanAllCount = AtomicInteger(0)
     private val opCountLock = Any()
+    private var stateEpoch: Long = 0L
+    private var scanAllCount: Int = 0
     private val activeOpCounts = HashMap<Int, Int>()
 
     private val _hardwareRulesByDeviceId = MutableStateFlow<Map<Int, DeviceHardwareRulesSnapshot>>(emptyMap())
@@ -58,15 +54,16 @@ internal class HardwareRulesCoordinator(
     private val _isScanningAll = MutableStateFlow(false)
     val isScanningAll: StateFlow<Boolean> = _isScanningAll.asStateFlow()
 
-    private fun mutexFor(device: DeviceEntity): Mutex =
-        deviceMutexes.getOrPut(device.concurrencyKey()) { Mutex() }
+    private fun currentEpoch(): Long = synchronized(opCountLock) { stateEpoch }
+
+    private fun mutexFor(device: DeviceEntity): Mutex = concurrency.mutexFor(device)
 
     private fun isSyntheticDemoEndpoint(device: DeviceEntity): Boolean =
         isDemoShowroomMode() && device.ipAddress != "127.0.0.1" && device.ipAddress != "localhost"
 
     private fun beginDeviceOp(deviceId: Int, opEpoch: Long) {
         synchronized(opCountLock) {
-            if (stateEpoch.get() != opEpoch) return
+            if (stateEpoch != opEpoch) return
             activeOpCounts[deviceId] = (activeOpCounts[deviceId] ?: 0) + 1
             _inspectingDeviceIds.value = activeOpCounts.keys.toSet()
         }
@@ -74,7 +71,7 @@ internal class HardwareRulesCoordinator(
 
     private fun endDeviceOp(deviceId: Int, opEpoch: Long) {
         synchronized(opCountLock) {
-            if (stateEpoch.get() != opEpoch) return
+            if (stateEpoch != opEpoch) return
             val next = (activeOpCounts[deviceId] ?: 0) - 1
             if (next <= 0) activeOpCounts.remove(deviceId) else activeOpCounts[deviceId] = next
             _inspectingDeviceIds.value = activeOpCounts.keys.toSet()
@@ -82,15 +79,15 @@ internal class HardwareRulesCoordinator(
     }
 
     fun clearRuntimeState() {
-        stateEpoch.incrementAndGet()
         demoStore.clear()
         _hardwareRulesByDeviceId.value = emptyMap()
         synchronized(opCountLock) {
+            stateEpoch++
             activeOpCounts.clear()
             _inspectingDeviceIds.value = emptySet()
+            scanAllCount = 0
+            _isScanningAll.value = false
         }
-        scanAllCount.set(0)
-        _isScanningAll.value = false
     }
 
     fun evictDevice(deviceId: Int) {
@@ -107,7 +104,7 @@ internal class HardwareRulesCoordinator(
         device: DeviceEntity,
         forceRecheck: Boolean = false
     ): DeviceHardwareRulesSnapshot {
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             val allDevices = dao.getAllDevices().first()
             val demoSnap = demoStore.getOrCreateSnapshot(device, allDevices)
@@ -170,8 +167,12 @@ internal class HardwareRulesCoordinator(
         networkKey: String,
         forceRecheck: Boolean = false
     ): List<DeviceHardwareRulesSnapshot> {
-        val opEpoch = stateEpoch.get()
-        if (scanAllCount.incrementAndGet() > 0) _isScanningAll.value = true
+        val opEpoch = synchronized(opCountLock) {
+            val epoch = stateEpoch
+            scanAllCount++
+            _isScanningAll.value = true
+            epoch
+        }
         return try {
             val homeDevices = dao.getAllDevices().first()
                 .filter { it.networkKey == networkKey && it.isReachable && it.parsedType != DeviceType.MOTION_SENSOR }
@@ -181,15 +182,17 @@ internal class HardwareRulesCoordinator(
                 }.awaitAll()
             }
         } finally {
-            if (stateEpoch.get() == opEpoch && scanAllCount.decrementAndGet() <= 0) {
-                scanAllCount.set(0)
-                _isScanningAll.value = false
+            synchronized(opCountLock) {
+                if (stateEpoch == opEpoch) {
+                    scanAllCount = (scanAllCount - 1).coerceAtLeast(0)
+                    _isScanningAll.value = scanAllCount > 0
+                }
             }
         }
     }
 
     suspend fun saveHardwareRule(device: DeviceEntity, draft: HardwareRuleDraft): HardwareRulesWriteResult {
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (draft.existingRuleId != null) {
             val cached = _hardwareRulesByDeviceId.value[device.id]?.rules?.firstOrNull { it.ruleId == draft.existingRuleId }
             if (cached != null && (!cached.isOwnedByInspectedSwitch || cached.isSharedMultiSwitch)) {
@@ -229,7 +232,7 @@ internal class HardwareRulesCoordinator(
 
     suspend fun toggleHardwareRule(device: DeviceEntity, rule: HardwareRule, enabled: Boolean): HardwareRulesWriteResult {
         if (!rule.isOwnedByInspectedSwitch || rule.isSharedMultiSwitch) return refusedOwnershipResult(device.id, rule.isSharedMultiSwitch)
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             return runDemoMutation(device, opEpoch) { all -> demoStore.toggleRule(device, all, rule.ruleId, enabled) }
         }
@@ -246,7 +249,7 @@ internal class HardwareRulesCoordinator(
 
     suspend fun deleteHardwareRule(device: DeviceEntity, rule: HardwareRule): HardwareRulesWriteResult {
         if (!rule.isOwnedByInspectedSwitch || rule.isSharedMultiSwitch) return refusedOwnershipResult(device.id, rule.isSharedMultiSwitch)
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             return runDemoMutation(device, opEpoch) { all -> demoStore.deleteRule(device, all, rule.ruleId) }
         }
@@ -262,7 +265,7 @@ internal class HardwareRulesCoordinator(
     }
 
     suspend fun syncDeviceClock(device: DeviceEntity): HardwareRulesWriteResult {
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             return runDemoMutation(device, opEpoch) { all -> demoStore.syncClock(device, all) }
         }
@@ -307,7 +310,7 @@ internal class HardwareRulesCoordinator(
     }
 
     suspend fun updateDeviceSolarLocation(device: DeviceEntity, location: HardwareLocationInfo): HardwareRulesWriteResult {
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             return runDemoMutation(device, opEpoch) { all -> demoStore.updateLocation(device, all, location) }
         }
@@ -319,7 +322,7 @@ internal class HardwareRulesCoordinator(
     }
 
     suspend fun restoreHardwareRulesBackup(device: DeviceEntity, backupFilePath: String): HardwareRulesWriteResult {
-        val opEpoch = stateEpoch.get()
+        val opEpoch = currentEpoch()
         if (isSyntheticDemoEndpoint(device)) {
             return runDemoMutation(device, opEpoch) { all -> demoStore.restoreBackup(device, all, backupFilePath) }
         }
@@ -336,12 +339,12 @@ internal class HardwareRulesCoordinator(
         device: DeviceEntity,
         opEpoch: Long,
         block: (List<DeviceEntity>) -> HardwareRulesWriteResult
-    ): HardwareRulesWriteResult {
+    ): HardwareRulesWriteResult = mutexFor(device).withLock {
         val res = block(dao.getAllDevices().first())
         if (isCommitStillValid(opEpoch, device)) {
             res.snapshot?.let { snap -> _hardwareRulesByDeviceId.update { it + (device.id to snap) } }
         }
-        return res
+        res
     }
 
     private fun refusedOwnershipResult(deviceId: Int, isSharedMultiSwitch: Boolean): HardwareRulesWriteResult =
@@ -378,7 +381,9 @@ internal class HardwareRulesCoordinator(
                         _hardwareRulesByDeviceId.update { it + (tracked.id to snap) }
                     } else {
                         if (healedPort != null) persistDeviceUpdatesLocked(opEpoch, tracked, healedPort = healedPort)
-                        val refreshedBackups = hardwareRulesClient.listBackupsForDevice(tracked)
+                        val refreshedBackups = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            hardwareRulesClient.listBackupsForDevice(tracked)
+                        }
                         _hardwareRulesByDeviceId.update { map ->
                             val existing = map[tracked.id] ?: return@update map
                             map + (tracked.id to existing.copy(availableBackups = refreshedBackups))
@@ -395,7 +400,7 @@ internal class HardwareRulesCoordinator(
     }
 
     private suspend fun isCommitStillValid(opEpoch: Long, target: DeviceEntity): Boolean {
-        if (stateEpoch.get() != opEpoch) return false
+        if (currentEpoch() != opEpoch) return false
         val current = dao.getDeviceById(target.id) ?: return false
         return current.concurrencyKey() == target.concurrencyKey()
     }
@@ -407,7 +412,7 @@ internal class HardwareRulesCoordinator(
         longPressCapable: Boolean
     ) {
         val current = dao.getDeviceById(target.id) ?: return
-        if (stateEpoch.get() != opEpoch || current.concurrencyKey() != target.concurrencyKey()) return
+        if (currentEpoch() != opEpoch || current.concurrencyKey() != target.concurrencyKey()) return
         mutexFor(current).withLock { persistDeviceUpdatesLocked(opEpoch, current, capability, longPressCapable) }
     }
 
@@ -419,7 +424,7 @@ internal class HardwareRulesCoordinator(
         healedPort: Int? = null,
         resolvedUdn: String? = null
     ): DeviceEntity? {
-        if (stateEpoch.get() != opEpoch) return null
+        if (currentEpoch() != opEpoch) return null
         val fresh = dao.getDeviceById(target.id) ?: return null
         if (fresh.concurrencyKey() != target.concurrencyKey()) return null
         val nextCap = capability?.name ?: fresh.hardwareRulesCapability

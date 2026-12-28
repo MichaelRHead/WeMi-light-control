@@ -339,13 +339,10 @@ class StartupScanningStateE2ETest {
             WeMiTheme {
                 TvDashboardScreen(
                     devices = listOf(dimmer, offlineSwitch),
-                    rooms = listOf("Media Room"),
                     selectedRoomFilter = null,
                     isRefreshing = false,
                     togglingDeviceIds = emptySet(),
                     togglingRooms = emptySet(),
-                    latestSoapLog = null,
-                    onSelectRoomFilter = {},
                     onToggleDevicePower = {},
                     onStepDeviceBrightness = { _, _ -> },
                     onTriggerMotion = {},

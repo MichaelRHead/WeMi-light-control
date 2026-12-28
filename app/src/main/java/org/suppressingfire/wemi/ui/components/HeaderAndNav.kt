@@ -30,15 +30,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -85,17 +84,6 @@ fun TopHeader(
         stringResource(R.string.action_edit)
     }
     val addDeviceLabel = addButtonContentDescription ?: stringResource(R.string.action_add_device)
-
-    val infiniteTransition = rememberInfiniteTransition(label = "refreshSpin")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "refreshRotation"
-    )
 
     Column(
         modifier = modifier
@@ -316,14 +304,7 @@ fun TopHeader(
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.16f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .rotate(if (isRefreshing) rotation else 0f)
-                        )
+                        RefreshActionIcon(isRefreshing = isRefreshing)
                     }
                 }
 
@@ -388,4 +369,30 @@ fun TopHeader(
             }
         }
     }
+}
+
+@Composable
+private fun RefreshActionIcon(isRefreshing: Boolean) {
+    val rotationState = if (isRefreshing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "refreshSpin")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "refreshRotation"
+        )
+    } else {
+        null
+    }
+    Icon(
+        imageVector = Icons.Default.Refresh,
+        contentDescription = null,
+        tint = Color.White,
+        modifier = Modifier
+            .size(20.dp)
+            .graphicsLayer { rotationZ = rotationState?.value ?: 0f }
+    )
 }

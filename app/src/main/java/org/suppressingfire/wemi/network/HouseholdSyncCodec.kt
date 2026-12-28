@@ -369,8 +369,9 @@ object HouseholdSyncCodec {
     internal fun isCgnatLabel(raw: String?): Boolean {
         val clean = raw?.trim().orEmpty()
         if (clean.isEmpty()) return false
+        if (LanRuntimeUtils.isCarrierGradeNatIpv4(clean.substringBefore('/'))) return true
         if (clean.startsWith("LAN ", ignoreCase = true)) {
-            val suffix = clean.removePrefix("LAN ").removePrefix("lan ").trim().substringBefore('/')
+            val suffix = clean.substring(4).trim().substringBefore('/')
             if (LanRuntimeUtils.isCarrierGradeNatIpv4(suffix)) return true
         }
         val parenToken = clean.substringAfter('(', "").substringBefore(')', "").trim()

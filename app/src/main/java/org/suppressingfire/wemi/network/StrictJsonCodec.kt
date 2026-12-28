@@ -155,8 +155,11 @@ internal object StrictJsonCodec {
                             'u' -> {
                                 if (pos + 4 > src.length) throw IllegalArgumentException("Truncated \\u escape")
                                 val hex = src.substring(pos, pos + 4)
-                                val code = hex.toIntOrNull(16)
-                                    ?: throw IllegalArgumentException("Invalid \\u escape '$hex'")
+                                val allHex = hex.all { c ->
+                                    c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F'
+                                }
+                                if (!allHex) throw IllegalArgumentException("Invalid \\u escape '$hex'")
+                                val code = hex.toInt(16)
                                 out.append(code.toChar())
                                 pos += 4
                             }

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,17 +46,20 @@ fun FanIllustration(
         else -> 0.55f
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "fanSpinTransition")
-    val fanBladeAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "fanBladeAngle"
-    )
-    val effectiveRotation = if (activeSpin) fanBladeAngle else 18f
+    val fanBladeAngleState = if (activeSpin) {
+        val infiniteTransition = rememberInfiniteTransition(label = "fanSpinTransition")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "fanBladeAngle"
+        )
+    } else {
+        null
+    }
 
     Canvas(
         modifier = modifier
@@ -122,6 +124,7 @@ fun FanIllustration(
             activeSpin -> Color(0xFF67E8F9)
             else -> Color(0xFF94A3B8)
         }
+        val effectiveRotation = fanBladeAngleState?.value ?: 18f
         for (i in 0 until 4) {
             rotate(degrees = effectiveRotation + (i * 90f), pivot = fanCenter) {
                 drawOval(

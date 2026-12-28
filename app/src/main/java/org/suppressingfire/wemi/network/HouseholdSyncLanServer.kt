@@ -89,12 +89,14 @@ class HouseholdSyncLanServer(
     private val authLock = Any()
     private val pendingChallenges = LinkedHashMap<String, HouseholdSyncPake.ServerChallenge>()
     private var helloChallengesIssued = 0
+    private var sessionEpoch = 0L
 
+    @Volatile private var isClosed: Boolean = false
     @Volatile private var activePairingCode: String = ""
     @Volatile private var activeExpiresAtMs: Long = 0L
     @Volatile private var activeSession: HouseholdSyncServerSession? = null
+    @Volatile private var serverSocket: ServerSocket? = null
 
-    private var serverSocket: ServerSocket? = null
     private var udpBeaconHandle: HouseholdSyncHttpFraming.UdpBeaconHandle? = null
     private var tcpAcceptJob: Job? = null
     private var expiryJob: Job? = null
@@ -111,6 +113,7 @@ class HouseholdSyncLanServer(
         onSessionExpired: () -> Unit,
         onSessionLockedOut: () -> Unit
     ): HouseholdSyncServerSession? {
+        if (isClosed || !scope.isActive) return null
         stopSession()
 
         val rawLocalIp = localIpProvider().trim()
@@ -147,6 +150,7 @@ class HouseholdSyncLanServer(
 
         serverSocket = tcpSocket
         synchronized(authLock) {
+            sessionEpoch++
             pendingChallenges.clear()
             helloChallengesIssued = 0
             activePairingCode = pin
@@ -178,30 +182,44 @@ class HouseholdSyncLanServer(
         activeSession = session
 
         tcpAcceptJob = scope.launch {
-            while (isActive && isRunning.get() && !tcpSocket.isClosed) {
+            while (isActive && isRunning.get() && !isClosed && !tcpSocket.isClosed) {
                 try {
                     val client = tcpSocket.accept()
+                    if (isClosed || !scope.isActive) {
+                        runCatching { client.close() }
+                        break
+                    }
                     if (!connectionPermits.tryAcquire()) {
                         runCatching { client.close() }
                         continue
                     }
+                    val started = AtomicBoolean(false)
                     try {
-                        scope.launch {
+                        val handlerJob = scope.launch {
+                            if (!started.compareAndSet(false, true)) return@launch
                             try {
                                 handleClient(client, onPayloadReceived, onSessionLockedOut)
                             } finally {
                                 connectionPermits.release()
                             }
                         }
+                        handlerJob.invokeOnCompletion {
+                            if (started.compareAndSet(false, true)) {
+                                runCatching { client.close() }
+                                connectionPermits.release()
+                            }
+                        }
                     } catch (t: Throwable) {
-                        connectionPermits.release()
-                        runCatching { client.close() }
+                        if (started.compareAndSet(false, true)) {
+                            connectionPermits.release()
+                            runCatching { client.close() }
+                        }
                         if (t is CancellationException) throw t
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (!isRunning.get()) break
+                    if (!isRunning.get() || isClosed) break
                 }
             }
         }
@@ -223,6 +241,7 @@ class HouseholdSyncLanServer(
     @Synchronized
     fun stopSession() {
         synchronized(authLock) {
+            sessionEpoch++
             isRunning.set(false)
             activePairingCode = ""
             activeExpiresAtMs = 0L
@@ -242,6 +261,7 @@ class HouseholdSyncLanServer(
 
     @Synchronized
     fun close() {
+        isClosed = true
         stopSession()
         scope.cancel()
     }
@@ -305,7 +325,9 @@ class HouseholdSyncLanServer(
     }
 
     private fun handleHelloRequest(sock: Socket) {
-        val (status, body) = synchronized(authLock) {
+        var reservedPin = ""
+        var reservedEpoch = -1L
+        val earlyError: Pair<String, String>? = synchronized(authLock) {
             when {
                 payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
                 !isRunning.get() || activePairingCode.length != 6 || System.currentTimeMillis() >= activeExpiresAtMs ->
@@ -315,7 +337,27 @@ class HouseholdSyncLanServer(
                     "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
                 else -> {
                     helloChallengesIssued++
-                    val challenge = HouseholdSyncPake.createServerChallenge(activePairingCode)
+                    reservedPin = activePairingCode
+                    reservedEpoch = sessionEpoch
+                    null
+                }
+            }
+        }
+        if (earlyError != null) {
+            HouseholdSyncHttpFraming.sendJsonResponse(sock, earlyError.first, earlyError.second)
+            return
+        }
+
+        // Run expensive PBKDF2 + 2048-bit modPow outside authLock so Main-thread stopSession()/close() never stalls.
+        val challenge = HouseholdSyncPake.createServerChallenge(reservedPin)
+        val (status, body) = synchronized(authLock) {
+            when {
+                payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
+                sessionEpoch != reservedEpoch || !isRunning.get() || System.currentTimeMillis() >= activeExpiresAtMs ->
+                    "410 Gone" to """{"ok":false,"error":"session_closed"}"""
+                failedAuthAttempts.get() >= MAX_FAILED_AUTH_ATTEMPTS ->
+                    "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
+                else -> {
                     if (pendingChallenges.size >= MAX_ACTIVE_CHALLENGES) {
                         pendingChallenges.keys.firstOrNull()?.let { pendingChallenges.remove(it) }
                     }
@@ -347,7 +389,9 @@ class HouseholdSyncLanServer(
 
         var acceptedPayload: ReceivedHouseholdSync? = null
         var shouldLockOut = false
-        val (status, body) = synchronized(authLock) {
+        var burnedChallenge: HouseholdSyncPake.ServerChallenge? = null
+        var reservedEpoch = -1L
+        val preAuthError: Pair<String, String>? = synchronized(authLock) {
             when {
                 payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
                 !isRunning.get() || activePairingCode.length != 6 || System.currentTimeMillis() >= activeExpiresAtMs ->
@@ -355,7 +399,7 @@ class HouseholdSyncLanServer(
                 failedAuthAttempts.get() >= MAX_FAILED_AUTH_ATTEMPTS ->
                     "429 Too Many Requests" to """{"ok":false,"error":"locked_out"}"""
                 else -> {
-                    // Single-use nonce: burn immediately before verifying to prevent replays.
+                    // Single-use nonce: burn immediately under authLock before unlocked decryption.
                     val challenge = pendingChallenges.remove(parsedPush.nonceB64)
                     if (challenge == null) {
                         val failures = failedAuthAttempts.incrementAndGet()
@@ -367,12 +411,40 @@ class HouseholdSyncLanServer(
                             "401 Unauthorized" to """{"ok":false,"error":"invalid_handshake"}"""
                         }
                     } else {
-                        try {
-                            val (senderLabel, plaintextJson) = HouseholdSyncPake.decryptPushV2(parsedPush, challenge)
-                            val bundle = HouseholdSyncCodec.decodeFromJson(
-                                plaintextJson,
-                                allowLoopback = allowLoopbackForTests
-                            )
+                        burnedChallenge = challenge
+                        reservedEpoch = sessionEpoch
+                        null
+                    }
+                }
+            }
+        }
+
+        val (status, body) = if (preAuthError != null) {
+            preAuthError
+        } else {
+            val decryptedOutcome = try {
+                val (senderLabel, plaintextJson) = HouseholdSyncPake.decryptPushV2(parsedPush, burnedChallenge!!)
+                val bundle = HouseholdSyncCodec.decodeFromJson(
+                    plaintextJson,
+                    allowLoopback = allowLoopbackForTests
+                )
+                Result.success(senderLabel to bundle)
+            } catch (e: SecurityException) {
+                Result.failure(e)
+            } catch (e: IllegalArgumentException) {
+                Result.failure(e)
+            }
+
+            synchronized(authLock) {
+                if (sessionEpoch != reservedEpoch) {
+                    "410 Gone" to """{"ok":false,"error":"session_closed"}"""
+                } else if (decryptedOutcome.isSuccess) {
+                    val (senderLabel, bundle) = decryptedOutcome.getOrThrow()
+                    when {
+                        payloadAccepted.get() -> "409 Conflict" to """{"ok":false,"error":"already_received"}"""
+                        !isRunning.get() || System.currentTimeMillis() >= activeExpiresAtMs ->
+                            "410 Gone" to """{"ok":false,"error":"session_closed"}"""
+                        else -> {
                             payloadAccepted.set(true)
                             isRunning.set(false)
                             acceptedPayload = ReceivedHouseholdSync(
@@ -381,7 +453,11 @@ class HouseholdSyncLanServer(
                                 bundle = bundle
                             )
                             "200 OK" to """{"ok":true,"homes":${bundle.homes.size},"devices":${bundle.devices.size}}"""
-                        } catch (_: SecurityException) {
+                        }
+                    }
+                } else {
+                    when (decryptedOutcome.exceptionOrNull()) {
+                        is SecurityException -> {
                             val failures = failedAuthAttempts.incrementAndGet()
                             if (failures >= MAX_FAILED_AUTH_ATTEMPTS) {
                                 isRunning.set(false)
@@ -390,9 +466,8 @@ class HouseholdSyncLanServer(
                             } else {
                                 "401 Unauthorized" to """{"ok":false,"error":"invalid_code"}"""
                             }
-                        } catch (_: IllegalArgumentException) {
-                            "400 Bad Request" to """{"ok":false,"error":"invalid_household_json"}"""
                         }
+                        else -> "400 Bad Request" to """{"ok":false,"error":"invalid_household_json"}"""
                     }
                 }
             }

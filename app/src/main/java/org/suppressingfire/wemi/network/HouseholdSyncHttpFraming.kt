@@ -143,6 +143,7 @@ internal object HouseholdSyncHttpFraming {
         maxHeaderLineBytes: Int
     ): HeaderLineResult {
         val baos = ByteArrayOutputStream()
+        var rawBytesRead = 0
         while (true) {
             val remainingMs = remainingDeadlineMs(deadlineNs)
             if (remainingMs <= 0L) return HeaderLineResult.Timeout
@@ -154,8 +155,9 @@ internal object HouseholdSyncHttpFraming {
             }
             if (b == -1) return HeaderLineResult.Eof
             if (b == '\n'.code) break
+            rawBytesRead++
+            if (rawBytesRead > maxHeaderLineBytes) return HeaderLineResult.TooLong
             if (b != '\r'.code) {
-                if (baos.size() >= maxHeaderLineBytes) return HeaderLineResult.TooLong
                 baos.write(b)
             }
         }

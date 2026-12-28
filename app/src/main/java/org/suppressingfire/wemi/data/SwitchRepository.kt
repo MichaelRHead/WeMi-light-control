@@ -5,7 +5,8 @@ import androidx.core.content.edit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,12 +16,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import org.suppressingfire.wemi.network.DeviceHardwareRulesSnapshot
 import org.suppressingfire.wemi.network.GenaEventNotification
 import org.suppressingfire.wemi.network.GenaSubscriptionManager
@@ -40,7 +40,6 @@ import org.suppressingfire.wemi.network.ProvisionerClient
 import org.suppressingfire.wemi.network.ScannedAp
 import org.suppressingfire.wemi.network.SetupDeviceDescriptor
 import org.suppressingfire.wemi.network.SharedSoapLogStore
-import org.suppressingfire.wemi.network.SoapCallResult
 import org.suppressingfire.wemi.network.SsdpScanReport
 import org.suppressingfire.wemi.network.XmlAndSkuParser
 
@@ -56,9 +55,9 @@ data class HomeReconnectSummary(
 /**
  * Primary data and domain repository for WeMi Light Control.
  *
- * Keeps RTOS-safe `Semaphore(3)` concurrency, per-device `Mutex` serialization, and unified
- * optimistic SOAP execution here while delegating discovery, GENA/health polling, provisioning,
- * hardware rules inspection ([HardwareRulesCoordinator]), and CRUD to focused coordinators.
+ * Shares process-wide RTOS-safe `Semaphore(3)` concurrency and per-device `Mutex` serialization
+ * via [DeviceConcurrencyState] while delegating commands, discovery, GENA/health polling,
+ * provisioning, hardware rules inspection ([HardwareRulesCoordinator]), and CRUD to coordinators.
  */
 class SwitchRepository(
     private val dao: SwitchDao,
@@ -71,7 +70,21 @@ class SwitchRepository(
         portProber = { ip, port, expected -> networkClient.probeWemoPort(ip, port, expected) }
     )
 ) {
-    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val repoExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        if (throwable is CancellationException) return@CoroutineExceptionHandler
+        appendLog(
+            SoapLogEntry(
+                timestamp = nowFormatted(),
+                deviceName = "Repository Background",
+                endpoint = "internal://repoScope",
+                soapAction = "CoroutineException",
+                statusText = "ERR ${throwable.javaClass.simpleName}: ${throwable.message.orEmpty().take(120)}",
+                xmlSnippet = "",
+                isLiveLanSuccess = false
+            )
+        )
+    }
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + repoExceptionHandler)
     private val prefs = context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val defaultDemoMode = initialDemoModeOverride
         ?: prefs?.takeIf { it.contains(KEY_DEMO_SHOWROOM_MODE) }?.getBoolean(KEY_DEMO_SHOWROOM_MODE, false)
@@ -82,9 +95,8 @@ class SwitchRepository(
 
     private val initialSeedDone = MutableStateFlow(false)
     private val seedAndModeMutex = Mutex()
-    private val lanSemaphore = Semaphore(3)
-    private val deviceMutexes = ConcurrentHashMap<String, Mutex>()
-    private val lastSetStateTimestampMs = ConcurrentHashMap<Int, Long>()
+    private val concurrency = DeviceConcurrencyState.forContext(context)
+    private val lastSetStateTimestampMs get() = concurrency.lastSetStateTimestampMs
 
     private val _soapLogs: MutableStateFlow<List<SoapLogEntry>> = SharedSoapLogStore.flowFor(context)
     val soapLogs: StateFlow<List<SoapLogEntry>> = _soapLogs.asStateFlow()
@@ -98,11 +110,8 @@ class SwitchRepository(
 
     private fun nowFormatted(): String = SimpleDateFormat("h:mm:ss a", Locale.US).format(Date())
 
-    private fun mutexFor(device: DeviceEntity): Mutex =
-        deviceMutexes.getOrPut(device.concurrencyKey()) { Mutex() }
-
     private val discoveryCoordinator = DiscoveryCoordinator(
-        dao, networkClient, lanSemaphore, deviceMutexes, lastSetStateTimestampMs,
+        dao, networkClient, concurrency,
         { _isDemoShowroomMode.value }, { _latestSsdpReport.value = it }, ::appendLog, ::nowFormatted
     )
     val scanningDeviceIds: StateFlow<Set<Int>> = discoveryCoordinator.scanningDeviceIds
@@ -111,11 +120,11 @@ class SwitchRepository(
         dao, provisionerClient, ::detectCurrentLanIp, { _isDemoShowroomMode.value }, ::appendLog, ::nowFormatted
     )
     private val crudCoordinator = DeviceCrudAndRulesCoordinator(
-        dao, networkClient, lanSemaphore, deviceMutexes, { _isDemoShowroomMode.value },
+        dao, networkClient, concurrency, { _isDemoShowroomMode.value },
         ::appendLog, ::nowFormatted, ::setDevicePowerExplicit, ::updateDeviceBrightness
     )
     private val hardwareRulesCoordinator = HardwareRulesCoordinator(
-        dao, hardwareRulesClient, lanSemaphore, deviceMutexes,
+        dao, hardwareRulesClient, concurrency,
         { _isDemoShowroomMode.value }, ::appendLog, ::nowFormatted
     )
     val hardwareRulesByDeviceId: StateFlow<Map<Int, DeviceHardwareRulesSnapshot>> =
@@ -127,11 +136,31 @@ class SwitchRepository(
     val genaManager: GenaSubscriptionManager = GenaSubscriptionManager(
         localIpProvider = { detectCurrentLanIp() },
         wifiSocketFactory = NetworkMonitor.createWifiBoundSocketFactory(context),
-        onNotification = { notification -> repoScope.launch { handleGenaNotification(notification) } }
+        onNotification = { notification ->
+            repoScope.launch {
+                try {
+                    handleGenaNotification(notification)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    appendLog(
+                        SoapLogEntry(
+                            timestamp = nowFormatted(),
+                            deviceName = "GENA Push",
+                            endpoint = "gena://${notification.deviceKey}",
+                            soapAction = "GENA#HandleNotification",
+                            statusText = "ERR ${e.javaClass.simpleName}: ${e.message.orEmpty().take(100)}",
+                            xmlSnippet = "",
+                            isLiveLanSuccess = false
+                        )
+                    )
+                }
+            }
+        }
     )
     private val genaPollingCoordinator: GenaAndHealthPollingCoordinator = GenaAndHealthPollingCoordinator(
-        dao, networkClient, genaManager, lanSemaphore, deviceMutexes, lastSetStateTimestampMs,
-        { _isDemoShowroomMode.value }, discoveryCoordinator::attemptTwoStageReconnect, ::appendLog, ::nowFormatted
+        dao, networkClient, genaManager, concurrency,
+        { _isDemoShowroomMode.value }, ::appendLog, ::nowFormatted
     )
     private val householdSyncCoordinator = HouseholdSyncCoordinator(
         dao, seedAndModeMutex, { _isDemoShowroomMode.value }, ::detectCurrentLanIp,
@@ -165,8 +194,7 @@ class SwitchRepository(
 
     private fun resetRuntimeDeviceState() {
         genaManager.stopServer()
-        lastSetStateTimestampMs.clear()
-        deviceMutexes.clear()
+        concurrency.clearRuntimeState()
         discoveryCoordinator.clearScanningState()
         _latestSsdpReport.value = null
         hardwareRulesCoordinator.clearRuntimeState()
@@ -196,11 +224,15 @@ class SwitchRepository(
 
     suspend fun resetLanHomesSwitchesAndRooms(onActiveKeyResolved: ((String) -> Unit)? = null): String {
         val key = setDemoShowroomMode(false, onActiveKeyResolved)
-        hardwareRulesClient.clearAllBackups()
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            hardwareRulesClient.clearAllBackups()
+            context?.let { appCtx ->
+                org.suppressingfire.wemi.network.TelemetryFileExporter.deleteTelemetryFile(appCtx)
+            }
+        }
         clearLogs()
         context?.let { appCtx ->
             SharedSoapLogStore.clear(appCtx)
-            org.suppressingfire.wemi.network.TelemetryFileExporter.deleteTelemetryFile(appCtx)
             org.suppressingfire.wemi.widget.WidgetConfigStore.clearAll(appCtx)
             org.suppressingfire.wemi.widget.WidgetActionExecutor.clearAllWidgetMutexes()
             org.suppressingfire.wemi.widget.WidgetUpdater.refreshWidgetsForDevices(appCtx, emptyList())
@@ -270,125 +302,32 @@ class SwitchRepository(
     suspend fun saveOrUpdateHomeNetwork(existingKey: String?, homeName: String, ssidLabel: String, subnetPrefix: String): HomeNetworkEntity =
         crudCoordinator.saveOrUpdateHomeNetwork(existingKey, homeName, ssidLabel, subnetPrefix)
 
-    /**
-     * Unified optimistic SOAP state-transition pipeline shared by [toggleDevicePower],
-     * [setDevicePowerExplicit], and [updateDeviceBrightness]:
-     * 1. Acquires the per-device [Mutex] ([DeviceEntity.concurrencyKey]) and reads the latest
-     *    Room row (`baseDevice`) so rapid back-to-back toggles never invert against a stale snapshot.
-     * 2. Writes optimistic state to Room and stamps [lastSetStateTimestampMs].
-     * 3. Dispatches `SetBinaryState` inside [lanSemaphore] (`Semaphore(3)`), healing port/IP hops on failure.
-     * 4. Commits confirmed state or reverts to `priorOn`/`priorBrightness` when offline.
-     */
+    private val commandCoordinator = DeviceCommandCoordinator(
+        dao = dao,
+        networkClient = networkClient,
+        concurrency = concurrency,
+        isDemoShowroomMode = { _isDemoShowroomMode.value },
+        awaitDemoSeedIfPending = ::awaitDemoSeedIfPending,
+        attemptTwoStageReconnect = discoveryCoordinator::attemptTwoStageReconnect,
+        appendLog = ::appendLog,
+        nowFormatted = ::nowFormatted
+    )
+
     private suspend fun awaitDemoSeedIfPending() {
         if (_isDemoShowroomMode.value && !initialSeedDone.value) ensureSeeded()
     }
 
-    private suspend fun executeOptimisticDeviceCommand(
-        device: DeviceEntity,
-        computeTargetOn: (DeviceEntity) -> Boolean,
-        computeOptimisticBrightness: (DeviceEntity, Boolean) -> Int,
-        computeSoapBrightnessArg: (DeviceEntity, Boolean) -> Int?,
-        optimisticStatusLabel: String? = null
-    ): DeviceEntity {
-        awaitDemoSeedIfPending()
-        return mutexFor(device).withLock {
-        val baseDevice = if (device.id != 0) dao.getDeviceById(device.id) ?: device else device
-        val priorOn = baseDevice.isOn
-        val priorBrightness = baseDevice.brightness
-        val targetOn = computeTargetOn(baseDevice)
-        val optimisticBrightness = computeOptimisticBrightness(baseDevice, targetOn)
-        val soapBrightnessArg = computeSoapBrightnessArg(baseDevice, targetOn)
+    suspend fun toggleDevicePower(device: DeviceEntity): DeviceEntity =
+        commandCoordinator.toggleDevicePower(device)
 
-        dao.updateDevice(
-            baseDevice.copy(
-                isOn = targetOn,
-                brightness = optimisticBrightness,
-                lastCheckedTime = optimisticStatusLabel ?: baseDevice.lastCheckedTime
-            )
-        )
-        lastSetStateTimestampMs[baseDevice.id] = System.currentTimeMillis()
+    suspend fun setDevicePowerExplicit(device: DeviceEntity, targetOn: Boolean): DeviceEntity =
+        commandCoordinator.setDevicePowerExplicit(device, targetOn)
 
-        var activeDevice = baseDevice
-        var result: SoapCallResult = lanSemaphore.withPermit {
-            networkClient.setBinaryState(activeDevice, targetOn, soapBrightnessArg)
-        }
-
-        if (!result.reachableOnLan && !_isDemoShowroomMode.value) {
-            discoveryCoordinator.attemptTwoStageReconnect(activeDevice)?.let { healedDevice ->
-                activeDevice = healedDevice
-                result = lanSemaphore.withPermit {
-                    networkClient.setBinaryState(activeDevice, targetOn, soapBrightnessArg)
-                }
-            }
-        }
-
-        appendLog(result.logEntry)
-        if (result.reachableOnLan || _isDemoShowroomMode.value) {
-            lastSetStateTimestampMs[baseDevice.id] = System.currentTimeMillis()
-        } else {
-            lastSetStateTimestampMs.remove(baseDevice.id)
-        }
-
-        val finalEntity = when {
-            result.reachableOnLan -> activeDevice.copy(
-                isOn = result.binaryStateOn ?: targetOn,
-                isReachable = true,
-                port = result.resolvedPort,
-                latencyMs = result.latencyMs.coerceAtLeast(1),
-                lastCheckedTime = nowFormatted(),
-                brightness = result.brightness ?: optimisticBrightness
-            )
-            _isDemoShowroomMode.value -> activeDevice.copy(
-                isOn = targetOn,
-                isReachable = true,
-                port = result.resolvedPort,
-                latencyMs = baseDevice.latencyMs.takeIf { it > 0 } ?: 14,
-                lastCheckedTime = nowFormatted(),
-                brightness = optimisticBrightness
-            )
-            else -> activeDevice.copy(
-                isOn = priorOn,
-                brightness = priorBrightness,
-                isReachable = false,
-                latencyMs = 0,
-                lastCheckedTime = "Offline • Timeout"
-            )
-        }
-        dao.updateDevice(finalEntity)
-        finalEntity
-        }
-    }
-
-    private fun shouldRestoreFullDimmer(base: DeviceEntity, nextOn: Boolean): Boolean =
-        base.parsedType == DeviceType.LIGHTBULB_DIMMER && nextOn && base.brightness == 0
-
-    suspend fun toggleDevicePower(device: DeviceEntity): DeviceEntity = executeOptimisticDeviceCommand(
-        device = device,
-        computeTargetOn = { !it.isOn },
-        computeOptimisticBrightness = { base, nextOn -> if (shouldRestoreFullDimmer(base, nextOn)) 100 else base.brightness },
-        computeSoapBrightnessArg = { base, nextOn -> if (shouldRestoreFullDimmer(base, nextOn)) 100 else null },
-        optimisticStatusLabel = "Sending..."
-    )
-
-    suspend fun setDevicePowerExplicit(device: DeviceEntity, targetOn: Boolean): DeviceEntity = executeOptimisticDeviceCommand(
-        device = device,
-        computeTargetOn = { targetOn },
-        computeOptimisticBrightness = { base, nextOn -> if (shouldRestoreFullDimmer(base, nextOn)) 100 else base.brightness },
-        computeSoapBrightnessArg = { base, nextOn -> if (shouldRestoreFullDimmer(base, nextOn)) 100 else null }
-    )
-
-    suspend fun updateDeviceBrightness(device: DeviceEntity, newBrightness: Int): DeviceEntity {
-        val clamped = newBrightness.coerceIn(1, 100)
-        return executeOptimisticDeviceCommand(device, { true }, { _, _ -> clamped }, { _, _ -> clamped })
-    }
+    suspend fun updateDeviceBrightness(device: DeviceEntity, newBrightness: Int): DeviceEntity =
+        commandCoordinator.updateDeviceBrightness(device, newBrightness)
 
     suspend fun stepDeviceBrightness(device: DeviceEntity, deltaPercent: Int): DeviceEntity =
-        executeOptimisticDeviceCommand(
-            device = device,
-            computeTargetOn = { true },
-            computeOptimisticBrightness = { base, _ -> (base.brightness + deltaPercent).coerceIn(10, 100) },
-            computeSoapBrightnessArg = { base, _ -> (base.brightness + deltaPercent).coerceIn(10, 100) }
-        )
+        commandCoordinator.stepDeviceBrightness(device, deltaPercent)
 
     suspend fun toggleRoomPower(roomName: String, targetOn: Boolean, networkKey: String? = null): Int =
         awaitDemoSeedIfPending().let { crudCoordinator.toggleRoomPower(roomName, targetOn, networkKey) }
@@ -403,7 +342,7 @@ class SwitchRepository(
     suspend fun refreshGenaSubscriptionsForHome(networkKey: String): Int = genaPollingCoordinator.refreshGenaSubscriptionsForHome(networkKey)
     suspend fun pollActiveHomeStates(networkKey: String): Int = genaPollingCoordinator.pollActiveHomeStates(networkKey)
     suspend fun toggleDimmerNightMode(device: DeviceEntity): DeviceEntity =
-        awaitDemoSeedIfPending().let { genaPollingCoordinator.toggleDimmerNightMode(device) }
+        commandCoordinator.toggleDimmerNightMode(device)
 
     suspend fun turnOffDeviceById(deviceId: Int): DeviceEntity? {
         awaitDemoSeedIfPending()
@@ -440,8 +379,8 @@ class SwitchRepository(
         lastSetStateTimestampMs.remove(id)
         hardwareRulesCoordinator.evictDevice(id)
         if (existing != null) {
-            deviceMutexes.remove(existing.concurrencyKey())
-            hardwareRulesClient.clearDeviceBackups(existing)
+            concurrency.evictDevice(existing)
+            kotlinx.coroutines.withContext(Dispatchers.IO) { hardwareRulesClient.clearDeviceBackups(existing) }
             if (!_isDemoShowroomMode.value) genaManager.unsubscribeDevice(existing)
         }
     }
@@ -486,5 +425,31 @@ class SwitchRepository(
         val DEFAULT_ROOMS: List<String> = DemoFixtures.DEFAULT_ROOMS
         fun defaultHomeNetworks(): List<HomeNetworkEntity> = DemoFixtures.defaultHomeNetworks()
         fun defaultClassicDevices(): List<DeviceEntity> = DemoFixtures.defaultClassicDevices()
+
+        /**
+         * Reads persisted Room homes and devices for read-only callers (widget refreshes &
+         * configuration picker) without allocating a throwaway [SwitchRepository] or network stack.
+         */
+        internal suspend fun loadPersistedSnapshotForRead(
+            context: Context
+        ): Pair<List<DeviceEntity>, List<HomeNetworkEntity>> {
+            val appCtx = context.applicationContext
+            val dao = SwitchDatabase.getDatabase(appCtx).switchDao()
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val demoMode = prefs.takeIf { it.contains(KEY_DEMO_SHOWROOM_MODE) }
+                ?.getBoolean(KEY_DEMO_SHOWROOM_MODE, false)
+                ?: isRunningInRobolectric()
+            if (demoMode) {
+                if (dao.getHomeNetworkCount() == 0) dao.insertHomeNetworks(defaultHomeNetworks())
+                if (dao.getDeviceCount() == 0) dao.insertDevices(defaultClassicDevices())
+            }
+            val devices = dao.getAllDevices().first().let {
+                if (it.isEmpty() && demoMode) defaultClassicDevices() else it
+            }
+            val homes = dao.getAllHomeNetworks().first().let {
+                if (it.isEmpty() && demoMode) defaultHomeNetworks() else it
+            }
+            return devices to homes
+        }
     }
 }

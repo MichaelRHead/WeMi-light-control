@@ -98,6 +98,7 @@ object WidgetActionExecutor {
             context = appCtx
         )
 
+        var completedRefresh = false
         try {
             val currentDevices = loadAllDevices(repository)
             // Push instant visual feedback on the tapped widget before LAN SOAP round-trip
@@ -219,8 +220,23 @@ object WidgetActionExecutor {
                     isUpdating = false
                 )
             }
+            completedRefresh = true
             executed
         } finally {
+            if (!completedRefresh) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    runCatching {
+                        val fallbackDevices = repository.allDevices.first()
+                        WidgetUpdater.updateSingleWidget(
+                            context = appCtx,
+                            appWidgetId = appWidgetId,
+                            config = WidgetConfigStore.load(appCtx, appWidgetId) ?: config,
+                            devices = fallbackDevices,
+                            isUpdating = false
+                        )
+                    }
+                }
+            }
             if (ownsRepo) {
                 repository.close()
             }
@@ -239,39 +255,39 @@ object WidgetActionExecutor {
     ) {
         if (appWidgetIds.isEmpty()) return
         val appCtx = context.applicationContext
-        val ownsRepo = repositoryOverride == null
-        val repository = repositoryOverride ?: SwitchRepository(
-            dao = SwitchDatabase.getDatabase(appCtx).switchDao(),
-            context = appCtx
-        )
-        try {
-            appWidgetIds.distinct().forEach { widgetId ->
-                if (widgetId <= 0) return@forEach
-                val refreshSingle: suspend () -> Unit = {
-                    val devices = loadAllDevices(repository)
-                    val config = WidgetConfigStore.load(appCtx, widgetId)
-                    WidgetUpdater.updateSingleWidget(
-                        context = appCtx,
-                        appWidgetId = widgetId,
-                        config = config,
-                        devices = devices,
-                        isUpdating = false
-                    )
-                }
-                val mutex = if (WidgetConfigStore.load(appCtx, widgetId) != null) {
-                    widgetMutexes.computeIfAbsent(widgetId) { Mutex() }
-                } else {
-                    widgetMutexes[widgetId]
-                }
-                if (mutex != null) {
-                    mutex.withLock { refreshSingle() }
-                } else {
-                    refreshSingle()
-                }
+        val snapshotDevices = if (repositoryOverride != null) {
+            loadAllDevices(repositoryOverride)
+        } else {
+            SwitchRepository.loadPersistedSnapshotForRead(appCtx).first
+        }
+        appWidgetIds.distinct().forEach { widgetId ->
+            if (widgetId <= 0) return@forEach
+            val preloadedConfig = WidgetConfigStore.load(appCtx, widgetId)
+            val mutex = if (preloadedConfig != null) {
+                widgetMutexes.computeIfAbsent(widgetId) { Mutex() }
+            } else {
+                widgetMutexes[widgetId]
             }
-        } finally {
-            if (ownsRepo) {
-                repository.close()
+            val refreshSingle: suspend () -> Unit = {
+                val devices = if (mutex != null) {
+                    if (repositoryOverride != null) loadAllDevices(repositoryOverride)
+                    else SwitchRepository.loadPersistedSnapshotForRead(appCtx).first
+                } else {
+                    snapshotDevices
+                }
+                val latestConfig = if (mutex != null) WidgetConfigStore.load(appCtx, widgetId) else preloadedConfig
+                WidgetUpdater.updateSingleWidget(
+                    context = appCtx,
+                    appWidgetId = widgetId,
+                    config = latestConfig,
+                    devices = devices,
+                    isUpdating = false
+                )
+            }
+            if (mutex != null) {
+                mutex.withLock { refreshSingle() }
+            } else {
+                refreshSingle()
             }
         }
     }

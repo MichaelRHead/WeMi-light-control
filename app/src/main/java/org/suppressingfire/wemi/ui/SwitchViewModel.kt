@@ -72,7 +72,8 @@ class SwitchViewModel internal constructor(
 
     private val networkMonitor = NetworkMonitor(
         context = application.applicationContext,
-        fallbackIpResolver = { repository.detectCurrentLanIp() }
+        fallbackIpResolver = { repository.detectCurrentLanIp() },
+        eagerInitialSnapshot = false
     )
     val lanNetworkState: StateFlow<LanNetworkSnapshot> = networkMonitor.networkState
 
@@ -212,7 +213,10 @@ class SwitchViewModel internal constructor(
             }
         }
 
-        // Start live zero-permission Wi-Fi / LAN subnet monitoring
+        // Start live zero-permission Wi-Fi / LAN subnet monitoring off the Main thread
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            networkMonitor.refreshSnapshot()
+        }
         networkMonitor.startMonitoring { snapshot ->
             viewModelScope.launch {
                 if (snapshot.isWemoSetupApSubnet) {

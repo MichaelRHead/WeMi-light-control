@@ -39,6 +39,11 @@ internal class ProvisioningCoordinator(
 
     fun latestApScanDiagnosticSummary(): String = provisionerClient.lastApScanDiagnosticSummary
 
+    private suspend fun isOnSetupApSubnet(): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            detectCurrentLanIp().startsWith("10.22.22.")
+        }
+
     /**
      * Probes the factory-reset Belkin WeMo Setup AP at [apHost] (`10.22.22.1`) for its
      * `/setup.xml` / `/Lightsetup.xml` and `GetMetaInfo` descriptor (including `<rtos>`, `<iot>`,
@@ -50,7 +55,7 @@ internal class ProvisioningCoordinator(
     ): SetupDeviceDescriptor? {
         val useFastDemo = isDemoShowroomMode() &&
             apHost == "10.22.22.1" &&
-            !detectCurrentLanIp().startsWith("10.22.22.")
+            !isOnSetupApSubnet()
         val live = if (useFastDemo) null else provisionerClient.probeSetupDevice(apHost = apHost, preferredPort = apPort)
         if (live != null) {
             lastDetectedDescriptor = live
@@ -96,7 +101,7 @@ internal class ProvisioningCoordinator(
     ): List<ScannedAp> {
         val useFastDemo = isDemoShowroomMode() &&
             apHost == "10.22.22.1" &&
-            !detectCurrentLanIp().startsWith("10.22.22.")
+            !isOnSetupApSubnet()
         val cachedDescriptor = lastDetectedDescriptor?.takeIf { it.host == apHost && it.port == apPort }
         val liveList = if (useFastDemo) {
             emptyList()
@@ -173,7 +178,7 @@ internal class ProvisioningCoordinator(
     ): ProvisionResult {
         val useFastDemo = isDemoShowroomMode() &&
             apHost == "10.22.22.1" &&
-            !detectCurrentLanIp().startsWith("10.22.22.")
+            !isOnSetupApSubnet()
         val cachedDescriptor = lastDetectedDescriptor?.takeIf { it.host == apHost }
         val liveResult = if (useFastDemo) {
             null

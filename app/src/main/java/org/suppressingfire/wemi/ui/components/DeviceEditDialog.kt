@@ -308,7 +308,7 @@ fun AddOrEditDeviceDialog(
                     )
                     OutlinedTextField(
                         value = portText,
-                        onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
+                        onValueChange = { portText = it.filter { ch -> ch.isDigit() }.take(5) },
                         label = { Text("Port") },
                         isError = !portValid,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -360,9 +360,9 @@ fun AddOrEditDeviceDialog(
         },
         confirmButton = {
             val trimmedIpForSave = ipAddress.trim().ifBlank { "192.168.1.115" }
-            val parsedPortForSave = portText.toIntOrNull() ?: 49153
+            val parsedPortForSave = if (portText.isBlank()) 49153 else portText.toIntOrNull()
             val endpointValid = org.suppressingfire.wemi.network.LanEndpointPolicy.isAllowedLanHost(trimmedIpForSave) &&
-                parsedPortForSave in 1..65535
+                parsedPortForSave != null && parsedPortForSave in 1..65535
             Button(
                 onClick = {
                     val finalName = name.trim()
@@ -373,7 +373,7 @@ fun AddOrEditDeviceDialog(
                         finalRoom,
                         selectedType,
                         trimmedIpForSave,
-                        parsedPortForSave,
+                        parsedPortForSave ?: 49153,
                         brightness.roundToInt(),
                         isReachable,
                         isOn,

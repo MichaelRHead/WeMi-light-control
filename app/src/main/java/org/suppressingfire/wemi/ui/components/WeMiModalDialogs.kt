@@ -1,8 +1,8 @@
 package org.suppressingfire.wemi.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.suppressingfire.wemi.data.DeviceEntity
 import org.suppressingfire.wemi.data.HomeNetworkEntity
@@ -33,10 +33,37 @@ internal fun WeMiModalDialogs(
     val hardwareRulesByDeviceId by viewModel.hardwareRulesByDeviceId.collectAsStateWithLifecycle()
     val householdSyncState by viewModel.householdSyncState.collectAsStateWithLifecycle()
 
+    val hasHardwareRuleDialog = hardwareRuleEditorRequest != null ||
+        solarLocationDialogDevice != null ||
+        backupRestoreDialogDevice != null ||
+        pendingDeleteHardwareRule != null
+
+    BackHandler(
+        enabled = householdSyncState.hasAnyDialogOpen ||
+            hasHardwareRuleDialog ||
+            showAddDeviceDialog ||
+            editingDevice != null ||
+            showSsdpScannerSheet ||
+            showAddHomeDialog ||
+            showProvisionApDialog
+    ) {
+        when {
+            householdSyncState.hasAnyDialogOpen -> viewModel.householdSync.dismissAllDialogs()
+            hasHardwareRuleDialog -> viewModel.dismissHardwareRuleDialogs()
+            showAddDeviceDialog || editingDevice != null -> {
+                viewModel.closeAddDeviceDialog()
+                viewModel.closeEditDeviceDialog()
+            }
+            showSsdpScannerSheet -> viewModel.closeSsdpScanner()
+            showAddHomeDialog -> viewModel.closeAddHomeDialog()
+            showProvisionApDialog -> viewModel.closeProvisionApDialog()
+        }
+    }
+
     if (showAddHomeDialog) {
-        val detectedLocalIp = remember { viewModel.detectCurrentLanIp() }
+        val lanState by viewModel.lanNetworkState.collectAsStateWithLifecycle()
         AddWifiHomeNetworkDialog(
-            detectedLocalIp = detectedLocalIp,
+            detectedLocalIp = lanState.localIpv4,
             onDismiss = { viewModel.closeAddHomeDialog() },
             onSaveHome = { homeName, ssidLabel, subnetPrefix ->
                 viewModel.addWifiHomeNetwork(homeName, ssidLabel, subnetPrefix)

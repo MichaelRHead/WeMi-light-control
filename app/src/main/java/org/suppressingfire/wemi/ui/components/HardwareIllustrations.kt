@@ -259,16 +259,20 @@ fun PowerRingButton(
         label = "powerRingColor"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "toggleSpin")
-    val spinAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spinAngle"
-    )
+    val spinAngleState = if (isToggling) {
+        val infiniteTransition = rememberInfiniteTransition(label = "toggleSpin")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "spinAngle"
+        )
+    } else {
+        null
+    }
 
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -330,10 +334,10 @@ fun PowerRingButton(
                 )
             }
 
-            if (isToggling) {
+            if (isToggling && spinAngleState != null) {
                 drawArc(
                     color = WemoGreenTop,
-                    startAngle = spinAngle,
+                    startAngle = spinAngleState.value,
                     sweepAngle = 100f,
                     useCenter = false,
                     topLeft = Offset(strokeW / 2f, strokeW / 2f),

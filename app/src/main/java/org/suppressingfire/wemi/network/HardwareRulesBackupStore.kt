@@ -20,19 +20,27 @@ internal object HardwareRulesBackupStore {
 
     private const val BACKUP_DIR_NAME = "hardware_rules_backups"
     private val BACKUP_NAME_REGEX = Regex("rules_v(\\d+)_(\\d{8}_\\d{6})(?:_\\d{3}(?:_\\d+)?)?\\.zip")
+    private val UNSAFE_KEY_CHARS_REGEX = Regex("[^A-Za-z0-9._-]")
     private val backupSeq = AtomicInteger(0)
+    private val migratedLegacyRoots = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun resolveBackupRootDir(appContext: Context?): File {
         val targetDir = appContext?.noBackupFilesDir?.let { File(it, BACKUP_DIR_NAME) }
             ?: appContext?.filesDir?.let { File(it, BACKUP_DIR_NAME) }
             ?: File(System.getProperty("java.io.tmpdir") ?: ".", "wemi_hardware_rules_backups")
         val legacyDir = appContext?.filesDir?.let { File(it, BACKUP_DIR_NAME) }
-        migrateLegacyBackupsIfNeeded(legacyDir, targetDir)
+        if (legacyDir != null && legacyDir != targetDir && !legacyDir.isDirectory) {
+            migratedLegacyRoots.add(legacyDir.path)
+        } else if (legacyDir != null && legacyDir != targetDir && migratedLegacyRoots.add(legacyDir.path)) {
+            migrateLegacyBackupsIfNeeded(legacyDir, targetDir)
+        }
         return targetDir
     }
 
-    fun sanitizeBackupDeviceKey(deviceKey: String): String =
-        deviceKey.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "unknown_switch" }
+    fun sanitizeBackupDeviceKey(deviceKey: String): String {
+        val cleaned = deviceKey.trim().replace(UNSAFE_KEY_CHARS_REGEX, "_")
+        return if (cleaned.isBlank() || cleaned == "." || cleaned == "..") "unknown_switch" else cleaned
+    }
 
     fun parseBackupVersionFromName(fileName: String): Int =
         BACKUP_NAME_REGEX.matchEntire(fileName)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0

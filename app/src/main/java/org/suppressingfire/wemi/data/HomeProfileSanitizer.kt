@@ -17,7 +17,8 @@ import org.suppressingfire.wemi.network.XmlAndSkuParser
 internal class HomeProfileSanitizer(
     private val dao: SwitchDao,
     private val isDemoShowroomMode: () -> Boolean,
-    private val nowFormatted: () -> String
+    private val nowFormatted: () -> String,
+    private val concurrency: DeviceConcurrencyState = DeviceConcurrencyState()
 ) {
     private val adoptMutex = Mutex()
 
@@ -186,38 +187,24 @@ internal class HomeProfileSanitizer(
             syncHomeSubnetFromIp(activeNetworkKey, discovered.ipAddress)
             newEntity.copy(id = newId) to true
         } else {
-            val resolvedName = discovered.name.ifBlank { existing.name }
-            val resolvedRoom = resolveDeviceRoomAssignment(
-                existingRoomName = existing.roomName,
-                deviceName = resolvedName,
-                discoveredRoomName = discovered.roomName,
-                isDemoMode = isDemoShowroomMode()
-            )
-            val nextFw = discovered.firmwareVersion.ifBlank { existing.firmwareVersion }
-            val (nextCap, nextLp, nextVerifiedFw) = resolveMergedHardwareRulesState(existing, discovered, nextFw)
-            val updated = existing.copy(
-                name = resolvedName,
-                roomName = resolvedRoom,
-                networkKey = activeNetworkKey,
-                wifiSsid = resolvedSsid,
-                ipAddress = discovered.ipAddress,
-                port = discovered.port,
-                isOn = discovered.isOn,
-                brightness = discovered.brightness,
-                isReachable = true,
-                latencyMs = discovered.responseTimeMs.toInt().coerceAtLeast(1),
-                lastCheckedTime = checkedAt,
-                serialNumber = cleanDiscoveredSerial ?: existing.serialNumber,
-                firmwareVersion = nextFw,
-                hardwareModel = discovered.hardwareSku.ifBlank { existing.hardwareModel },
-                macAddress = discovered.macAddress.ifBlank { existing.macAddress },
-                udn = cleanDiscoveredUdn.ifBlank { LanRuntimeUtils.canonicalHardwareUdn(existing.udn) },
-                signalStrengthPercent = discovered.signalStrengthPercent,
-                hardwareRulesCapability = nextCap,
-                hardwareRulesLongPressCapable = nextLp,
-                hardwareRulesVerifiedFirmware = nextVerifiedFw
-            )
-            dao.updateDevice(updated)
+            val updated = concurrency.mutexFor(existing).withLock {
+                val latest = if (existing.id != 0) dao.getDeviceById(existing.id) ?: existing else existing
+                val recentSetMs = concurrency.lastSetStateTimestampMs[latest.id] ?: 0L
+                val allowStateOverwrite = (System.currentTimeMillis() - recentSetMs) > 1500L
+                val merged = mergeDiscoveredMetadata(
+                    base = latest,
+                    discovered = discovered,
+                    ipAddress = discovered.ipAddress,
+                    port = discovered.port,
+                    isOn = if (allowStateOverwrite) discovered.isOn else latest.isOn,
+                    brightness = if (allowStateOverwrite) discovered.brightness else latest.brightness,
+                    latencyMs = discovered.responseTimeMs.toInt().coerceAtLeast(1),
+                    checkedAt = checkedAt,
+                    demoMode = isDemoShowroomMode()
+                ).copy(networkKey = activeNetworkKey, wifiSsid = resolvedSsid)
+                dao.updateDevice(merged)
+                merged
+            }
             syncHomeSubnetFromIp(activeNetworkKey, discovered.ipAddress)
             updated to false
         }
@@ -466,7 +453,9 @@ internal class HomeProfileSanitizer(
             lastCheckedTime = checkedAt, serialNumber = cleanSerial, firmwareVersion = nextFw,
             hardwareModel = discovered?.hardwareSku?.ifBlank { base.hardwareModel } ?: base.hardwareModel,
             macAddress = discovered?.macAddress?.ifBlank { base.macAddress } ?: base.macAddress,
-            udn = cleanUdn, wifiSsid = cleanSsid, hardwareRulesCapability = nextCap,
+            udn = cleanUdn, wifiSsid = cleanSsid,
+            signalStrengthPercent = discovered?.signalStrengthPercent?.takeIf { it > 0 } ?: base.signalStrengthPercent,
+            hardwareRulesCapability = nextCap,
             hardwareRulesLongPressCapable = nextLp,
             hardwareRulesVerifiedFirmware = nextVerifiedFw
         )

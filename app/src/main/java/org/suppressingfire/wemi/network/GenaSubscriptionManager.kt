@@ -78,7 +78,9 @@ class GenaSubscriptionManager(
     private val isRunning = AtomicBoolean(false)
     private val secureRandom = SecureRandom()
     private val notifyConcurrency = Semaphore(MAX_CONCURRENT_NOTIFY_CONNECTIONS)
-    private var serverSocket: ServerSocket? = null
+    @Volatile private var serverSocket: ServerSocket? = null
+    @Volatile private var isClosed: Boolean = false
+    @Volatile private var boundListenIp: String = ""
     private var acceptJob: Job? = null
 
     private val subscriptionsByDeviceKey = ConcurrentHashMap<String, GenaSubscriptionRecord>()
@@ -123,6 +125,7 @@ class GenaSubscriptionManager(
      */
     @Synchronized
     fun startServer(bindAddress: InetAddress? = null): Int {
+        if (isClosed || !scope.isActive) return -1
         if (isRunning.get() && serverSocket?.isClosed == false && acceptJob?.isActive == true) {
             return serverSocket?.localPort ?: -1
         }
@@ -141,33 +144,48 @@ class GenaSubscriptionManager(
             return -1
         }
 
+        boundListenIp = preferredAddr?.hostAddress.orEmpty()
         serverSocket = socket
         isRunning.set(true)
         acceptJob = scope.launch {
-            while (isActive && isRunning.get() && !socket.isClosed) {
+            while (isActive && isRunning.get() && !isClosed && !socket.isClosed) {
                 try {
                     val client = socket.accept()
+                    if (isClosed || !scope.isActive) {
+                        runCatching { client.close() }
+                        break
+                    }
                     if (!notifyConcurrency.tryAcquire()) {
                         runCatching { client.close() }
                         continue
                     }
+                    val started = AtomicBoolean(false)
                     try {
-                        scope.launch {
+                        val handlerJob = scope.launch {
+                            if (!started.compareAndSet(false, true)) return@launch
                             try {
                                 handleNotifyClient(client)
                             } finally {
                                 notifyConcurrency.release()
                             }
                         }
+                        handlerJob.invokeOnCompletion {
+                            if (started.compareAndSet(false, true)) {
+                                runCatching { client.close() }
+                                notifyConcurrency.release()
+                            }
+                        }
                     } catch (t: Throwable) {
-                        notifyConcurrency.release()
-                        runCatching { client.close() }
+                        if (started.compareAndSet(false, true)) {
+                            notifyConcurrency.release()
+                            runCatching { client.close() }
+                        }
                         if (t is kotlinx.coroutines.CancellationException) throw t
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    if (!isRunning.get()) break
+                    if (!isRunning.get() || isClosed) break
                 }
             }
         }
@@ -182,6 +200,7 @@ class GenaSubscriptionManager(
         acceptJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
+        boundListenIp = ""
         subscriptionsByDeviceKey.clear()
         deviceKeyBySid.clear()
         pendingTokensByDeviceKey.clear()
@@ -189,6 +208,7 @@ class GenaSubscriptionManager(
 
     @Synchronized
     fun close() {
+        isClosed = true
         stopServer()
         scope.cancel()
     }
@@ -265,10 +285,11 @@ class GenaSubscriptionManager(
                             "Push State: ${if (binaryOn) "ON" else "OFF"}${if (pushedBrightness != null) " ($pushedBrightness%)" else ""}"
                         else -> "Push Brightness: $pushedBrightness%"
                     }
+                    val notifyIp = boundListenIp.ifBlank { localIpProvider() }
                     val log = SoapLogEntry(
                         timestamp = nowTime(),
                         deviceName = resolvedName,
-                        endpoint = "NOTIFY http://${localIpProvider()}:${activeListenPort}/gena/$resolvedKey",
+                        endpoint = "NOTIFY http://$notifyIp:${activeListenPort}/gena/$resolvedKey",
                         soapAction = "GENA PropChange (${sidHeader.take(22)})",
                         statusText = pushStatusText,
                         xmlSnippet = xmlBody.take(260),
@@ -276,13 +297,9 @@ class GenaSubscriptionManager(
                     )
                     onNotification(
                         GenaEventNotification(
-                            deviceKey = resolvedKey,
-                            sid = sidHeader,
-                            sourceIp = sourceIp,
-                            binaryStateOn = parsed.first,
-                            brightness = parsed.second,
-                            rawXml = xmlBody,
-                            logEntry = log
+                            deviceKey = resolvedKey, sid = sidHeader, sourceIp = sourceIp,
+                            binaryStateOn = parsed.first, brightness = parsed.second,
+                            rawXml = xmlBody, logEntry = log
                         )
                     )
                 }
@@ -294,12 +311,7 @@ class GenaSubscriptionManager(
         }
     }
 
-    private fun readNotifyBody(
-        sock: Socket,
-        input: BufferedInputStream,
-        contentLength: Int,
-        deadlineNs: Long
-    ): String = when {
+    private fun readNotifyBody(sock: Socket, input: BufferedInputStream, contentLength: Int, deadlineNs: Long): String = when {
         contentLength > 0 -> {
             val targetBytes = contentLength.coerceAtMost(16384)
             val buf = ByteArray(targetBytes)
@@ -318,7 +330,8 @@ class GenaSubscriptionManager(
             val buf = ByteArray(2048)
             runCatching {
                 while (out.size() < 16384 && System.nanoTime() <= deadlineNs) {
-                    val n = input.read(buf)
+                    val toRead = minOf(buf.size, 16384 - out.size())
+                    val n = input.read(buf, 0, toRead)
                     if (n == -1) break
                     out.write(buf, 0, n)
                 }
@@ -468,7 +481,7 @@ class GenaSubscriptionManager(
 
     suspend fun unsubscribe(deviceKey: String) = withContext(Dispatchers.IO) {
         val record = subscriptionsByDeviceKey.remove(deviceKey) ?: return@withContext
-        deviceKeyBySid.remove(record.sid)
+        deviceKeyBySid.remove(record.sid, deviceKey)
         try {
             httpClient.execute(
                 method = "UNSUBSCRIBE",

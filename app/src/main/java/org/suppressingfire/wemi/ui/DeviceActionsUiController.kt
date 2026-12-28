@@ -40,11 +40,45 @@ internal class DeviceActionsUiController(
     private val currentDevicesProvider: () -> List<DeviceEntity>,
     private val onShowTransientStatus: (String) -> Unit
 ) {
+    private val spinnerLock = Any()
+    private val togglingRoomCounts = HashMap<String, Int>()
+    private val togglingDeviceCounts = HashMap<Int, Int>()
+
     private val _togglingRooms = MutableStateFlow<Set<String>>(emptySet())
     val togglingRooms: StateFlow<Set<String>> = _togglingRooms.asStateFlow()
 
     private val _togglingDeviceIds = MutableStateFlow<Set<Int>>(emptySet())
     val togglingDeviceIds: StateFlow<Set<Int>> = _togglingDeviceIds.asStateFlow()
+
+    private fun acquireRoomSpinner(room: String) {
+        synchronized(spinnerLock) {
+            togglingRoomCounts[room] = (togglingRoomCounts[room] ?: 0) + 1
+            _togglingRooms.value = togglingRoomCounts.keys.toSet()
+        }
+    }
+
+    private fun releaseRoomSpinner(room: String) {
+        synchronized(spinnerLock) {
+            val next = (togglingRoomCounts[room] ?: 0) - 1
+            if (next <= 0) togglingRoomCounts.remove(room) else togglingRoomCounts[room] = next
+            _togglingRooms.value = togglingRoomCounts.keys.toSet()
+        }
+    }
+
+    private fun acquireDeviceSpinner(deviceId: Int) {
+        synchronized(spinnerLock) {
+            togglingDeviceCounts[deviceId] = (togglingDeviceCounts[deviceId] ?: 0) + 1
+            _togglingDeviceIds.value = togglingDeviceCounts.keys.toSet()
+        }
+    }
+
+    private fun releaseDeviceSpinner(deviceId: Int) {
+        synchronized(spinnerLock) {
+            val next = (togglingDeviceCounts[deviceId] ?: 0) - 1
+            if (next <= 0) togglingDeviceCounts.remove(deviceId) else togglingDeviceCounts[deviceId] = next
+            _togglingDeviceIds.value = togglingDeviceCounts.keys.toSet()
+        }
+    }
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -80,14 +114,14 @@ internal class DeviceActionsUiController(
             if (roomSwitches.isEmpty()) return@launch
             val targetOn = !roomSwitches.any { it.isOn }
 
-            _togglingRooms.update { it + displayRoom }
+            acquireRoomSpinner(displayRoom)
             try {
                 val count = repository.toggleRoomPower(displayRoom, targetOn, activeKey)
                 onShowTransientStatus(
                     "$displayRoom: Turned ${if (targetOn) "ON" else "OFF"} $count light switch(es)"
                 )
             } finally {
-                _togglingRooms.update { it - displayRoom }
+                releaseRoomSpinner(displayRoom)
             }
         }
     }
@@ -102,7 +136,7 @@ internal class DeviceActionsUiController(
 
     fun toggleDevicePower(device: DeviceEntity) {
         scope.launch {
-            _togglingDeviceIds.update { it + device.id }
+            acquireDeviceSpinner(device.id)
             try {
                 val updated = repository.toggleDevicePower(device)
                 if (updated.isReachable) {
@@ -115,7 +149,7 @@ internal class DeviceActionsUiController(
                     )
                 }
             } finally {
-                _togglingDeviceIds.update { it - device.id }
+                releaseDeviceSpinner(device.id)
             }
         }
     }
@@ -155,7 +189,7 @@ internal class DeviceActionsUiController(
 
     fun reconnectDevice(device: DeviceEntity) {
         scope.launch {
-            _togglingDeviceIds.update { it + device.id }
+            acquireDeviceSpinner(device.id)
             try {
                 val updated = repository.reconnectDevice(device)
                 if (updated.isReachable) {
@@ -169,14 +203,14 @@ internal class DeviceActionsUiController(
                     )
                 }
             } finally {
-                _togglingDeviceIds.update { it - device.id }
+                releaseDeviceSpinner(device.id)
             }
         }
     }
 
     fun pingDeviceLatency(device: DeviceEntity) {
         scope.launch {
-            _togglingDeviceIds.update { it + device.id }
+            acquireDeviceSpinner(device.id)
             try {
                 val updated = repository.pingDeviceLatency(device)
                 if (updated.isReachable) {
@@ -189,14 +223,14 @@ internal class DeviceActionsUiController(
                     )
                 }
             } finally {
-                _togglingDeviceIds.update { it - device.id }
+                releaseDeviceSpinner(device.id)
             }
         }
     }
 
     fun toggleDimmerNightMode(device: DeviceEntity) {
         scope.launch {
-            _togglingDeviceIds.update { it + device.id }
+            acquireDeviceSpinner(device.id)
             try {
                 val updated = repository.toggleDimmerNightMode(device)
                 if (updated.isReachable) {
@@ -209,7 +243,7 @@ internal class DeviceActionsUiController(
                     )
                 }
             } finally {
-                _togglingDeviceIds.update { it - device.id }
+                releaseDeviceSpinner(device.id)
             }
         }
     }
@@ -223,22 +257,17 @@ internal class DeviceActionsUiController(
                     it.parsedType != DeviceType.MOTION_SENSOR &&
                     it.isOn != turnOn
             }
-            val targetIds = targets.map { it.id }.toSet()
-            _togglingDeviceIds.update { it + targetIds }
-            try {
-                coroutineScope {
-                    targets.map { dev ->
-                        async {
-                            try {
-                                repository.setDevicePowerExplicit(dev, turnOn)
-                            } finally {
-                                _togglingDeviceIds.update { it - dev.id }
-                            }
+            coroutineScope {
+                targets.map { dev ->
+                    async {
+                        acquireDeviceSpinner(dev.id)
+                        try {
+                            repository.setDevicePowerExplicit(dev, turnOn)
+                        } finally {
+                            releaseDeviceSpinner(dev.id)
                         }
-                    }.awaitAll()
-                }
-            } finally {
-                _togglingDeviceIds.update { it - targetIds }
+                    }
+                }.awaitAll()
             }
             val ssid = currentWifiSsidProvider()
             onShowTransientStatus(

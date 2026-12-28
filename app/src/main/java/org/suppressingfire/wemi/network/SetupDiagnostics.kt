@@ -179,6 +179,7 @@ object TelemetryFileExporter {
         "(&lt;(?:[a-z0-9_.-]+:)?ruleDbBody\\b[^&]*?&gt;)((?:(?!&lt;/(?:[a-z0-9_.-]+:)?ruleDbBody&gt;)[\\s\\S])*)$",
         RegexOption.IGNORE_CASE
     )
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
     private fun redactTagMatch(
         openTag: String,
@@ -220,7 +221,7 @@ object TelemetryFileExporter {
         val redacted = UNCLOSED_ESCAPED_RULE_DB_BODY_TAG_REGEX.replace(step7) { m ->
             redactTagMatch(m.groupValues[1], m.groupValues[2], lengthLabel = "base64Len")
         }
-        val compact = redacted.replace(Regex("\\s+"), " ").trim()
+        val compact = redacted.replace(WHITESPACE_REGEX, " ").trim()
         return if (compact.length > maxChars) "${compact.take(maxChars - 1)}…" else compact
     }
 

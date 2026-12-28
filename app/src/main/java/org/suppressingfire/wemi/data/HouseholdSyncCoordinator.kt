@@ -452,12 +452,14 @@ internal class HouseholdSyncCoordinator(
         return false
     }
 
-    private fun resolvePreferredActiveHomeKey(
+    private suspend fun resolvePreferredActiveHomeKey(
         homes: List<HomeNetworkEntity>,
         importedHomeKeys: Set<String> = homes.map { it.networkKey }.toSet(),
         preferredImportedKey: String? = null
     ): String {
-        val localIp = detectLocalLanIp().trim()
+        val localIp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            detectLocalLanIp().trim()
+        }
         val localPrefix = if (LanRuntimeUtils.isPrivateRfc1918Ipv4(localIp)) {
             localIp.substringBeforeLast('.', "")
         } else {

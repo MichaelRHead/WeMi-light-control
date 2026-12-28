@@ -432,8 +432,7 @@ class HardwareRulesTest {
             val saved = dao.getDeviceById(insertedId)!!
             val coordinator = org.suppressingfire.wemi.data.HardwareRulesCoordinator(
                 dao = dao, hardwareRulesClient = HardwareRulesClient(appContext = appContext()),
-                lanSemaphore = kotlinx.coroutines.sync.Semaphore(3),
-                deviceMutexes = java.util.concurrent.ConcurrentHashMap(),
+                concurrency = org.suppressingfire.wemi.data.DeviceConcurrencyState(),
                 isDemoShowroomMode = { false }, appendLog = {}, nowFormatted = { "12:00:00 PM" }
             )
             assertEquals(HardwareRulesCapability.VERIFIED_UNSUPPORTED, coordinator.inspectDeviceHardwareRules(saved, false).capability)
