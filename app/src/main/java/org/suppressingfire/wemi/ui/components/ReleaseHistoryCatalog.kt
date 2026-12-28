@@ -9,6 +9,12 @@ data class ReleaseHistoryEntry(
 
 val WEMI_RELEASE_HISTORY: List<ReleaseHistoryEntry> = listOf(
     ReleaseHistoryEntry(
+        version = "v46.0",
+        releaseDate = "Dec 28, 2026",
+        headline = "Clean-Room First-Party Icons, Monochrome Icon & Mode-Switch Reliability",
+        summary = "Carries forward the v45.0 clean-room first-party vector icon kit (58 original icons, Android 13+ monochrome launcher icon, over 6.5 MB smaller app), idle battery savings, shared app/widget concurrency protection, and atomic Room transactions, while hardening Demo Showroom and Real LAN mode transitions so switching modes and resetting homes stay atomic and race-free."
+    ),
+    ReleaseHistoryEntry(
         version = "v45.0",
         releaseDate = "Dec 28, 2026",
         headline = "Clean-Room First-Party Icons, Monochrome Icon & Core Reliability",

@@ -1,9 +1,9 @@
-# Google Play Store Listing — WeMi Switch Control (v45.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
+# Google Play Store Listing — WeMi Switch Control (v46.0 — Phone, Tablet, Chromebook, Widgets & Android TV)
 
 ## App Identity & Metadata (Play Policy Compliant)
 - **App Title (19 / 30 chars max):** `WeMi Switch Control`
 - **Application ID:** `com.aistudio.wemiswitch.kxpqzr`
-- **Version:** `45.0` (`versionCode = 46`)
+- **Version:** `46.0` (`versionCode = 47`)
 - **Supported Form Factors:** Phone, 7-Inch Tablet, 10-Inch Tablet, **Chromebooks (ChromeOS)**, **Android Home Screen Widgets**, and **Android TV (Leanback)**
 - **Category:** House & Home / Tools
 - **Brand Color Palette:** Ocean Teal (`#0891B2`), Electric Cyan (`#06B6D4`), Deep Sapphire (`#0F4C81`), Cool Slate (`#EEF2F6`)
@@ -17,7 +17,7 @@ WeMi Switch Control brings fast, reliable local-network control back to Belkin's
 
 WeMi Switch Control communicates directly with your switches over your home Wi-Fi network using standard UPnP / SSDP multicast discovery, local SOAP HTTP commands, and `<100ms` UPnP GENA push updates—with no cloud account, external server, or subscription required.
 
-### What's New in Version 45.0
+### What's New in Version 46.0
 - **Clean-Room First-Party Icons & Android 13+ Monochrome Icon:** Replaced bundled Material icon libraries with 58 crisp first-party vector icons and added a themed monochrome adaptive launcher icon—trimming app size by over 6.5 MB while keeping zero native or font bloat.
 - **Lower Idle Battery Use & Stronger Core Reliability:** Paused idle 60–120 Hz animations, shared switch concurrency protection across the app and Home Screen widgets, moved multi-step database updates into atomic transactions, and hardened local Wi-Fi, GENA, Household Sync, and widget stability.
 - **Calm Scanning State on Launch & Reconnect:** Switches start in a calm sky-blue **Scanning...** state during startup, home switches, Household Sync imports, and reconnections across phones, tablets, Chromebooks, and Android TV—settling individually as each switch answers.

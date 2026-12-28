@@ -4,16 +4,17 @@
 
 Welcome to the official user-facing **Release Notes** for **WeMi Light Control** (`com.aistudio.wemiswitch.kxpqzr`) on Google Play for Android Phones, Tablets, Chromebooks (ChromeOS), and Android TV.
 
-Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v45.0`**) all the way back to **`v1.0`**.
+Unlike our developer engineering log ([`IMPLEMENTED.md`](../../IMPLEMENTED.md)), this guide provides a clear, high-level summary of the **major user-facing features, visual improvements, and reliability upgrades** introduced in each Google Play Store release—from our latest release (**`v46.0`**) all the way back to **`v1.0`**.
 
 For step-by-step instructions on using any feature mentioned below, visit the **[WeMi Light Control User Guide (`USER_GUIDE.md`)](../../USER_GUIDE.md)**.
 
 ---
 
-## Quick Release Summary (`v1.0` → `v45.0`)
+## Quick Release Summary (`v1.0` → `v46.0`)
 
 | Version | Play Store `versionCode` | Release Date | Headline User-Facing Additions |
 | :--- | :---: | :--- | :--- |
+| **[`v46.0`](#version-460-versioncode--47--december-28-2026)** | `47` | Dec 28, 2026 | **Atomic Demo ↔ Real LAN Mode Switching & Stability Polish**: Carries forward the `v45.0` clean-room first-party icons (`-6.5 MB`), Android 13+ monochrome launcher icon, idle battery savings, shared app/widget concurrency guards, and atomic Room transactions, plus atomic Demo Showroom ↔ Real LAN mode switching with serialized rapid-toggle protection (no user-facing UI changes) |
 | **[`v45.0`](#version-450-versioncode--46--december-28-2026)** | `46` | Dec 28, 2026 | **Clean-Room First-Party Icons, Android 13+ Themed Monochrome Icon & Core Reliability/Battery Polish**: Replaced bundled Material icon libraries with 58 crisp first-party vector icons and added a transparent Android 13+ monochrome launcher icon (trimming app size by over 6.5 MB), paused idle animations for lower battery use, shared switch concurrency guards across the app and Home Screen widgets, moved database writes into atomic transactions, and hardened local Wi-Fi, GENA, Household Sync, and widget stability |
 | **[`v44.0`](#version-440-versioncode--45--december-12-2026)** | `45` | Dec 12, 2026 | **Calm Initial `Scanning...` Startup & Reconnect State Across Phone & TV**: Switches now begin in a calm sky-blue **`Scanning...`** state during initial launch, Wi-Fi Home switching, Household Config Sync imports, and reconnection—instead of flashing red **`Not Detected`** or **`Disconnected`**—resolving progressively per switch into `ON`, `OFF`, or `Not Detected` across phones, tablets, Chromebooks, and Android TV (`wemi TV`) |
 | **[`v43.0`](#version-430-versioncode--44--december-6-2026)** | `44` | Dec 6, 2026 | **Internal Toolchain & Build Automation Improvements**: Automated CI repository hygiene checks, faster cached builds, permanent Git release tags with archived R8 crash mappings, and zero-polling Google Play promotion and asset syncing (no user-facing UI changes) |
@@ -61,6 +62,11 @@ For step-by-step instructions on using any feature mentioned below, visit the **
 ---
 
 ## Release-by-Release Highlights (Newest to Oldest)
+
+### Version 46.0 (`versionCode = 47`) — December 28, 2026
+- **Atomic Demo ↔ Real LAN Mode Switching & Stability Polish**: Eliminated transient mode-flag and showcase-device races when switching between Demo Showroom Mode and Real LAN Mode or resetting remembered homes, serialized rapid back-to-back mode toggles, and hardened automated end-to-end verification—carrying forward all `v45.0` clean-room first-party icons, monochrome themed launcher icon, battery optimizations, and core reliability improvements with no user-facing UI changes.
+
+---
 
 ### Version 45.0 (`versionCode = 46`) — December 28, 2026
 - **Clean-Room First-Party Icons & Android 13+ Monochrome Themed Launcher Icon**: Replaced the bundled Material icon libraries with 58 crisp original first-party vector icons (`WeMiIcons`, including RTL auto-mirroring on directional glyphs) and added a transparent Android 13+ monochrome adaptive launcher icon—slashing app size by over `6.5 MiB` (`-33.5%` on debug builds) while maintaining a pure Kotlin/DEX footprint with zero bundled native or font binaries.
